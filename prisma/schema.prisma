@@ -1,0 +1,102 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  STUDENT
+  INSTRUCTOR
+  SUPER_ADMIN
+}
+
+model User {
+  id           String       @id @default(uuid())
+  universityId String       @unique
+  name         String
+  pin          String
+  role         Role         @default(STUDENT)
+  failedAttempts Int        @default(0)
+  lockedUntil    DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  submissions  Submission[]
+  sections     Section[]    @relation("InstructorSections")
+}
+
+model Course {
+  id          String    @id @default(uuid())
+  code        String    @unique
+  title       String
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  sections    Section[]
+}
+
+model Section {
+  id           String   @id @default(uuid())
+  name         String
+  courseId     String
+  instructorId String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  instructor   User     @relation("InstructorSections", fields: [instructorId], references: [id], onDelete: Restrict)
+  rosters      Roster[]
+}
+
+model Roster {
+  id        String   @id @default(uuid())
+  sectionId String
+  studentId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  section   Section  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  @@unique([sectionId, studentId])
+}
+
+model Quiz {
+  id         String       @id @default(uuid())
+  title      String
+  lessonData Json?
+  questions  Json
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  submissions Submission[]
+}
+
+model Submission {
+  id        String   @id @default(uuid())
+  userId    String
+  quizId    String
+  score     Float
+  focusLost Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quiz      Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, quizId])
+}
+
+model PendingRegistration {
+  id           String   @id @default(uuid())
+  universityId String   @unique
+  name         String
+  pin          String   
+  status       String   @default("PENDING")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
