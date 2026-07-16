@@ -36,22 +36,16 @@ const instructorNav = [
     tooltip: 'Dashboard overview and quick stats',
   },
   {
-    title: 'Pending Approvals',
-    url: '/instructor/pending',
-    icon: UsersIcon,
-    tooltip: 'Review and approve student registrations',
-  },
-  {
-    title: 'Sections & Rosters',
+    title: 'Classes',
     url: '/instructor/sections',
     icon: ClipboardListIcon,
-    tooltip: 'Manage course sections and upload student rosters',
+    tooltip: 'Manage your class sections and view their dashboards',
   },
   {
-    title: 'Submissions',
-    url: '/instructor/submissions',
+    title: 'Quiz Templates',
+    url: '/instructor/templates',
     icon: BookOpenIcon,
-    tooltip: 'View student submissions and cheating flags',
+    tooltip: 'Build reusable quiz templates for your classes',
   },
 ]
 

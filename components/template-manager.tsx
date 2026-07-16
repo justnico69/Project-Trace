@@ -1,0 +1,500 @@
+'use client'
+
+import * as React from 'react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
+import { TrashIcon, PlusIcon, FileCodeIcon, UploadIcon, XIcon, Edit2Icon } from 'lucide-react'
+import { createQuizTemplateAction, deleteQuizTemplateAction, updateQuizTemplateAction } from '@/app/actions/templates'
+import { useRouter } from 'next/navigation'
+
+type QuestionType = 'MCQ' | 'PARSON' | 'DEBUG' | 'ESSAY'
+
+const PART_LABELS: Record<QuestionType, string> = {
+  MCQ: 'Multiple Choice',
+  PARSON: "Parson's Problem",
+  DEBUG: 'Debugging',
+  ESSAY: 'Essay',
+}
+
+interface TemplateManagerProps {
+  templates: any[]
+}
+
+export function TemplateManager({ templates }: TemplateManagerProps) {
+  const router = useRouter()
+  const [createOpen, setCreateOpen] = React.useState(false)
+  const [isSaving, setIsSaving] = React.useState(false)
+
+  // JSON Import State
+  const [importOpen, setImportOpen] = React.useState(false)
+  const [jsonString, setJsonString] = React.useState('')
+
+  // Builder State
+  const [editId, setEditId] = React.useState<string | null>(null)
+  const [title, setTitle] = React.useState('')
+  const [description, setDescription] = React.useState('')
+  const [questions, setQuestions] = React.useState<any[]>([])
+
+  // Enabled parts — MCQ is always enabled by default
+  const [enabledParts, setEnabledParts] = React.useState<QuestionType[]>(['MCQ'])
+  const [activeTab, setActiveTab] = React.useState<QuestionType>('MCQ')
+
+  const availablePartsToAdd = (['PARSON', 'DEBUG', 'ESSAY'] as QuestionType[]).filter(p => !enabledParts.includes(p))
+
+  function enablePart(type: QuestionType) {
+    setEnabledParts(prev => [...prev, type])
+    setActiveTab(type)
+  }
+
+  function disablePart(type: QuestionType) {
+    if (type === 'MCQ') return // MCQ always stays
+    // Remove questions of this type
+    setQuestions(prev => prev.filter(q => q.type !== type))
+    setEnabledParts(prev => prev.filter(p => p !== type))
+    setActiveTab(enabledParts[0] || 'MCQ')
+  }
+
+  function handleImportJson() {
+    try {
+      const parsed = JSON.parse(jsonString)
+      if (!Array.isArray(parsed)) throw new Error('Root must be an array of questions')
+      
+      // Auto-enable parts for imported question types
+      const importedTypes = new Set(parsed.map((q: any) => q.type))
+      importedTypes.forEach(t => {
+        if (!enabledParts.includes(t as QuestionType)) {
+          setEnabledParts(prev => [...prev, t as QuestionType])
+        }
+      })
+
+      setQuestions(prev => [...prev, ...parsed.map((q: any) => ({ ...q, id: q.id || crypto.randomUUID() }))])
+      toast.success('Successfully imported questions!')
+      setImportOpen(false)
+      setJsonString('')
+    } catch (e: any) {
+      toast.error('Invalid JSON format: ' + e.message)
+    }
+  }
+
+  function addQuestion(type: QuestionType) {
+    const baseQ = { id: crypto.randomUUID(), type, prompt: '' }
+    
+    let specificFields = {}
+    if (type === 'MCQ') {
+      specificFields = { options: ['', '', '', ''], correctIndex: 0 }
+    } else if (type === 'PARSON') {
+      specificFields = { correctCode: '' }
+    } else if (type === 'DEBUG') {
+      specificFields = { buggyCode: '', correctedCode: '', errorOutput: '', errorLine: 1 }
+    } else if (type === 'ESSAY') {
+      specificFields = { maxScore: 10 }
+    }
+
+    setQuestions([...questions, { ...baseQ, ...specificFields }])
+  }
+
+  function updateQuestion(id: string, field: string, value: any) {
+    setQuestions(questions.map(q => q.id === id ? { ...q, [field]: value } : q))
+  }
+
+  function updateOption(id: string, optIndex: number, value: string) {
+    setQuestions(questions.map(q => {
+      if (q.id === id) {
+        const newOpts = [...q.options]
+        newOpts[optIndex] = value
+        return { ...q, options: newOpts }
+      }
+      return q
+    }))
+  }
+
+  function removeQuestion(id: string) {
+    setQuestions(questions.filter(q => q.id !== id))
+  }
+
+  function resetBuilder() {
+    setEditId(null)
+    setTitle('')
+    setDescription('')
+    setQuestions([])
+    setEnabledParts(['MCQ'])
+    setActiveTab('MCQ')
+  }
+
+  function openEdit(t: any) {
+    setEditId(t.id)
+    setTitle(t.title)
+    setDescription(t.description || '')
+    setQuestions(t.questions)
+
+    // Figure out which parts to enable
+    const types = new Set<QuestionType>(t.questions.map((q: any) => q.type))
+    types.add('MCQ') // always include MCQ
+    const enabled = Array.from(types)
+    setEnabledParts(enabled)
+    setActiveTab(enabled[0])
+    
+    setCreateOpen(true)
+  }
+
+  async function handleSave() {
+    if (!title || questions.length === 0) {
+      toast.error('Title and at least one question are required.')
+      return
+    }
+
+    for (const q of questions) {
+      if (!q.prompt && q.type !== 'DEBUG') {
+        toast.error('Questions must have a prompt.')
+        return
+      }
+      if (q.type === 'MCQ' && q.options.some((opt: string) => !opt)) {
+        toast.error('All multiple choice options must be filled.')
+        return
+      }
+      if (q.type === 'PARSON' && !q.correctCode) {
+        toast.error("Parson's problem requires correct code.")
+        return
+      }
+      if (q.type === 'DEBUG' && (!q.buggyCode || !q.correctedCode)) {
+        toast.error('Debugging problem requires buggy and corrected code.')
+        return
+      }
+    }
+
+    setIsSaving(true)
+    let res;
+    if (editId) {
+      res = await updateQuizTemplateAction({ templateId: editId, title, description, questions })
+    } else {
+      res = await createQuizTemplateAction({ title, description, questions })
+    }
+
+    if (res.success) {
+      toast.success(editId ? 'Template updated successfully!' : 'Template created successfully!')
+      setCreateOpen(false)
+      resetBuilder()
+      setIsSaving(false)
+      router.refresh()
+    } else {
+      toast.error(res.error || 'Failed to save template')
+      setIsSaving(false)
+    }
+  }
+
+  async function handleDelete(id: string) {
+    if (!window.confirm('Are you sure you want to delete this template?')) return
+    const res = await deleteQuizTemplateAction({ templateId: id })
+    if (res.success) {
+      toast.success('Template deleted')
+      router.refresh()
+    } else {
+      toast.error(res.error || 'Failed to delete template')
+    }
+  }
+
+  const questionsForActiveTab = questions.filter(q => q.type === activeTab)
+
+  return (
+    <div className="flex flex-col gap-6 px-4 lg:px-6">
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Quiz Templates</h1>
+          <p className="text-muted-foreground">Build reusable quizzes and activities for your sections.</p>
+        </div>
+        
+        <Dialog open={createOpen} onOpenChange={(open) => { setCreateOpen(open); if (!open) resetBuilder(); }}>
+          <DialogTrigger render={<Button />}>
+            <PlusIcon className="size-4 mr-2" />
+            New Template
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-[90vw] lg:max-w-5xl w-full h-[90vh] flex flex-col p-0 gap-0 overflow-hidden">
+            {/* Header */}
+            <div className="p-6 pb-4 border-b shrink-0">
+              <DialogTitle className="text-2xl">{editId ? 'Edit Quiz Template' : 'Create Quiz Template'}</DialogTitle>
+              <DialogDescription>Build a master quiz that can be deployed to any section.</DialogDescription>
+            </div>
+            
+            <div className="flex-1 overflow-hidden flex flex-col md:flex-row bg-muted/10">
+              {/* Left Sidebar: Title, Description, Add Parts, Import JSON */}
+              <div className="w-full md:w-72 p-6 border-r bg-card flex flex-col gap-6 shrink-0 overflow-y-auto">
+                <div className="space-y-4">
+                  <div>
+                    <label className="text-sm font-medium mb-1.5 block">Template Title</label>
+                    <Input placeholder="e.g., Week 1 Quiz" value={title} onChange={e => setTitle(e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium mb-1.5 block">Description (Optional)</label>
+                    <Textarea placeholder="Instructions..." value={description} onChange={e => setDescription(e.target.value)} rows={3} />
+                  </div>
+                </div>
+
+                {/* Add Optional Parts */}
+                {availablePartsToAdd.length > 0 && (
+                  <div className="border-t pt-6 space-y-3">
+                    <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Add Parts</h3>
+                    {availablePartsToAdd.map(type => (
+                      <Button key={type} variant="outline" className="w-full justify-start" onClick={() => enablePart(type)}>
+                        <PlusIcon className="size-4 mr-2" /> {PART_LABELS[type]}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Import JSON */}
+                <div className="border-t pt-6">
+                  <Dialog open={importOpen} onOpenChange={setImportOpen}>
+                    <DialogTrigger render={<Button variant="secondary" className="w-full justify-start" />}>
+                      <UploadIcon className="size-4 mr-2" /> Import JSON
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Import JSON</DialogTitle>
+                        <DialogDescription>Paste a valid JSON array of questions.</DialogDescription>
+                      </DialogHeader>
+                      <Textarea 
+                        className="font-mono text-xs h-64" 
+                        placeholder={'[\n  { "type": "MCQ", "prompt": "..." }\n]'}
+                        value={jsonString}
+                        onChange={e => setJsonString(e.target.value)}
+                      />
+                      <DialogFooter>
+                        <Button variant="outline" onClick={() => setImportOpen(false)}>Cancel</Button>
+                        <Button onClick={handleImportJson}>Import</Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+              </div>
+
+              {/* Right Content Area */}
+              <div className="flex-1 flex flex-col min-w-0">
+                {/* Tabs for enabled parts */}
+                <div className="px-6 pt-4 border-b bg-card flex items-center gap-1 overflow-x-auto shrink-0">
+                  {enabledParts.map(tab => (
+                    <div key={tab} className="flex items-center">
+                      <button
+                        onClick={() => setActiveTab(tab)}
+                        className={`pb-3 px-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
+                          activeTab === tab 
+                            ? 'border-primary text-foreground' 
+                            : 'border-transparent text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        {PART_LABELS[tab]}
+                        <span className="ml-2 text-xs text-muted-foreground">
+                          ({questions.filter(q => q.type === tab).length})
+                        </span>
+                      </button>
+                      {/* Allow removing optional parts (not MCQ) */}
+                      {tab !== 'MCQ' && (
+                        <button
+                          onClick={() => disablePart(tab)}
+                          className="pb-3 text-muted-foreground hover:text-red-500 transition-colors"
+                          title={`Remove ${PART_LABELS[tab]} part`}
+                        >
+                          <XIcon className="size-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                
+                {/* Questions for active tab */}
+                <div className="flex-1 overflow-auto p-6 space-y-6">
+                  {questionsForActiveTab.length === 0 ? (
+                    <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground border-2 border-dashed rounded-xl p-12">
+                      <p className="font-medium">No {PART_LABELS[activeTab]} questions yet.</p>
+                      <p className="text-sm mt-1 mb-4">Click the button below to add your first question.</p>
+                      <Button variant="outline" onClick={() => addQuestion(activeTab)}>
+                        <PlusIcon className="size-4 mr-2" /> Add {PART_LABELS[activeTab]} Question
+                      </Button>
+                    </div>
+                  ) : (
+                    <>
+                      {questionsForActiveTab.map((q, index) => (
+                        <div key={q.id} className="p-5 border rounded-xl bg-card relative shadow-sm">
+                          <div className="flex justify-between items-start mb-4">
+                            <span className="text-sm font-semibold text-muted-foreground">
+                              Question {index + 1}
+                            </span>
+                            <Button variant="ghost" size="sm" className="text-red-500 h-8 px-2" onClick={() => removeQuestion(q.id)}>
+                              <TrashIcon className="size-4" />
+                            </Button>
+                          </div>
+
+                          {/* Common Prompt */}
+                          <div className="mb-4">
+                            <label className="text-sm font-medium mb-1.5 block">Prompt / Instructions</label>
+                            <Textarea 
+                              placeholder="Type the question prompt here..." 
+                              value={q.prompt}
+                              onChange={e => updateQuestion(q.id, 'prompt', e.target.value)}
+                              rows={2}
+                            />
+                          </div>
+
+                          {/* MCQ */}
+                          {q.type === 'MCQ' && (
+                            <div className="space-y-3 p-4 bg-muted/30 rounded-lg border">
+                              <label className="text-sm font-medium block">Options (Select the correct one)</label>
+                              {q.options.map((opt: string, optIndex: number) => (
+                                <div key={optIndex} className="flex items-center gap-3">
+                                  <input 
+                                    type="radio" 
+                                    name={`correct-${q.id}`} 
+                                    checked={q.correctIndex === optIndex}
+                                    onChange={() => updateQuestion(q.id, 'correctIndex', optIndex)}
+                                    className="size-4"
+                                  />
+                                  <Input 
+                                    placeholder={`Option ${optIndex + 1}`} 
+                                    value={opt}
+                                    onChange={e => updateOption(q.id, optIndex, e.target.value)}
+                                    className={q.correctIndex === optIndex ? 'border-green-500' : ''}
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          {/* PARSON */}
+                          {q.type === 'PARSON' && (
+                            <div className="space-y-3 p-4 bg-muted/30 rounded-lg border">
+                              <label className="text-sm font-medium block">Correct Code (Will be scrambled for students)</label>
+                              <Textarea 
+                                className="font-mono text-sm"
+                                rows={6}
+                                placeholder={"public class Main {\n  public static void main(String[] args) {\n    System.out.println(1);\n  }\n}"}
+                                value={q.correctCode}
+                                onChange={e => updateQuestion(q.id, 'correctCode', e.target.value)}
+                              />
+                            </div>
+                          )}
+
+                          {/* DEBUG */}
+                          {q.type === 'DEBUG' && (
+                            <div className="space-y-4 p-4 bg-muted/30 rounded-lg border">
+                              <div>
+                                <label className="text-sm font-medium block mb-1">Buggy Code</label>
+                                <Textarea 
+                                  className="font-mono text-sm"
+                                  rows={4}
+                                  placeholder="System.out.printl('Missing n');"
+                                  value={q.buggyCode}
+                                  onChange={e => updateQuestion(q.id, 'buggyCode', e.target.value)}
+                                />
+                              </div>
+                              <div>
+                                <label className="text-sm font-medium block mb-1">Corrected Code (For Auto-grading)</label>
+                                <Textarea 
+                                  className="font-mono text-sm"
+                                  rows={3}
+                                  placeholder="System.out.println('Fixed');"
+                                  value={q.correctedCode}
+                                  onChange={e => updateQuestion(q.id, 'correctedCode', e.target.value)}
+                                />
+                              </div>
+                              <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                  <label className="text-sm font-medium block mb-1">Error Line #</label>
+                                  <Input 
+                                    type="number" 
+                                    value={q.errorLine} 
+                                    onChange={e => updateQuestion(q.id, 'errorLine', parseInt(e.target.value) || 1)} 
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-sm font-medium block mb-1">Error Trace Output</label>
+                                  <Input 
+                                    className="font-mono text-xs text-red-500"
+                                    placeholder="Exception in thread main..." 
+                                    value={q.errorOutput}
+                                    onChange={e => updateQuestion(q.id, 'errorOutput', e.target.value)}
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* ESSAY */}
+                          {q.type === 'ESSAY' && (
+                            <div className="space-y-3 p-4 bg-muted/30 rounded-lg border">
+                              <label className="text-sm font-medium block">Max Score</label>
+                              <Input 
+                                type="number" 
+                                className="w-32"
+                                value={q.maxScore}
+                                onChange={e => updateQuestion(q.id, 'maxScore', parseInt(e.target.value) || 10)}
+                              />
+                              <p className="text-xs text-muted-foreground">This question will be flagged for manual grading.</p>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+
+                      {/* Add Question button at the bottom of the list */}
+                      <div className="flex justify-center pt-2">
+                        <Button variant="outline" onClick={() => addQuestion(activeTab)}>
+                          <PlusIcon className="size-4 mr-2" /> Add {PART_LABELS[activeTab]} Question
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <DialogFooter className="p-6 bg-card border-t shrink-0">
+              <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
+              <Button onClick={handleSave} disabled={isSaving || !title || questions.length === 0}>
+                {isSaving ? 'Saving...' : (editId ? 'Update Template' : 'Save Template')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {templates.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-16 text-center border rounded-lg">
+          <FileCodeIcon className="size-10 text-muted-foreground mb-3" />
+          <p className="font-medium">No templates yet</p>
+          <p className="text-sm text-muted-foreground">Create your first quiz template to deploy to your sections.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          {templates.map(t => (
+            <div key={t.id} className="group rounded-xl border bg-card text-card-foreground shadow-sm flex flex-col">
+              <div className="p-5 flex-1">
+                <h3 className="font-semibold text-lg mb-1">{t.title}</h3>
+                <p className="text-sm text-muted-foreground line-clamp-2">{t.description || 'No description provided.'}</p>
+                <div className="mt-4 inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold">
+                  {t.questions.length} Questions
+                </div>
+              </div>
+              <div className="p-4 border-t bg-muted/20 flex justify-end gap-2">
+                <Button variant="outline" size="sm" onClick={() => openEdit(t)}>
+                  <Edit2Icon className="size-4 mr-2" /> Edit
+                </Button>
+                <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-600 hover:bg-red-50" onClick={() => handleDelete(t.id)}>
+                  <TrashIcon className="size-4 mr-2" /> Delete
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

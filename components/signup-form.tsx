@@ -26,7 +26,11 @@ import { Input } from "@/components/ui/input"
 import { registerAction } from "@/app/actions/auth"
 
 const signupSchema = z.object({
-  name: z.string().min(1, "Full name is required"),
+  firstName: z.string().min(1, "First name is required"),
+  middleInitial: z.string().max(1, "Max 1 character").optional(),
+  lastName: z.string().min(1, "Last name is required"),
+  suffix: z.string().optional(),
+  email: z.string().email("Invalid email address"),
   universityId: z.string().min(1, "University ID is required"),
   section: z.string().min(1, "Section selection is required"),
   pin: z.string().regex(/^\d{4,6}$/, "PIN must be a 4 to 6 digit number"),
@@ -53,7 +57,11 @@ export function SignupForm({
   const { register, handleSubmit, reset, formState: { errors } } = useForm<SignupFormValues>({
     resolver: zodResolver(signupSchema),
     defaultValues: {
-      name: "",
+      firstName: "",
+      middleInitial: "",
+      lastName: "",
+      suffix: "",
+      email: "",
       universityId: "",
       section: "",
       pin: "",
@@ -66,7 +74,11 @@ export function SignupForm({
     try {
       const res = await registerAction({
         universityId: values.universityId,
-        name: values.name,
+        firstName: values.firstName,
+        middleInitial: values.middleInitial,
+        lastName: values.lastName,
+        suffix: values.suffix,
+        email: values.email,
         pin: values.pin,
       })
       if (res.success) {
@@ -103,16 +115,66 @@ export function SignupForm({
         <CardContent>
           <form onSubmit={handleSubmit(onSubmit)}>
             <FieldGroup>
+              <Field className="grid grid-cols-[2fr_1fr] gap-4">
+                <Field>
+                  <FieldLabel htmlFor="firstName">First Name</FieldLabel>
+                  <Input
+                    id="firstName"
+                    type="text"
+                    placeholder="First Name"
+                    {...register("firstName")}
+                    disabled={isLoading}
+                  />
+                  {errors.firstName && <FieldError>{errors.firstName.message}</FieldError>}
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="middleInitial">Middle Initial</FieldLabel>
+                  <Input
+                    id="middleInitial"
+                    type="text"
+                    placeholder="M.I. (Optional)"
+                    maxLength={1}
+                    {...register("middleInitial")}
+                    disabled={isLoading}
+                  />
+                  {errors.middleInitial && <FieldError>{errors.middleInitial.message}</FieldError>}
+                </Field>
+              </Field>
+
+              <Field className="grid grid-cols-[2fr_1fr] gap-4">
+                <Field>
+                  <FieldLabel htmlFor="lastName">Last Name</FieldLabel>
+                  <Input
+                    id="lastName"
+                    type="text"
+                    placeholder="Last Name"
+                    {...register("lastName")}
+                    disabled={isLoading}
+                  />
+                  {errors.lastName && <FieldError>{errors.lastName.message}</FieldError>}
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="suffix">Suffix</FieldLabel>
+                  <Input
+                    id="suffix"
+                    type="text"
+                    placeholder="Jr., Sr. (Optional)"
+                    {...register("suffix")}
+                    disabled={isLoading}
+                  />
+                </Field>
+              </Field>
+
               <Field>
-                <FieldLabel htmlFor="name">Full Name</FieldLabel>
+                <FieldLabel htmlFor="email">Email Address</FieldLabel>
                 <Input
-                  id="name"
-                  type="text"
-                  placeholder="John Doe"
-                  {...register("name")}
+                  id="email"
+                  type="email"
+                  placeholder="name@example.com"
+                  {...register("email")}
                   disabled={isLoading}
                 />
-                {errors.name && <FieldError>{errors.name.message}</FieldError>}
+                {errors.email && <FieldError>{errors.email.message}</FieldError>}
               </Field>
 
               <Field>

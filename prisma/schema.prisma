@@ -19,6 +19,7 @@ model User {
   id           String       @id @default(uuid())
   universityId String       @unique
   name         String
+  email        String?
   pin          String
   role         Role         @default(STUDENT)
   failedAttempts Int        @default(0)
@@ -28,6 +29,7 @@ model User {
 
   submissions  Submission[]
   sections     Section[]    @relation("InstructorSections")
+  templates    QuizTemplate[]
 }
 
 model Course {
@@ -52,6 +54,7 @@ model Section {
   course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
   instructor   User     @relation("InstructorSections", fields: [instructorId], references: [id], onDelete: Restrict)
   rosters      Roster[]
+  activities   SectionActivity[]
 }
 
 model Roster {
@@ -66,36 +69,54 @@ model Roster {
   @@unique([sectionId, studentId])
 }
 
-model Quiz {
-  id         String       @id @default(uuid())
-  title      String
-  lessonData Json?
-  questions  Json
-  createdAt  DateTime     @default(now())
-  updatedAt  DateTime     @updatedAt
+model QuizTemplate {
+  id           String       @id @default(uuid())
+  title        String
+  description  String?
+  instructorId String
+  questions    Json
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
 
+  instructor   User         @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+  activities   SectionActivity[]
+}
+
+model SectionActivity {
+  id         String       @id @default(uuid())
+  sectionId  String
+  templateId String
+  isActive   Boolean      @default(false)
+  dueDate    DateTime?
+  createdAt  DateTime     @default(now())
+
+  section    Section      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  template   QuizTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
   submissions Submission[]
 }
 
 model Submission {
-  id        String   @id @default(uuid())
-  userId    String
-  quizId    String
-  score     Float
-  focusLost Boolean  @default(false)
-  createdAt DateTime @default(now())
+  id           String   @id @default(uuid())
+  userId       String
+  activityId   String
+  score        Float
+  focusLost    Boolean  @default(false)
+  answers      Json?    
+  createdAt    DateTime @default(now())
 
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  quiz      Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activity     SectionActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
 
-  @@unique([userId, quizId])
+  @@unique([userId, activityId])
 }
 
 model PendingRegistration {
   id           String   @id @default(uuid())
   universityId String   @unique
   name         String
+  email        String?
   pin          String   
+  sectionId    String?  // Optional for backward compatibility, will be used moving forward
   status       String   @default("PENDING")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt

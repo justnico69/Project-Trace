@@ -12,7 +12,11 @@ const authSchema = z.object({
 });
 
 const registerSchema = authSchema.extend({
-  name: z.string().min(1, 'Name is required'),
+  firstName: z.string().min(1, 'First name is required'),
+  middleInitial: z.string().optional(),
+  lastName: z.string().min(1, 'Last name is required'),
+  suffix: z.string().optional(),
+  email: z.string().email('Invalid email address'),
 });
 
 export async function loginAction(data: z.infer<typeof authSchema>) {
@@ -100,7 +104,13 @@ export async function registerAction(data: z.infer<typeof registerSchema>) {
       return { success: false, error: 'Invalid payload' };
     }
 
-    const { universityId, pin, name } = parsed.data;
+    const { universityId, pin, firstName, middleInitial, lastName, suffix, email } = parsed.data;
+
+    const formattedMI = middleInitial ? `${middleInitial}.` : '';
+    const formattedSuffix = suffix ? ` ${suffix}` : '';
+    // Format: Last Name, First Name M.I. Suffix
+    // Example: Gorres, Andreanne M. Sr.
+    const fullName = `${lastName}, ${firstName} ${formattedMI}${formattedSuffix}`.trim().replace(/\s+/g, ' ');
 
     // Check if user already exists
     const existingUser = await prisma.user.findUnique({
@@ -131,7 +141,8 @@ export async function registerAction(data: z.infer<typeof registerSchema>) {
       const user = await prisma.user.create({
         data: {
           universityId,
-          name,
+          name: fullName,
+          email,
           pin: hashedPin,
           role: 'STUDENT',
         },
@@ -166,7 +177,8 @@ export async function registerAction(data: z.infer<typeof registerSchema>) {
       await prisma.pendingRegistration.create({
         data: {
           universityId,
-          name,
+          name: fullName,
+          email,
           pin: hashedPin,
           status: 'PENDING',
         },

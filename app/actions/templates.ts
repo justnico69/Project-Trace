@@ -1,0 +1,135 @@
+'use server';
+
+import { createSafeAction } from '@/lib/safe-action';
+import { prisma } from '@/lib/prisma';
+import { z } from 'zod';
+
+const createQuizTemplateSchema = z.object({
+  title: z.string().min(1),
+  description: z.string().optional(),
+  questions: z.array(z.any()), // Array of question JSON objects
+});
+
+async function createQuizTemplate(
+  input: z.infer<typeof createQuizTemplateSchema>,
+  user: any,
+) {
+  const template = await prisma.quizTemplate.create({
+    data: {
+      title: input.title,
+      description: input.description,
+      questions: input.questions,
+      instructorId: user.userId,
+    },
+  });
+
+  return template;
+}
+
+export const createQuizTemplateAction = createSafeAction(
+  createQuizTemplateSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  createQuizTemplate,
+);
+
+const getQuizTemplatesSchema = z.object({});
+
+async function getQuizTemplates(
+  _input: z.infer<typeof getQuizTemplatesSchema>,
+  user: any,
+) {
+  const templates = await prisma.quizTemplate.findMany({
+    where: { instructorId: user.userId },
+    orderBy: { createdAt: 'desc' },
+  });
+
+  return templates;
+}
+
+export const getQuizTemplatesAction = createSafeAction(
+  getQuizTemplatesSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  getQuizTemplates,
+);
+
+const deleteQuizTemplateSchema = z.object({
+  templateId: z.string().uuid()
+});
+
+async function deleteQuizTemplate(
+  input: z.infer<typeof deleteQuizTemplateSchema>,
+  user: any,
+) {
+  await prisma.quizTemplate.deleteMany({
+    where: { 
+      id: input.templateId,
+      instructorId: user.userId 
+    },
+  });
+
+  return { success: true };
+}
+
+export const deleteQuizTemplateAction = createSafeAction(
+  deleteQuizTemplateSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  deleteQuizTemplate,
+);
+
+const deployTemplateSchema = z.object({
+  sectionId: z.string().uuid(),
+  templateId: z.string().uuid(),
+});
+
+async function deployTemplate(
+  input: z.infer<typeof deployTemplateSchema>,
+  _user: any,
+) {
+  const activity = await prisma.sectionActivity.create({
+    data: {
+      sectionId: input.sectionId,
+      templateId: input.templateId,
+      isActive: true, // Default to active when deployed
+    },
+  });
+
+  return activity;
+}
+
+export const deployTemplateAction = createSafeAction(
+  deployTemplateSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  deployTemplate,
+);
+
+const updateQuizTemplateSchema = z.object({
+  templateId: z.string().uuid(),
+  title: z.string().min(1),
+  description: z.string().optional(),
+  questions: z.array(z.any()), // Array of question JSON objects
+});
+
+async function updateQuizTemplate(
+  input: z.infer<typeof updateQuizTemplateSchema>,
+  user: any,
+) {
+  const template = await prisma.quizTemplate.update({
+    where: { 
+      id: input.templateId,
+      instructorId: user.userId 
+    },
+    data: {
+      title: input.title,
+      description: input.description,
+      questions: input.questions,
+    },
+  });
+
+  return template;
+}
+
+export const updateQuizTemplateAction = createSafeAction(
+  updateQuizTemplateSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  updateQuizTemplate,
+);

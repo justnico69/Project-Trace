@@ -46,6 +46,7 @@ async function approveStudent(
     data: {
       universityId: pending.universityId,
       name: pending.name,
+      email: pending.email,
       pin: pending.pin,
       role: 'STUDENT',
     },
@@ -278,6 +279,34 @@ export const uploadRosterAction = createSafeAction(
 );
 
 // ---------------------------------------------------------------------------
+// 8.5. removeStudentFromSectionAction
+// ---------------------------------------------------------------------------
+const removeStudentFromSectionSchema = z.object({
+  sectionId: z.string().uuid(),
+  studentId: z.string().min(1),
+});
+
+async function removeStudentFromSection(
+  input: z.infer<typeof removeStudentFromSectionSchema>,
+  _user: any,
+) {
+  await prisma.roster.deleteMany({
+    where: {
+      sectionId: input.sectionId,
+      studentId: input.studentId,
+    },
+  });
+
+  return { success: true };
+}
+
+export const removeStudentFromSectionAction = createSafeAction(
+  removeStudentFromSectionSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  removeStudentFromSection,
+);
+
+// ---------------------------------------------------------------------------
 // 9. getAdminStatsAction (SUPER_ADMIN only)
 // ---------------------------------------------------------------------------
 const getAdminStatsSchema = z.object({});
@@ -320,9 +349,13 @@ async function getSubmissions(
           name: true,
         },
       },
-      quiz: {
+      activity: {
         select: {
-          title: true,
+          template: {
+            select: {
+              title: true,
+            },
+          },
         },
       },
     },
@@ -330,6 +363,7 @@ async function getSubmissions(
 
   return submissions.map((s) => ({
     ...s,
+    quizTitle: s.activity.template.title,
     focusLost: s.focusLost,
   }));
 }

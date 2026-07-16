@@ -27,12 +27,19 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { Badge } from '@/components/ui/badge'
-import { UploadIcon, PlusIcon, UsersIcon } from 'lucide-react'
-import { createSectionAction, uploadRosterAction } from '@/app/actions/instructor'
+import { TrashIcon, UploadIcon, PlusIcon, UsersIcon } from 'lucide-react'
+import { createSectionAction, uploadRosterAction, removeStudentFromSectionAction } from '@/app/actions/instructor'
 import { useRouter } from 'next/navigation'
 
 interface Course { id: string; title: string }
-interface Section { id: string; name: string; course: { title: string }; _count: { rosters: number } }
+interface Section { 
+  id: string; 
+  name: string; 
+  course: { title: string }; 
+  _count: { rosters: number };
+  rosteredIds: string[];
+  registeredStudents: { universityId: string; name: string; email: string | null }[];
+}
 
 interface SectionsManagerProps {
   courses: Course[]
@@ -54,6 +61,8 @@ export function SectionsManager({ courses, sections }: SectionsManagerProps) {
   const [parsedIds, setParsedIds] = React.useState<string[]>([])
   const [isUploading, setIsUploading] = React.useState(false)
 
+  // View Section state is removed since we navigate to a new page
+
   async function handleCreateSection() {
     if (!newSectionName || !newSectionCourse) return
     setIsCreating(true)
@@ -63,11 +72,12 @@ export function SectionsManager({ courses, sections }: SectionsManagerProps) {
       setCreateOpen(false)
       setNewSectionName('')
       setNewSectionCourse('')
+      setIsCreating(false)
       router.refresh()
     } else {
       toast.error(res.error || 'Failed to create section.')
+      setIsCreating(false)
     }
-    setIsCreating(false)
   }
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -99,11 +109,12 @@ export function SectionsManager({ courses, sections }: SectionsManagerProps) {
       setUploadOpen(false)
       setUploadSection('')
       setParsedIds([])
+      setIsUploading(false)
       router.refresh()
     } else {
       toast.error(res.error || 'Failed to upload roster.')
+      setIsUploading(false)
     }
-    setIsUploading(false)
   }
 
   return (
@@ -217,9 +228,11 @@ export function SectionsManager({ courses, sections }: SectionsManagerProps) {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        
+
       </div>
 
-      {/* Sections Table */}
+      {/* Sections Grid */}
       {sections.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-center border rounded-lg">
           <UsersIcon className="size-10 text-muted-foreground mb-3" />
@@ -227,27 +240,33 @@ export function SectionsManager({ courses, sections }: SectionsManagerProps) {
           <p className="text-sm text-muted-foreground">Create a section to start managing rosters.</p>
         </div>
       ) : (
-        <div className="rounded-lg border overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/40">
-              <tr>
-                <th className="text-left px-4 py-3 font-medium">Section Name</th>
-                <th className="text-left px-4 py-3 font-medium">Course</th>
-                <th className="text-left px-4 py-3 font-medium">Rostered Students</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sections.map((sec) => (
-                <tr key={sec.id} className="border-t">
-                  <td className="px-4 py-3 font-medium">{sec.name}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{sec.course.title}</td>
-                  <td className="px-4 py-3">
-                    <Badge variant="secondary">{sec._count.rosters} students</Badge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          {sections.map((sec) => (
+            <div 
+              key={sec.id} 
+              className="group cursor-pointer rounded-xl border bg-card text-card-foreground shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col"
+              onClick={() => router.push(`/instructor/sections/${sec.id}`)}
+            >
+              {/* Card Header with brand styling */}
+              <div className="bg-primary p-5 flex flex-col gap-1 relative overflow-hidden">
+                <div className="absolute -right-4 -top-8 opacity-10">
+                  <UsersIcon className="size-24" />
+                </div>
+                <h3 className="text-xl font-bold text-primary-foreground tracking-tight z-10">{sec.name}</h3>
+                <p className="text-primary-foreground/80 text-sm font-medium z-10">{sec.course.title}</p>
+              </div>
+              
+              {/* Card Body */}
+              <div className="p-5 flex-1 flex flex-col justify-end">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground font-medium">Registered</span>
+                  <Badge variant="default" className="bg-green-600 hover:bg-green-600/80">
+                    {sec.registeredStudents.length} students
+                  </Badge>
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </div>

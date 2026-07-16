@@ -1,0 +1,43 @@
+import { cookies } from 'next/headers'
+import { redirect } from 'next/navigation'
+import { verifyToken } from '@/lib/auth/jwt'
+import { prisma } from '@/lib/prisma'
+import { TraceSidebar } from '@/components/trace-sidebar'
+import { TraceHeader } from '@/components/trace-header'
+import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
+import React from 'react'
+
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const cookieStore = await cookies()
+  const token = cookieStore.get('access_token')?.value
+
+  if (!token) redirect('/login')
+
+  const user = await verifyToken(token)
+  if (!user || user.role !== 'SUPER_ADMIN') {
+    redirect(user?.role === 'INSTRUCTOR' ? '/instructor' : '/login')
+  }
+
+  const dbUser = await prisma.user.findUnique({
+    where: { id: user.userId }
+  })
+  if (!dbUser) redirect('/login')
+
+  return (
+    <SidebarProvider
+      style={{
+        '--sidebar-width': 'calc(var(--spacing) * 72)',
+        '--header-height': 'calc(var(--spacing) * 12)',
+      } as React.CSSProperties}
+    >
+      <TraceSidebar
+        variant="inset"
+        user={{ name: dbUser.name, universityId: dbUser.universityId, role: dbUser.role }}
+      />
+      <SidebarInset>
+        <TraceHeader title="Admin Portal" role={dbUser.role} />
+        {children}
+      </SidebarInset>
+    </SidebarProvider>
+  )
+}

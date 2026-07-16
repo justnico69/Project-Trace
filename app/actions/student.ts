@@ -1,0 +1,125 @@
+'use server';
+
+import { createSafeAction } from '@/lib/safe-action';
+import { prisma } from '@/lib/prisma';
+import { z } from 'zod';
+import { ActionError } from '@/lib/safe-action';
+
+const getStudentDashboardSchema = z.object({});
+
+async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSchema>, user: any) {
+  // Get sections the student is in
+  const rosters = await prisma.roster.findMany({
+    where: { studentId: user.universityId }
+  });
+  
+  const sectionIds = rosters.map(r => r.sectionId);
+
+  const activities = await prisma.sectionActivity.findMany({
+    where: {
+      sectionId: { in: sectionIds },
+      isActive: true
+    },
+    include: {
+      template: true,
+      section: true,
+      submissions: {
+        where: { userId: user.userId }
+      }
+    },
+    orderBy: { createdAt: 'desc' }
+  });
+
+  return activities;
+}
+
+export const getStudentDashboardAction = createSafeAction(
+  getStudentDashboardSchema,
+  ['STUDENT'],
+  getStudentDashboard,
+);
+
+const submitActivitySchema = z.object({
+  activityId: z.string().uuid(),
+  answers: z.record(z.string(), z.any()), // key: questionId, value: student answer
+});
+
+async function submitActivity(input: z.infer<typeof submitActivitySchema>, user: any) {
+  // Check if already submitted
+  const existing = await prisma.submission.findUnique({
+    where: {
+      userId_activityId: {
+        userId: user.userId,
+        activityId: input.activityId
+      }
+    }
+  });
+
+  if (existing) {
+    throw new ActionError('You have already submitted this activity.');
+  }
+
+  // Fetch activity to grade
+  const activity = await prisma.sectionActivity.findUnique({
+    where: { id: input.activityId },
+    include: { template: true }
+  });
+
+  if (!activity) {
+    throw new ActionError('Activity not found.');
+  }
+
+  const questions = activity.template.questions as any[];
+  let correctCount = 0;
+  let totalAutoGraded = 0;
+
+  for (const q of questions) {
+    if (q.type === 'MCQ') {
+      totalAutoGraded++;
+      const studentAnswer = input.answers[q.id];
+      if (studentAnswer !== undefined && studentAnswer === q.correctIndex) {
+        correctCount++;
+      }
+    } else if (q.type === 'PARSON') {
+      totalAutoGraded++;
+      const studentAnswer = input.answers[q.id]; // Expected array of lines
+      if (Array.isArray(studentAnswer)) {
+        const studentCode = studentAnswer.join('\\n').trim();
+        const expectedCode = (q.correctCode || '').trim();
+        if (studentCode === expectedCode) {
+          correctCount++;
+        }
+      }
+    } else if (q.type === 'DEBUG') {
+      totalAutoGraded++;
+      const studentAnswer = input.answers[q.id]; // Expected string code
+      if (typeof studentAnswer === 'string') {
+        const studentClean = studentAnswer.replace(/\\s+/g, '');
+        const expectedClean = (q.correctedCode || '').replace(/\\s+/g, '');
+        if (studentClean === expectedClean && expectedClean.length > 0) {
+          correctCount++;
+        }
+      }
+    }
+    // ESSAY questions are manually graded, they do not contribute to auto-grade total
+  }
+
+  const score = totalAutoGraded > 0 ? (correctCount / totalAutoGraded) * 100 : 0;
+
+  const submission = await prisma.submission.create({
+    data: {
+      userId: user.userId,
+      activityId: input.activityId,
+      score,
+      answers: input.answers,
+    }
+  });
+
+  return { score, submissionId: submission.id };
+}
+
+export const submitActivityAction = createSafeAction(
+  submitActivitySchema,
+  ['STUDENT'],
+  submitActivity,
+);

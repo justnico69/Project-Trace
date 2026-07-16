@@ -1,0 +1,73 @@
+import { prisma } from '@/lib/prisma'
+import { redirect } from 'next/navigation'
+import { SectionDashboard } from './section-dashboard'
+
+export default async function SectionPage({ params }: { params: Promise<{ sectionId: string }> }) {
+  const { sectionId } = await params
+
+  const section = await prisma.section.findUnique({
+    where: { id: sectionId },
+    include: {
+      course: true,
+      rosters: true,
+    }
+  })
+
+  if (!section) {
+    redirect('/instructor/sections')
+  }
+
+  // Get registered students for this section's roster
+  const registeredUsers = await prisma.user.findMany({
+    where: {
+      universityId: { in: section.rosters.map(r => r.studentId) },
+      role: 'STUDENT'
+    },
+    select: {
+      universityId: true,
+      name: true,
+      email: true,
+    }
+  })
+
+  // Format section data for the client component
+  const formattedSection = {
+    ...section,
+    rosteredIds: section.rosters.map(r => r.studentId),
+    registeredStudents: registeredUsers,
+  }
+
+  // Fetch pending registrations. 
+  // Note: Since pending registrations are currently global, we fetch all of them for now.
+  // In Phase 5.2, we will migrate the schema to link PendingRegistration to a specific Section.
+  const pendingRegistrations = await prisma.pendingRegistration.findMany({
+    where: { status: 'PENDING' },
+  })
+
+  // Fetch templates for deploying
+  const availableTemplates = await prisma.quizTemplate.findMany({
+    where: { instructorId: section.instructorId },
+    orderBy: { createdAt: 'desc' },
+  })
+
+  // Fetch deployed activities
+  const deployedActivities = await prisma.sectionActivity.findMany({
+    where: { sectionId },
+    include: {
+      template: true,
+      submissions: true,
+    },
+    orderBy: { createdAt: 'desc' },
+  })
+
+  return (
+    <div className="p-6">
+      <SectionDashboard 
+        section={formattedSection} 
+        pendingRegistrations={pendingRegistrations}
+        availableTemplates={availableTemplates}
+        deployedActivities={deployedActivities}
+      />
+    </div>
+  )
+}
