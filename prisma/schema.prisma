@@ -30,6 +30,7 @@ model User {
   submissions  Submission[]
   sections     Section[]    @relation("InstructorSections")
   templates    QuizTemplate[]
+  attendances  Attendance[]
 }
 
 model Course {
@@ -55,6 +56,7 @@ model Section {
   instructor   User     @relation("InstructorSections", fields: [instructorId], references: [id], onDelete: Restrict)
   rosters      Roster[]
   activities   SectionActivity[]
+  sessions     ClassSession[]
 }
 
 model Roster {
@@ -120,4 +122,35 @@ model PendingRegistration {
   status       String   @default("PENDING")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+}
+
+model ClassSession {
+  id              String       @id @default(uuid())
+  sectionId       String
+  code            String       // 4-digit verification code for attendance
+  attendanceMode  String       @default("ROLL_CALL_AND_QUIZ") // "ROLL_CALL_AND_QUIZ" | "ROLL_CALL_ONLY" | "QUIZ_ONLY"
+  isActive        Boolean      @default(true)
+  duration        Int?         // in minutes (null = open-ended)
+  expiresAt       DateTime?    // computed from duration
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  section         Section      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  attendances     Attendance[]
+}
+
+model Attendance {
+  id          String       @id @default(uuid())
+  sessionId   String
+  userId      String
+  rollCall    Boolean      @default(false)  // Was checked off during roll call?
+  quizSubmit  Boolean      @default(false)  // Did they submit a quiz during the session?
+  status      String       @default("ABSENT") // "PRESENT" | "LATE" | "ABSENT"
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  session     ClassSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, userId])
 }

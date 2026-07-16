@@ -2,15 +2,12 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
-import { logoutAction } from '@/app/actions/auth'
+import { usePathname } from 'next/navigation'
 import {
   LayoutDashboardIcon,
-  UsersIcon,
   BookOpenIcon,
   ClipboardListIcon,
   ShieldCheckIcon,
-  LogOutIcon,
   GraduationCapIcon,
 } from 'lucide-react'
 import {
@@ -76,23 +73,8 @@ interface TraceSidebarProps extends React.ComponentProps<typeof Sidebar> {
 
 export function TraceSidebar({ user, ...props }: TraceSidebarProps) {
   const pathname = usePathname()
-  const router = useRouter()
   const isAdmin = user.role === 'SUPER_ADMIN'
   const navItems = isAdmin ? adminNav : instructorNav
-
-  async function handleSignOut(e: React.MouseEvent) {
-    e.preventDefault()
-    await logoutAction()
-    router.push('/login')
-    router.refresh()
-  }
-
-  const initials = user.name
-    .split(' ')
-    .map((n) => n[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2)
 
   return (
     <Sidebar collapsible="offcanvas" {...props}>
@@ -147,18 +129,6 @@ export function TraceSidebar({ user, ...props }: TraceSidebarProps) {
       </SidebarContent>
 
       <SidebarFooter>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              tooltip="Sign out"
-              onClick={handleSignOut}
-              className="text-muted-foreground hover:text-destructive cursor-pointer"
-            >
-              <LogOutIcon className="size-4" />
-              <span>Sign Out</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
         <NavUser
           user={{
             name: user.name,

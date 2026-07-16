@@ -21,8 +21,11 @@ const loginSchema = z.object({
 
 const registerFormSchema = z.object({
   universityId: z.string().min(1, "University ID is required"),
-  name: z.string().min(1, "Full name is required"),
-  section: z.string().min(1, "Section is required"),
+  firstName: z.string().min(1, "First name is required"),
+  middleInitial: z.string().max(1, "M.I. must be a single letter").optional(),
+  lastName: z.string().min(1, "Last name is required"),
+  suffix: z.string().optional(),
+  email: z.string().email("Invalid email address"),
   pin: z.string().regex(/^\d{4,6}$/, "PIN must be a 4 to 6 digit number"),
 })
 
@@ -47,8 +50,11 @@ export function AuthCard({ defaultTab }: AuthCardProps) {
     resolver: zodResolver(registerFormSchema),
     defaultValues: {
       universityId: "",
-      name: "",
-      section: "",
+      firstName: "",
+      middleInitial: "",
+      lastName: "",
+      suffix: "",
+      email: "",
       pin: "",
     },
   })
@@ -79,7 +85,11 @@ export function AuthCard({ defaultTab }: AuthCardProps) {
     try {
       const res = await registerAction({
         universityId: values.universityId,
-        name: values.name,
+        firstName: values.firstName,
+        middleInitial: values.middleInitial || undefined,
+        lastName: values.lastName,
+        suffix: values.suffix || undefined,
+        email: values.email,
         pin: values.pin,
       })
       if (res.success) {
@@ -108,14 +118,14 @@ export function AuthCard({ defaultTab }: AuthCardProps) {
     <Card className="w-full max-w-[450px] shadow-lg border border-slate-200">
       <CardHeader className="space-y-1">
         <CardTitle className="text-2xl font-semibold tracking-tight text-center">TRACE Portal</CardTitle>
-        <CardDescription className="text-sm text-muted-foreground text-center">
-          AI-Resistant Programming Assessment Portal
+        <CardDescription className="text-center">
+          Access your courses and live learning session trackers.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="grid w-full grid-cols-2 mb-6">
-            <TabsTrigger value="login">Login</TabsTrigger>
+            <TabsTrigger value="login">Sign In</TabsTrigger>
             <TabsTrigger value="register">Register</TabsTrigger>
           </TabsList>
           
@@ -160,14 +170,72 @@ export function AuthCard({ defaultTab }: AuthCardProps) {
           <TabsContent value="register">
             <Form {...registerForm}>
               <form onSubmit={registerForm.handleSubmit(onRegisterSubmit)} className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={registerForm.control}
+                    name="firstName"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>First Name</FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g. Jane" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={registerForm.control}
+                    name="lastName"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Last Name</FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g. Doe" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={registerForm.control}
+                    name="middleInitial"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>M.I. (Optional)</FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g. M" maxLength={1} {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={registerForm.control}
+                    name="suffix"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Suffix (Optional)</FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g. Jr." {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
                 <FormField
                   control={registerForm.control}
-                  name="name"
+                  name="email"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Full Name</FormLabel>
+                      <FormLabel>Email Address</FormLabel>
                       <FormControl>
-                        <Input placeholder="e.g. Jane Doe" {...field} />
+                        <Input type="email" placeholder="e.g. jane.doe@university.edu" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -182,20 +250,6 @@ export function AuthCard({ defaultTab }: AuthCardProps) {
                       <FormLabel>University ID</FormLabel>
                       <FormControl>
                         <Input placeholder="e.g. 12345678" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={registerForm.control}
-                  name="section"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Section</FormLabel>
-                      <FormControl>
-                        <Input placeholder="e.g. CS-101-A" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>

@@ -2,13 +2,22 @@
 
 import * as React from 'react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { TrashIcon, CheckIcon, XIcon, FileTextIcon, ClockIcon } from 'lucide-react'
 import { removeStudentFromSectionAction, approveStudentAction, rejectStudentAction } from '@/app/actions/instructor'
-import { deployTemplateAction } from '@/app/actions/templates'
+import { deployTemplateAction, removeDeployedTemplateAction } from '@/app/actions/templates'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
+import { AttendanceManager } from '@/components/attendance-manager'
 
 interface SectionDashboardProps {
   section: any
@@ -20,6 +29,7 @@ interface SectionDashboardProps {
 export function SectionDashboard({ section, pendingRegistrations, availableTemplates, deployedActivities }: SectionDashboardProps) {
   const router = useRouter()
   const [isProcessing, setIsProcessing] = React.useState(false)
+  const [deletingActivityId, setDeletingActivityId] = React.useState<string | null>(null)
 
   async function handleRemove(uid: string) {
     if (!window.confirm('Remove this student from the section?')) return
@@ -55,6 +65,18 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
       router.refresh()
     } else {
       toast.error(res.error || 'Failed to reject')
+    }
+    setIsProcessing(false)
+  }
+
+  async function handleRemoveActivity(activityId: string) {
+    setIsProcessing(true)
+    const res = await removeDeployedTemplateAction({ activityId })
+    if (res.success) {
+      toast.success('Deployment removed.')
+      router.refresh()
+    } else {
+      toast.error(res.error || 'Failed to remove')
     }
     setIsProcessing(false)
   }
@@ -223,11 +245,20 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
                     <p className="text-sm text-muted-foreground">Deployed: {new Date(activity.createdAt).toLocaleDateString()}</p>
                   </div>
                   <div className="flex items-center gap-4">
-                    <div className="text-center">
+                    <div className="text-center pr-2">
                       <span className="block text-2xl font-bold">{activity.submissions.length}</span>
                       <span className="text-xs text-muted-foreground uppercase">Submissions</span>
                     </div>
                     <Button variant="outline">View Submissions</Button>
+                    <Button 
+                      variant="destructive" 
+                      size="icon"
+                      onClick={() => setDeletingActivityId(activity.id)}
+                      disabled={isProcessing}
+                      title="Remove Deployment"
+                    >
+                      <TrashIcon className="size-4" />
+                    </Button>
                   </div>
                 </div>
               ))}
@@ -236,14 +267,47 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
         </TabsContent>
         
         <TabsContent value="attendance" className="space-y-6">
-           <div className="rounded-lg border bg-card text-card-foreground shadow-sm p-8 text-center border-dashed">
-             <ClockIcon className="size-12 mx-auto text-muted-foreground mb-4 opacity-20" />
-             <h3 className="text-lg font-semibold">Live Class Sessions (Coming Soon)</h3>
-             <p className="text-muted-foreground max-w-md mx-auto">In Phase 5.3, you will be able to start a timer for this class and automatically track attendance based on student activity.</p>
-           </div>
+          <AttendanceManager
+            sectionId={section.id}
+            sectionName={section.name}
+            courseTitle={section.course.title}
+          />
         </TabsContent>
 
       </Tabs>
+      {/* Remove Deployment Confirmation Dialog */}
+      <Dialog 
+        open={deletingActivityId !== null} 
+        onOpenChange={(open) => {
+          if (!open) setDeletingActivityId(null)
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Remove Deployed Quiz?</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to remove this deployed quiz? This will delete the assignment and all student submissions for it. This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeletingActivityId(null)}>
+              Cancel
+            </Button>
+            <Button 
+              variant="destructive" 
+              onClick={() => {
+                if (deletingActivityId) {
+                  handleRemoveActivity(deletingActivityId)
+                  setDeletingActivityId(null)
+                }
+              }}
+              disabled={isProcessing}
+            >
+              {isProcessing ? 'Removing...' : 'Yes, Remove'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

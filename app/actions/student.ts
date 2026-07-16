@@ -115,6 +115,48 @@ async function submitActivity(input: z.infer<typeof submitActivitySchema>, user:
     }
   });
 
+  // Check for active session and mark quiz attendance
+  try {
+    const activeSession = await prisma.classSession.findFirst({
+      where: {
+        sectionId: activity.sectionId,
+        isActive: true
+      }
+    });
+
+    if (activeSession) {
+      const isExpired = activeSession.expiresAt && new Date() > new Date(activeSession.expiresAt);
+      if (isExpired) {
+        await prisma.classSession.update({
+          where: { id: activeSession.id },
+          data: { isActive: false }
+        });
+      } else {
+        const attendance = await prisma.attendance.findUnique({
+          where: {
+            sessionId_userId: {
+              sessionId: activeSession.id,
+              userId: user.userId
+            }
+          }
+        });
+
+        if (attendance) {
+          const autoPresent = activeSession.attendanceMode === 'QUIZ_ONLY';
+          await prisma.attendance.update({
+            where: { id: attendance.id },
+            data: {
+              quizSubmit: true,
+              status: autoPresent ? 'PRESENT' : attendance.status
+            }
+          });
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Error auto-marking quiz attendance:', err);
+  }
+
   return { score, submissionId: submission.id };
 }
 
@@ -122,4 +164,54 @@ export const submitActivityAction = createSafeAction(
   submitActivitySchema,
   ['STUDENT'],
   submitActivity,
+);
+
+// ---------------------------------------------------------------------------
+// getActiveStudentSessionsAction
+// ---------------------------------------------------------------------------
+const getActiveStudentSessionsSchema = z.object({});
+
+async function getActiveStudentSessions(
+  _input: z.infer<typeof getActiveStudentSessionsSchema>,
+  user: any
+) {
+  const rosters = await prisma.roster.findMany({
+    where: { studentId: user.universityId }
+  });
+
+  const sectionIds = rosters.map(r => r.sectionId);
+
+  const activeSessions = await prisma.classSession.findMany({
+    where: {
+      sectionId: { in: sectionIds },
+      isActive: true
+    },
+    include: {
+      section: {
+        include: {
+          course: true
+        }
+      }
+    }
+  });
+
+  const validSessions = [];
+  for (const s of activeSessions) {
+    if (s.expiresAt && new Date() > new Date(s.expiresAt)) {
+      await prisma.classSession.update({
+        where: { id: s.id },
+        data: { isActive: false }
+      });
+    } else {
+      validSessions.push(s);
+    }
+  }
+
+  return validSessions;
+}
+
+export const getActiveStudentSessionsAction = createSafeAction(
+  getActiveStudentSessionsSchema,
+  ['STUDENT'],
+  getActiveStudentSessions,
 );

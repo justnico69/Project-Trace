@@ -3,10 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "node scripts/copy-monaco.js && next dev",
+    "build": "node scripts/copy-monaco.js && next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "postinstall": "node scripts/copy-monaco.js"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
@@ -49,6 +50,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.2.10",
+    "monaco-editor": "^0.43.0",
     "prisma": "^7.8.0",
     "tailwindcss": "^4",
     "typescript": "^5"

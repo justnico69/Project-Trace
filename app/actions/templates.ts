@@ -1,6 +1,6 @@
 'use server';
 
-import { createSafeAction } from '@/lib/safe-action';
+import { createSafeAction, ActionError } from '@/lib/safe-action';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
 
@@ -85,6 +85,17 @@ async function deployTemplate(
   input: z.infer<typeof deployTemplateSchema>,
   _user: any,
 ) {
+  const existing = await prisma.sectionActivity.findFirst({
+    where: {
+      sectionId: input.sectionId,
+      templateId: input.templateId,
+    },
+  });
+
+  if (existing) {
+    throw new ActionError('This Template has already been deployed!');
+  }
+
   const activity = await prisma.sectionActivity.create({
     data: {
       sectionId: input.sectionId,
@@ -100,6 +111,26 @@ export const deployTemplateAction = createSafeAction(
   deployTemplateSchema,
   ['INSTRUCTOR', 'SUPER_ADMIN'],
   deployTemplate,
+);
+
+const removeDeployedTemplateSchema = z.object({
+  activityId: z.string().uuid(),
+});
+
+async function removeDeployedTemplate(
+  input: z.infer<typeof removeDeployedTemplateSchema>,
+  _user: any,
+) {
+  await prisma.sectionActivity.delete({
+    where: { id: input.activityId },
+  });
+  return { success: true };
+}
+
+export const removeDeployedTemplateAction = createSafeAction(
+  removeDeployedTemplateSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  removeDeployedTemplate,
 );
 
 const updateQuizTemplateSchema = z.object({

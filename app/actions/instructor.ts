@@ -373,3 +373,250 @@ export const getSubmissionsAction = createSafeAction(
   ['INSTRUCTOR', 'SUPER_ADMIN'],
   getSubmissions,
 );
+
+// ---------------------------------------------------------------------------
+// 11. startClassSessionAction
+// ---------------------------------------------------------------------------
+const startClassSessionSchema = z.object({
+  sectionId: z.string().uuid(),
+  duration: z.number().nullable(), // minutes
+  attendanceMode: z.enum(['ROLL_CALL_AND_QUIZ', 'ROLL_CALL_ONLY', 'QUIZ_ONLY']),
+});
+
+async function startClassSession(
+  input: z.infer<typeof startClassSessionSchema>,
+  _user: any,
+) {
+  // First, deactivate any currently active sessions for this section
+  await prisma.classSession.updateMany({
+    where: { sectionId: input.sectionId, isActive: true },
+    data: { isActive: false },
+  });
+
+  const code = Math.floor(1000 + Math.random() * 9000).toString();
+  const expiresAt = input.duration
+    ? new Date(Date.now() + input.duration * 60 * 1000)
+    : null;
+
+  const session = await prisma.classSession.create({
+    data: {
+      sectionId: input.sectionId,
+      code,
+      attendanceMode: input.attendanceMode,
+      duration: input.duration,
+      expiresAt,
+      isActive: true,
+    },
+  });
+
+  // Fetch all rostered students for this section
+  const sectionWithRosters = await prisma.section.findUnique({
+    where: { id: input.sectionId },
+    include: { rosters: true },
+  });
+
+  if (!sectionWithRosters) {
+    throw new ActionError('Section not found.');
+  }
+
+  const rosterStudentIds = sectionWithRosters.rosters.map((r) => r.studentId);
+  const users = await prisma.user.findMany({
+    where: { universityId: { in: rosterStudentIds }, role: 'STUDENT' },
+  });
+
+  if (users.length > 0) {
+    await prisma.attendance.createMany({
+      data: users.map((u) => ({
+        sessionId: session.id,
+        userId: u.id,
+        rollCall: false,
+        quizSubmit: false,
+        status: 'ABSENT',
+      })),
+    });
+  }
+
+  return session;
+}
+
+export const startClassSessionAction = createSafeAction(
+  startClassSessionSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  startClassSession,
+);
+
+// ---------------------------------------------------------------------------
+// 12. endClassSessionAction
+// ---------------------------------------------------------------------------
+const endClassSessionSchema = z.object({
+  sessionId: z.string().uuid(),
+});
+
+async function endClassSession(
+  input: z.infer<typeof endClassSessionSchema>,
+  _user: any,
+) {
+  const session = await prisma.classSession.update({
+    where: { id: input.sessionId },
+    data: { isActive: false },
+  });
+
+  return session;
+}
+
+export const endClassSessionAction = createSafeAction(
+  endClassSessionSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  endClassSession,
+);
+
+// ---------------------------------------------------------------------------
+// 13. updateRollCallAction
+// ---------------------------------------------------------------------------
+const updateRollCallSchema = z.object({
+  sessionId: z.string().uuid(),
+  studentId: z.string().uuid(), // user.id
+  present: z.boolean(),
+});
+
+async function updateRollCall(
+  input: z.infer<typeof updateRollCallSchema>,
+  _user: any,
+) {
+  const attendance = await prisma.attendance.findUnique({
+    where: {
+      sessionId_userId: {
+        sessionId: input.sessionId,
+        userId: input.studentId,
+      },
+    },
+  });
+
+  if (!attendance) {
+    throw new ActionError('Attendance record not found.');
+  }
+
+  const updated = await prisma.attendance.update({
+    where: { id: attendance.id },
+    data: {
+      rollCall: input.present,
+      // If we mark them present at roll call, set status to PRESENT. If we uncheck, set to ABSENT.
+      status: input.present ? 'PRESENT' : 'ABSENT',
+    },
+  });
+
+  return updated;
+}
+
+export const updateRollCallAction = createSafeAction(
+  updateRollCallSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  updateRollCall,
+);
+
+// ---------------------------------------------------------------------------
+// 14. updateAttendanceStatusAction
+// ---------------------------------------------------------------------------
+const updateAttendanceStatusSchema = z.object({
+  sessionId: z.string().uuid(),
+  studentId: z.string().uuid(), // user.id
+  status: z.enum(['PRESENT', 'LATE', 'ABSENT']),
+});
+
+async function updateAttendanceStatus(
+  input: z.infer<typeof updateAttendanceStatusSchema>,
+  _user: any,
+) {
+  const attendance = await prisma.attendance.findUnique({
+    where: {
+      sessionId_userId: {
+        sessionId: input.sessionId,
+        userId: input.studentId,
+      },
+    },
+  });
+
+  if (!attendance) {
+    throw new ActionError('Attendance record not found.');
+  }
+
+  const updated = await prisma.attendance.update({
+    where: { id: attendance.id },
+    data: {
+      status: input.status,
+    },
+  });
+
+  return updated;
+}
+
+export const updateAttendanceStatusAction = createSafeAction(
+  updateAttendanceStatusSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  updateAttendanceStatus,
+);
+
+// ---------------------------------------------------------------------------
+// 15. getSessionDataAction
+// ---------------------------------------------------------------------------
+const getSessionDataSchema = z.object({
+  sectionId: z.string().uuid(),
+});
+
+async function getSessionData(
+  input: z.infer<typeof getSessionDataSchema>,
+  _user: any,
+) {
+  let session = await prisma.classSession.findFirst({
+    where: { sectionId: input.sectionId, isActive: true },
+    orderBy: { createdAt: 'desc' },
+  });
+
+  let isHistory = false;
+
+  if (session) {
+    if (session.expiresAt && new Date() > new Date(session.expiresAt)) {
+      session = await prisma.classSession.update({
+        where: { id: session.id },
+        data: { isActive: false },
+      });
+      isHistory = true;
+    }
+  } else {
+    session = await prisma.classSession.findFirst({
+      where: { sectionId: input.sectionId, isActive: false },
+      orderBy: { createdAt: 'desc' },
+    });
+    isHistory = true;
+  }
+
+  if (session) {
+    const attendances = await prisma.attendance.findMany({
+      where: { sessionId: session.id },
+      include: {
+        user: {
+          select: {
+            id: true,
+            universityId: true,
+            name: true,
+          },
+        },
+      },
+      orderBy: {
+        user: {
+          name: 'asc',
+        },
+      },
+    });
+
+    return { session, attendances, isHistory };
+  }
+
+  return { session: null, attendances: [], isHistory: false };
+}
+
+export const getSessionDataAction = createSafeAction(
+  getSessionDataSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  getSessionData,
+);

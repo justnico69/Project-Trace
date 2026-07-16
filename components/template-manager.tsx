@@ -78,7 +78,20 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
         }
       })
 
-      setQuestions(prev => [...prev, ...parsed.map((q: any) => ({ ...q, id: q.id || crypto.randomUUID() }))])
+      const mapped = parsed.map((q: any) => {
+        const item = { ...q, id: q.id || crypto.randomUUID() }
+        if (q.type === 'DEBUG') {
+          if (q.correctCode !== undefined && q.correctedCode === undefined) {
+            item.correctedCode = q.correctCode
+          }
+          if (q.correctedCode !== undefined && q.correctCode === undefined) {
+            item.correctCode = q.correctedCode
+          }
+        }
+        return item
+      })
+
+      setQuestions(prev => [...prev, ...mapped])
       toast.success('Successfully imported questions!')
       setImportOpen(false)
       setJsonString('')

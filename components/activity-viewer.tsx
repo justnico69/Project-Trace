@@ -6,7 +6,14 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
-import Editor, { useMonaco } from '@monaco-editor/react'
+import Editor, { loader } from '@monaco-editor/react'
+
+// Use locally hosted Monaco editor files for offline capability and Vercel edge delivery
+loader.config({
+  paths: {
+    vs: '/monaco/vs',
+  },
+})
 import {
   DndContext,
   closestCenter,
@@ -24,12 +31,42 @@ import {
 } from '@dnd-kit/sortable'
 import { SortableLine } from './sortable-line'
 
+export interface Question {
+  id: string
+  type: 'MCQ' | 'PARSON' | 'DEBUG' | 'ESSAY'
+  prompt: string
+  options?: string[]
+  correctIndex?: number
+  correctCode?: string
+  buggyCode?: string
+  errorLine?: number
+  errorOutput?: string
+  maxScore?: number
+}
+
+export interface ActivityTemplate {
+  title: string
+  description: string | null
+  questions: Question[]
+}
+
+export interface Section {
+  name: string
+}
+
+export interface SectionActivity {
+  id: string
+  sectionId: string
+  template: ActivityTemplate
+  section: Section
+}
+
 interface ActivityViewerProps {
-  activity: any
+  activity: SectionActivity
 }
 
 // Helper to shuffle array initially
-function shuffleArray(array: any[]) {
+function shuffleArray<T>(array: T[]): T[] {
   const newArr = [...array]
   for (let i = newArr.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -40,37 +77,40 @@ function shuffleArray(array: any[]) {
 
 export function ActivityViewer({ activity }: ActivityViewerProps) {
   const router = useRouter()
-  const monaco = useMonaco()
-  const [answers, setAnswers] = React.useState<Record<string, any>>({})
+  
+  const template = activity.template
+  const questions = template.questions
+  
+  // Lazy initial state for answers (fills buggy code for debug questions)
+  const [answers, setAnswers] = React.useState<Record<string, string | number | string[]>>(() => {
+    const initialAnswers: Record<string, string | number | string[]> = {}
+    questions.forEach(q => {
+      if (q.type === 'DEBUG') {
+        initialAnswers[q.id] = q.buggyCode || ''
+      }
+    })
+    return initialAnswers
+  })
+  
   const [isSubmitting, setIsSubmitting] = React.useState(false)
   
-  // Parson's specific state: store the ordered lines for each Parson's question
-  const [parsonLines, setParsonLines] = React.useState<Record<string, { id: string, content: string }[]>>({})
-
-  const template = activity.template
-  const questions = template.questions as any[]
+  // Lazy initial state for Parson's lines (shuffled objects)
+  const [parsonLines, setParsonLines] = React.useState<Record<string, { id: string, content: string }[]>>(() => {
+    const pLines: Record<string, { id: string, content: string }[]> = {}
+    questions.forEach(q => {
+      if (q.type === 'PARSON' && q.correctCode) {
+        const lines = q.correctCode.split('\n').filter((l: string) => l.trim().length > 0)
+        const lineObjs = lines.map((l: string, i: number) => ({ id: `line-${i}-${Math.random()}`, content: l }))
+        pLines[q.id] = shuffleArray(lineObjs)
+      }
+    })
+    return pLines
+  })
 
   const sensors = useSensors(
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   )
-
-  // Initialize parson's arrays
-  React.useEffect(() => {
-    const pLines: Record<string, { id: string, content: string }[]> = {}
-    questions.forEach(q => {
-      if (q.type === 'PARSON' && q.correctCode) {
-        const lines = q.correctCode.split('\n').filter((l: string) => l.trim().length > 0)
-        // Map to objects with unique IDs for dnd-kit
-        const lineObjs = lines.map((l: string, i: number) => ({ id: `line-${i}-${Math.random()}`, content: l }))
-        pLines[q.id] = shuffleArray(lineObjs)
-      } else if (q.type === 'DEBUG') {
-        // Pre-fill answers with buggy code
-        setAnswers(prev => ({ ...prev, [q.id]: q.buggyCode || '' }))
-      }
-    })
-    setParsonLines(pLines)
-  }, [questions])
 
   function handleMCQChange(qId: string, optIndex: number) {
     setAnswers(prev => ({ ...prev, [qId]: optIndex }))
@@ -97,16 +137,21 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
     }
   }
 
-  function handleEditorMount(editor: any, q: any) {
-    if (monaco && q.errorLine && q.errorOutput) {
-      monaco.editor.setModelMarkers(editor.getModel(), 'owner', [
+  function handleEditorMount(
+    editor: Parameters<NonNullable<React.ComponentProps<typeof Editor>['onMount']>>[0],
+    monacoInstance: Parameters<NonNullable<React.ComponentProps<typeof Editor>['onMount']>>[1],
+    q: Question
+  ) {
+    const model = editor.getModel()
+    if (monacoInstance && model && q.errorLine && q.errorOutput) {
+      monacoInstance.editor.setModelMarkers(model, 'owner', [
         {
           startLineNumber: q.errorLine,
           startColumn: 1,
           endLineNumber: q.errorLine,
           endColumn: 1000,
           message: q.errorOutput,
-          severity: monaco.MarkerSeverity.Error,
+          severity: monacoInstance.MarkerSeverity.Error,
         }
       ])
     }
@@ -115,10 +160,11 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
   async function handleSubmit() {
     // Validate all questions answered
     const unanswered = questions.filter(q => {
+      const val = answers[q.id]
       if (q.type === 'PARSON') {
-        return !answers[q.id] || answers[q.id].length === 0
+        return !val || (Array.isArray(val) && val.length === 0) || (typeof val === 'string' && val.length === 0)
       }
-      return answers[q.id] === undefined || answers[q.id] === ''
+      return val === undefined || val === ''
     })
     
     if (unanswered.length > 0) {
@@ -162,7 +208,7 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
               </span>
             </div>
             
-            {q.type === 'MCQ' && (
+            {q.type === 'MCQ' && q.options && (
               <div className="space-y-3">
                 {q.options.map((opt: string, optIndex: number) => (
                   <label 
@@ -212,9 +258,9 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
                     height="100%"
                     defaultLanguage="java"
                     theme="vs-dark"
-                    value={answers[q.id] || q.buggyCode}
+                    value={typeof answers[q.id] === 'string' ? (answers[q.id] as string) : q.buggyCode}
                     onChange={(val) => handleTextChange(q.id, val || '')}
-                    onMount={(editor) => handleEditorMount(editor, q)}
+                    onMount={(editor, monacoInstance) => handleEditorMount(editor, monacoInstance, q)}
                     options={{ minimap: { enabled: false }, fontSize: 14 }}
                   />
                 </div>

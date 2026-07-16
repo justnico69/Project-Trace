@@ -1,8 +1,9 @@
-import { getStudentDashboardAction } from '@/app/actions/student'
+import { getStudentDashboardAction, getActiveStudentSessionsAction } from '@/app/actions/student'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { CheckCircleIcon, ClockIcon } from 'lucide-react'
+import { StudentActiveSessions } from '@/components/student-active-sessions'
 
 export default async function StudentDashboardPage() {
   const res = await getStudentDashboardAction({})
@@ -11,10 +12,17 @@ export default async function StudentDashboardPage() {
     redirect('/login')
   }
 
+  const sessionsRes = await getActiveStudentSessionsAction({})
+  const activeSessions = sessionsRes.success ? (sessionsRes.data as any[]) : []
   const activities = res.data as any[]
 
   return (
     <div className="p-6 max-w-5xl mx-auto space-y-6">
+      <StudentActiveSessions 
+        initialSessions={activeSessions} 
+        key={activeSessions.map(s => s.id).join(',')} 
+      />
+
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Student Dashboard</h1>
         <p className="text-muted-foreground">View and complete your assigned classwork.</p>
@@ -55,7 +63,11 @@ export default async function StudentDashboardPage() {
                   )}
                   
                   {!hasSubmitted && (
-                    <Button render={<Link href={`/student/activity/${activity.id}`} />} size="sm">
+                    <Button 
+                      render={<Link href={`/student/activity/${activity.id}`} />} 
+                      size="sm"
+                      nativeButton={false}
+                    >
                         Start
                     </Button>
                   )}
