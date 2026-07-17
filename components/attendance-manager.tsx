@@ -90,6 +90,9 @@ export function AttendanceManager({ sectionId, sectionName, courseTitle }: Atten
   
   // Timer state
   const [timeLeft, setTimeLeft] = React.useState<number | null>(null)
+  
+  // Search state
+  const [searchQuery, setSearchQuery] = React.useState('')
 
   // Fetch data function (no synchronous loading state updates inside effect)
   const fetchData = React.useCallback(async () => {
@@ -410,66 +413,50 @@ export function AttendanceManager({ sectionId, sectionName, courseTitle }: Atten
 
   return (
     <div className="space-y-6">
-      {/* Session Banner and Code display */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {/* Session Banner */}
+      <div className="rounded-2xl border bg-card p-6 flex flex-col justify-between shadow-sm relative overflow-hidden">
+        <div className="absolute right-4 -top-8 opacity-5">
+          <ClockIcon className="size-36" />
+        </div>
         
-        {/* Banner with status and timer */}
-        <div className="lg:col-span-2 rounded-2xl border bg-card p-6 flex flex-col justify-between shadow-sm relative overflow-hidden">
-          <div className="absolute right-4 -top-8 opacity-5">
-            <ClockIcon className="size-36" />
-          </div>
-          
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              {session.isActive ? (
-                <span className="flex h-2.5 w-2.5 rounded-full bg-green-600 animate-pulse" />
-              ) : (
-                <span className="flex h-2.5 w-2.5 rounded-full bg-muted-foreground" />
-              )}
-              <span className="text-sm font-semibold tracking-wide uppercase text-muted-foreground">
-                {session.isActive ? 'Live Session Active' : 'Attendance History (Closed)'}
-              </span>
-            </div>
-
-            <div>
-              <h2 className="text-2xl font-bold tracking-tight">{sectionName}</h2>
-              <p className="text-muted-foreground text-sm">{courseTitle}</p>
-            </div>
-
-            <div className="flex flex-wrap gap-4 text-sm font-medium">
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <LayersIcon className="size-4" /> 
-                {session.attendanceMode === 'ROLL_CALL_AND_QUIZ' && 'Roll Call + Quiz'}
-                {session.attendanceMode === 'ROLL_CALL_ONLY' && 'Roll Call Only'}
-                {session.attendanceMode === 'QUIZ_ONLY' && 'Quiz Only'}
-              </span>
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <CalendarIcon className="size-4" /> Started: {new Date(session.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-              </span>
-            </div>
+        <div className="space-y-4">
+          <div className="flex items-center gap-2">
+            {session.isActive ? (
+              <span className="flex h-2.5 w-2.5 rounded-full bg-green-600 animate-pulse" />
+            ) : (
+              <span className="flex h-2.5 w-2.5 rounded-full bg-muted-foreground" />
+            )}
+            <span className="text-sm font-semibold tracking-wide uppercase text-muted-foreground">
+              {session.isActive ? 'Live Session Active' : 'Attendance History (Closed)'}
+            </span>
           </div>
 
-          {session.isActive && timeLeft !== null && (
-            <div className="mt-6 p-4 rounded-xl bg-primary/5 border border-primary/10 flex items-center justify-between">
-              <span className="text-sm font-medium text-muted-foreground">Time Remaining:</span>
-              <span className="text-3xl font-mono font-bold tracking-tight text-primary">
-                {formatTimeLeft(timeLeft)}
-              </span>
-            </div>
-          )}
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight">{sectionName}</h2>
+            <p className="text-muted-foreground text-sm">{courseTitle}</p>
+          </div>
+
+          <div className="flex flex-wrap gap-4 text-sm font-medium">
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <LayersIcon className="size-4" /> 
+              {session.attendanceMode === 'ROLL_CALL_AND_QUIZ' && 'Roll Call + Quiz'}
+              {session.attendanceMode === 'ROLL_CALL_ONLY' && 'Roll Call Only'}
+              {session.attendanceMode === 'QUIZ_ONLY' && 'Quiz Only'}
+            </span>
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <CalendarIcon className="size-4" /> Started: {new Date(session.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </span>
+          </div>
         </div>
 
-        {/* Huge code display card */}
-        <div className="rounded-2xl border bg-gradient-to-br from-primary/10 to-primary/5 p-6 flex flex-col justify-center items-center text-center shadow-md relative overflow-hidden">
-          <div className="absolute inset-0 bg-grid-white/10 [mask-image:linear-gradient(0deg,white,rgba(255,255,255,0.6))]" />
-          <span className="text-xs uppercase font-bold tracking-widest text-primary/80 mb-2 z-10">Verification Code</span>
-          <div className="text-5xl font-extrabold tracking-widest text-primary font-mono my-2 select-all z-10">
-            {session.code.split('').join(' ')}
+        {session.isActive && timeLeft !== null && (
+          <div className="mt-6 p-4 rounded-xl bg-primary/5 border border-primary/10 flex items-center justify-between">
+            <span className="text-sm font-medium text-muted-foreground">Time Remaining:</span>
+            <span className="text-3xl font-mono font-bold tracking-tight text-primary">
+              {formatTimeLeft(timeLeft)}
+            </span>
           </div>
-          <span className="text-xs text-muted-foreground max-w-[200px] mt-2 z-10">
-            Students must be enrolled in this section to view or submit during this session.
-          </span>
-        </div>
+        )}
       </div>
 
       {/* Control bar */}
@@ -512,7 +499,7 @@ export function AttendanceManager({ sectionId, sectionName, courseTitle }: Atten
 
       {/* Attendances roster table */}
       <div className="rounded-xl border bg-card text-card-foreground shadow-sm overflow-hidden">
-        <div className="flex flex-col space-y-1.5 p-6 border-b">
+        <div className="flex flex-col space-y-4 p-6 border-b">
           <div className="flex justify-between items-center">
             <h3 className="font-semibold text-lg leading-none tracking-tight">Roster Attendance Check</h3>
             <div className="flex gap-2">
@@ -526,15 +513,22 @@ export function AttendanceManager({ sectionId, sectionName, courseTitle }: Atten
               )}
             </div>
           </div>
+          <input 
+            type="search"
+            placeholder="Search by student name or ID..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="flex h-9 w-full max-w-sm rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          />
         </div>
-        <div className="p-0 overflow-x-auto">
+        <div className="p-0 overflow-auto max-h-[60vh]">
           {attendances.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground text-sm">
               No students enrolled in this section's roster.
             </div>
           ) : (
             <table className="w-full text-sm">
-              <thead className="bg-muted/40">
+              <thead className="sticky top-0 bg-background/95 backdrop-blur z-10 shadow-sm">
                 <tr className="border-b">
                   <th className="text-left px-6 py-3 font-medium text-muted-foreground">Student ID</th>
                   <th className="text-left px-6 py-3 font-medium text-muted-foreground">Full Name</th>
@@ -548,7 +542,12 @@ export function AttendanceManager({ sectionId, sectionName, courseTitle }: Atten
                 </tr>
               </thead>
               <tbody>
-                {attendances.map((a) => {
+                {attendances
+                  .filter(a => 
+                    a.user.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                    a.user.universityId.toLowerCase().includes(searchQuery.toLowerCase())
+                  )
+                  .map((a) => {
                   const isFlagged = a.quizSubmit && !a.rollCall && session.attendanceMode === 'ROLL_CALL_AND_QUIZ'
                   const isUpdating = updatingId === a.userId
 
