@@ -116,6 +116,13 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
   const [typeTimeRemaining, setTypeTimeRemaining] = React.useState<Record<string, number>>(template.typeTimers || {})
   const [questionTimeRemaining, setQuestionTimeRemaining] = React.useState<number>(0)
   
+  const typeTimeRemainingRef = React.useRef(typeTimeRemaining)
+  const questionTimeRemainingRef = React.useRef(questionTimeRemaining)
+  React.useEffect(() => {
+    typeTimeRemainingRef.current = typeTimeRemaining
+    questionTimeRemainingRef.current = questionTimeRemaining
+  }, [typeTimeRemaining, questionTimeRemaining])
+
   const currentQuestion = questions[currentQuestionIndex]
 
   // Result Modal State
@@ -185,22 +192,21 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
 
     const timer = setInterval(() => {
       if (timingMode === 'per_type') {
-        setTypeTimeRemaining(prev => {
-          const currentLeft = prev[currentQuestion.type] || 0
-          if (currentLeft <= 1) {
-            handleNextOrSubmitRef.current()
-            return { ...prev, [currentQuestion.type]: 0 }
-          }
-          return { ...prev, [currentQuestion.type]: currentLeft - 1 }
-        })
+        const currentLeft = typeTimeRemainingRef.current[currentQuestion.type] || 0
+        if (currentLeft <= 1) {
+          handleNextOrSubmitRef.current()
+          setTypeTimeRemaining(prev => ({ ...prev, [currentQuestion.type]: 0 }))
+        } else {
+          setTypeTimeRemaining(prev => ({ ...prev, [currentQuestion.type]: currentLeft - 1 }))
+        }
       } else if (timingMode === 'per_question') {
-        setQuestionTimeRemaining(prev => {
-          if (prev <= 1) {
-            handleNextOrSubmitRef.current()
-            return 0
-          }
-          return prev - 1
-        })
+        const currentLeft = questionTimeRemainingRef.current
+        if (currentLeft <= 1) {
+          handleNextOrSubmitRef.current()
+          setQuestionTimeRemaining(0)
+        } else {
+          setQuestionTimeRemaining(prev => prev - 1)
+        }
       }
     }, 1000)
 
@@ -324,7 +330,10 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
 
   async function handleNextOrSubmit() {
     if (currentQuestionIndex < questions.length - 1) {
-      setCurrentQuestionIndex(prev => prev + 1)
+      setCurrentQuestionIndex(prev => {
+        if (prev < questions.length - 1) return prev + 1
+        return prev
+      })
     } else {
       await handleSubmit()
     }
@@ -384,6 +393,8 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
       </div>
     )
   }
+
+  if (!currentQuestion) return null
 
   return (
     <div 

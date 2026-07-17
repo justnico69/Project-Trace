@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { AttendanceManager } from '@/components/attendance-manager'
+import { WeeklyHoursCard } from '@/components/weekly-hours-card'
 
 interface SectionDashboardProps {
   section: any
@@ -150,6 +151,9 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
+          <div className="mb-6">
+            <WeeklyHoursCard />
+          </div>
           <div className="rounded-lg border bg-card text-card-foreground shadow-sm">
             <div className="flex flex-col space-y-1.5 p-6 border-b">
               <h3 className="font-semibold leading-none tracking-tight">Registered Students</h3>

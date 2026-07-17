@@ -45,6 +45,7 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
   const [title, setTitle] = React.useState('')
   const [description, setDescription] = React.useState('')
   const [flashcard, setFlashcard] = React.useState('')
+  const [week, setWeek] = React.useState<number | ''>('')
   const [timingMode, setTimingMode] = React.useState<'none' | 'per_type' | 'per_question'>('none')
   const [typeTimers, setTypeTimers] = React.useState<Record<string, number>>({
     MCQ: 180,
@@ -149,6 +150,7 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
     setTitle('')
     setDescription('')
     setFlashcard('')
+    setWeek('')
     setTimingMode('none')
     setTypeTimers({ MCQ: 180, PARSON: 300, DEBUG: 600, ESSAY: 600 })
     setQuestions([])
@@ -161,6 +163,7 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
     setTitle(t.title)
     setDescription(t.description || '')
     setFlashcard(t.flashcard || '')
+    setWeek(t.week ?? '')
     setTimingMode(t.timingMode || 'none')
     setTypeTimers(t.typeTimers || { MCQ: 180, PARSON: 300, DEBUG: 600, ESSAY: 600 })
     setQuestions(t.questions)
@@ -202,10 +205,11 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
 
     setIsSaving(true)
     let res;
+    const weekValue = week === '' ? null : week
     if (editId) {
-      res = await updateQuizTemplateAction({ templateId: editId, title, description, flashcard, timingMode, typeTimers, questions })
+      res = await updateQuizTemplateAction({ templateId: editId, title, description, flashcard, week: weekValue, timingMode, typeTimers, questions })
     } else {
-      res = await createQuizTemplateAction({ title, description, flashcard, timingMode, typeTimers, questions })
+      res = await createQuizTemplateAction({ title, description, flashcard, week: weekValue, timingMode, typeTimers, questions })
     }
 
     if (res.success) {
@@ -233,6 +237,41 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
 
   const questionsForActiveTab = questions.filter(q => q.type === activeTab)
 
+  const groupedTemplates = React.useMemo(() => {
+    const groups: Record<string, any[]> = {}
+    const others: any[] = []
+    
+    templates.forEach(t => {
+      // First check the explicit week field, fallback to parsing title if not set (for old data)
+      let weekNum: number | null = t.week
+      if (weekNum == null) {
+        const match = t.title.match(/Week\s*(\d+)/i)
+        if (match) weekNum = parseInt(match[1])
+      }
+
+      if (weekNum != null) {
+        const key = `Week ${weekNum}`
+        if (!groups[key]) groups[key] = []
+        groups[key].push(t)
+      } else {
+        others.push(t)
+      }
+    })
+    
+    const sortedKeys = Object.keys(groups).sort((a, b) => {
+      const numA = parseInt(a.replace('Week ', ''))
+      const numB = parseInt(b.replace('Week ', ''))
+      return numA - numB
+    })
+    
+    sortedKeys.forEach(k => {
+      groups[k].sort((a, b) => a.title.localeCompare(b.title))
+    })
+    others.sort((a, b) => a.title.localeCompare(b.title))
+    
+    return { groups, sortedKeys, others }
+  }, [templates])
+
   return (
     <div className="flex flex-col gap-6 px-4 lg:px-6">
       <div className="flex justify-between items-center">
@@ -246,20 +285,30 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
             <PlusIcon className="size-4 mr-2" />
             New Template
           </DialogTrigger>
-          <DialogContent className="sm:max-w-[90vw] lg:max-w-5xl w-full h-[90vh] flex flex-col p-0 gap-0 overflow-hidden">
+          <DialogContent className="sm:max-w-[98vw] lg:max-w-[1600px] w-full h-[95vh] flex flex-col p-0 gap-0 overflow-hidden">
             {/* Header */}
             <div className="p-6 pb-4 border-b shrink-0">
               <DialogTitle className="text-2xl">{editId ? 'Edit Quiz Template' : 'Create Quiz Template'}</DialogTitle>
               <DialogDescription>Build a master quiz that can be deployed to any section.</DialogDescription>
             </div>
             
-            <div className="flex-1 overflow-hidden flex flex-col md:flex-row bg-muted/10">
+            <div className="flex-1 overflow-hidden flex flex-col lg:flex-row bg-muted/10">
               {/* Left Sidebar: Title, Description, Add Parts, Import JSON */}
-              <div className="w-full md:w-72 p-6 border-r bg-card flex flex-col gap-6 shrink-0 overflow-y-auto">
+              <div className="w-full lg:w-80 p-6 border-r bg-card flex flex-col gap-6 shrink-0 overflow-y-auto">
                 <div className="space-y-4">
                   <div>
                     <label className="text-sm font-medium mb-1.5 block">Template Title</label>
                     <Input placeholder="e.g., Week 1 Quiz" value={title} onChange={e => setTitle(e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium mb-1.5 block">Week Grouping (Optional)</label>
+                    <Input 
+                      type="number" 
+                      placeholder="e.g. 1" 
+                      value={week} 
+                      onChange={e => setWeek(e.target.value ? parseInt(e.target.value) : '')} 
+                    />
+                    <p className="text-xs text-muted-foreground mt-1">Helps group templates on the dashboard</p>
                   </div>
                   <div>
                     <label className="text-sm font-medium mb-1.5 block">Description (Optional)</label>
@@ -308,51 +357,10 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
                   </Dialog>
                 </div>
 
-                {/* Timer Settings */}
-                <div className="border-t pt-6 space-y-4">
-                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Timer Settings</h3>
-                  <div className="space-y-3">
-                    <label className="flex items-center gap-2 text-sm cursor-pointer">
-                      <input type="radio" className="size-4" checked={timingMode === 'none'} onChange={() => setTimingMode('none')} />
-                      No Timer
-                    </label>
-                    <label className="flex items-center gap-2 text-sm cursor-pointer">
-                      <input type="radio" className="size-4" checked={timingMode === 'per_type'} onChange={() => setTimingMode('per_type')} />
-                      Per Question Type (e.g. all MCQs share 3 mins)
-                    </label>
-                    <label className="flex items-center gap-2 text-sm cursor-pointer">
-                      <input type="radio" className="size-4" checked={timingMode === 'per_question'} onChange={() => setTimingMode('per_question')} />
-                      Custom Per Question
-                    </label>
-                  </div>
-                  
-                  {timingMode === 'per_type' && (
-                    <div className="space-y-3 pt-2">
-                      {enabledParts.map(type => (
-                        <div key={type} className="flex justify-between items-center text-sm gap-2">
-                          <span className="font-medium text-muted-foreground">{PART_LABELS[type]}</span>
-                          <div className="flex items-center gap-1 w-24">
-                            <Input 
-                              type="number" 
-                              className="h-8" 
-                              value={Math.floor((typeTimers[type] || 0) / 60)} 
-                              onChange={e => {
-                                const val = parseInt(e.target.value) || 0
-                                const remainder = (typeTimers[type] || 0) % 60
-                                setTypeTimers(prev => ({ ...prev, [type]: val * 60 + remainder }))
-                              }}
-                            />
-                            <span className="text-xs text-muted-foreground">min</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
               </div>
 
-              {/* Right Content Area */}
-              <div className="flex-1 flex flex-col min-w-0">
+              {/* Center Content Area */}
+              <div className="flex-1 flex flex-col min-w-0 border-r bg-muted/5">
                 {/* Tabs for enabled parts */}
                 <div className="px-6 pt-4 border-b bg-card flex items-center gap-1 overflow-x-auto shrink-0">
                   {enabledParts.map(tab => (
@@ -540,6 +548,60 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
                   )}
                 </div>
               </div>
+
+              {/* Right Sidebar: Timer Settings */}
+              <div className="w-full lg:w-80 p-6 bg-card flex flex-col gap-6 shrink-0 overflow-y-auto border-l">
+                <div className="space-y-4">
+                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Timer Settings</h3>
+                  <div className="space-y-3 bg-muted/30 p-4 rounded-xl border">
+                    <label className="flex items-center gap-2 text-sm cursor-pointer">
+                      <input type="radio" className="size-4" checked={timingMode === 'none'} onChange={() => setTimingMode('none')} />
+                      <span className="font-medium">No Timer</span>
+                    </label>
+                    <p className="text-xs text-muted-foreground ml-6">Students can take as much time as they need.</p>
+                  </div>
+                  
+                  <div className="space-y-3 bg-muted/30 p-4 rounded-xl border">
+                    <label className="flex items-center gap-2 text-sm cursor-pointer">
+                      <input type="radio" className="size-4" checked={timingMode === 'per_type'} onChange={() => setTimingMode('per_type')} />
+                      <span className="font-medium">Per Question Type</span>
+                    </label>
+                    <p className="text-xs text-muted-foreground ml-6">Set a shared timer for all questions of a specific type.</p>
+                  </div>
+
+                  <div className="space-y-3 bg-muted/30 p-4 rounded-xl border">
+                    <label className="flex items-center gap-2 text-sm cursor-pointer">
+                      <input type="radio" className="size-4" checked={timingMode === 'per_question'} onChange={() => setTimingMode('per_question')} />
+                      <span className="font-medium">Custom Per Question</span>
+                    </label>
+                    <p className="text-xs text-muted-foreground ml-6">Set individual timers on each question directly.</p>
+                  </div>
+                  
+                  {timingMode === 'per_type' && (
+                    <div className="space-y-3 pt-4 border-t">
+                      <h4 className="text-xs font-semibold text-muted-foreground uppercase">Type Timers</h4>
+                      {enabledParts.map(type => (
+                        <div key={type} className="flex justify-between items-center text-sm gap-2">
+                          <span className="font-medium">{PART_LABELS[type]}</span>
+                          <div className="flex items-center gap-1 w-24">
+                            <Input 
+                              type="number" 
+                              className="h-8 bg-background" 
+                              value={Math.floor((typeTimers[type] || 0) / 60)} 
+                              onChange={e => {
+                                const val = parseInt(e.target.value) || 0
+                                const remainder = (typeTimers[type] || 0) % 60
+                                setTypeTimers(prev => ({ ...prev, [type]: val * 60 + remainder }))
+                              }}
+                            />
+                            <span className="text-xs text-muted-foreground font-medium">min</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
 
             <DialogFooter className="p-6 bg-card border-t shrink-0">
@@ -553,34 +615,60 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
       </div>
 
       {templates.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 text-center border rounded-lg">
+        <div className="flex flex-col items-center justify-center py-16 text-center border rounded-lg bg-card">
           <FileCodeIcon className="size-10 text-muted-foreground mb-3" />
-          <p className="font-medium">No templates yet</p>
-          <p className="text-sm text-muted-foreground">Create your first quiz template to deploy to your sections.</p>
+          <p className="font-medium text-lg">No templates yet</p>
+          <p className="text-sm text-muted-foreground mt-1">Create your first quiz template to deploy to your sections.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {templates.map(t => (
-            <div key={t.id} className="group rounded-xl border bg-card text-card-foreground shadow-sm flex flex-col">
-              <div className="p-5 flex-1">
-                <h3 className="font-semibold text-lg mb-1">{t.title}</h3>
-                <p className="text-sm text-muted-foreground line-clamp-2">{t.description || 'No description provided.'}</p>
-                <div className="mt-4 inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold">
-                  {t.questions.length} Questions
-                </div>
-              </div>
-              <div className="p-4 border-t bg-muted/20 flex justify-end gap-2">
-                <Button variant="outline" size="sm" onClick={() => openEdit(t)}>
-                  <Edit2Icon className="size-4 mr-2" /> Edit
-                </Button>
-                <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-600 hover:bg-red-50" onClick={() => handleDelete(t.id)}>
-                  <TrashIcon className="size-4 mr-2" /> Delete
-                </Button>
+        <div className="space-y-10">
+          {groupedTemplates.sortedKeys.map(weekKey => (
+            <div key={weekKey} className="space-y-4">
+              <h2 className="text-xl font-bold border-b pb-2 flex items-center gap-2">
+                <div className="w-1.5 h-6 bg-primary rounded-full"></div>
+                {weekKey}
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                {groupedTemplates.groups[weekKey].map(renderTemplateCard)}
               </div>
             </div>
           ))}
+
+          {groupedTemplates.others.length > 0 && (
+            <div className="space-y-4">
+              <h2 className="text-xl font-bold border-b pb-2 flex items-center gap-2">
+                <div className="w-1.5 h-6 bg-muted-foreground rounded-full"></div>
+                Other Templates
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                {groupedTemplates.others.map(renderTemplateCard)}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
   )
+
+  function renderTemplateCard(t: any) {
+    return (
+      <div key={t.id} className="group rounded-xl border bg-card text-card-foreground shadow-sm flex flex-col hover:shadow-md transition-all">
+        <div className="p-5 flex-1">
+          <h3 className="font-semibold text-lg mb-1">{t.title}</h3>
+          <p className="text-sm text-muted-foreground line-clamp-2">{t.description || 'No description provided.'}</p>
+          <div className="mt-4 inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold bg-muted/30">
+            {t.questions.length} Questions
+          </div>
+        </div>
+        <div className="p-4 border-t bg-muted/10 flex justify-end gap-2">
+          <Button variant="outline" size="sm" onClick={() => openEdit(t)}>
+            <Edit2Icon className="size-4 mr-2" /> Edit
+          </Button>
+          <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-600 hover:bg-red-50" onClick={() => handleDelete(t.id)}>
+            <TrashIcon className="size-4 mr-2" /> Delete
+          </Button>
+        </div>
+      </div>
+    )
+  }
 }

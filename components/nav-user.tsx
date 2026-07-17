@@ -43,8 +43,7 @@ export function NavUser({
     const res = await logoutAction()
     if (res.success) {
       toast.success("Signed out successfully")
-      router.push("/login")
-      router.refresh()
+      window.location.href = "/login"
     } else {
       toast.error("Failed to sign out")
       setIsEnding(false)

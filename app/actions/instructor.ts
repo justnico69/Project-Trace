@@ -456,9 +456,20 @@ async function endClassSession(
   input: z.infer<typeof endClassSessionSchema>,
   _user: any,
 ) {
+  const sessionToUpdate = await prisma.classSession.findUnique({ where: { id: input.sessionId } });
+  if (!sessionToUpdate) {
+    throw new Error("Session not found");
+  }
+
+  const elapsed = Math.round((Date.now() - new Date(sessionToUpdate.createdAt).getTime()) / 60000);
+  const finalDuration = sessionToUpdate.duration ? Math.min(sessionToUpdate.duration, elapsed) : elapsed;
+
   const session = await prisma.classSession.update({
     where: { id: input.sessionId },
-    data: { isActive: false },
+    data: { 
+      isActive: false,
+      duration: finalDuration 
+    },
   });
 
   return session;
@@ -686,8 +697,7 @@ async function getSessionHistory(
       const elapsed = Math.round((Date.now() - new Date(s.createdAt).getTime()) / 60000);
       durationMins = s.duration ? Math.min(s.duration, elapsed) : elapsed;
     } else {
-      const elapsed = Math.round((new Date(s.updatedAt).getTime() - new Date(s.createdAt).getTime()) / 60000);
-      durationMins = s.duration ? Math.min(s.duration, elapsed) : elapsed;
+      durationMins = s.duration ?? Math.round((new Date(s.updatedAt).getTime() - new Date(s.createdAt).getTime()) / 60000);
     }
     durationMins = Math.max(0, durationMins);
 
@@ -765,8 +775,7 @@ async function getWeeklyHours(
         const elapsed = Math.round((Date.now() - new Date(s.createdAt).getTime()) / 60000);
         durationMins = s.duration ? Math.min(s.duration, elapsed) : elapsed;
       } else {
-        const elapsed = Math.round((new Date(s.updatedAt).getTime() - new Date(s.createdAt).getTime()) / 60000);
-        durationMins = s.duration ? Math.min(s.duration, elapsed) : elapsed;
+        durationMins = s.duration ?? Math.round((new Date(s.updatedAt).getTime() - new Date(s.createdAt).getTime()) / 60000);
       }
       totalMinutes += Math.max(0, durationMins);
     }

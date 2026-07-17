@@ -85,9 +85,9 @@ async function submitActivity(input: z.infer<typeof submitActivitySchema>, user:
       totalAutoGraded++;
       const studentAnswer = input.answers[q.id]; // Expected array of lines
       if (Array.isArray(studentAnswer)) {
-        const studentCode = studentAnswer.join('\\n').trim();
-        const expectedCode = (q.correctCode || '').trim();
-        if (studentCode === expectedCode) {
+        const studentCode = studentAnswer.join('').replace(/\s+/g, '');
+        const expectedCode = (q.correctCode || '').replace(/\s+/g, '');
+        if (studentCode === expectedCode && expectedCode.length > 0) {
           correctCount++;
         }
       }

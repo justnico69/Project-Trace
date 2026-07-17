@@ -8,6 +8,7 @@ const createQuizTemplateSchema = z.object({
   title: z.string().min(1),
   description: z.string().optional(),
   flashcard: z.string().optional(),
+  week: z.number().int().optional().nullable(),
   questions: z.array(z.any()), // Array of question JSON objects
   timingMode: z.string().optional(),
   typeTimers: z.any().optional(),
@@ -22,6 +23,7 @@ async function createQuizTemplate(
       title: input.title,
       description: input.description,
       flashcard: input.flashcard,
+      week: input.week,
       timingMode: input.timingMode || 'none',
       typeTimers: input.typeTimers || null,
       questions: input.questions,
@@ -144,6 +146,7 @@ const updateQuizTemplateSchema = z.object({
   title: z.string().min(1),
   description: z.string().optional(),
   flashcard: z.string().optional(),
+  week: z.number().int().optional().nullable(),
   timingMode: z.string().optional(),
   typeTimers: z.any().optional(),
   questions: z.array(z.any()), // Array of question JSON objects
@@ -162,6 +165,7 @@ async function updateQuizTemplate(
       title: input.title,
       description: input.description,
       flashcard: input.flashcard,
+      week: input.week,
       timingMode: input.timingMode || 'none',
       typeTimers: input.typeTimers || null,
       questions: input.questions,

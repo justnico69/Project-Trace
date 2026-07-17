@@ -28,6 +28,9 @@ interface StudentActiveSessionsProps {
 }
 
 export function StudentActiveSessions({ initialSessions }: StudentActiveSessionsProps) {
+  const [mounted, setMounted] = React.useState(false)
+  React.useEffect(() => setMounted(true), [])
+
   const [timers, setTimers] = React.useState<{ [key: string]: number | null }>(() => {
     const initialTimers: { [key: string]: number | null } = {}
     initialSessions.forEach(s => {
@@ -124,7 +127,7 @@ export function StudentActiveSessions({ initialSessions }: StudentActiveSessions
               {timeLeft !== null && timeLeft !== undefined && timeLeft > 0 && (
                 <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-mono font-bold text-sm tracking-tight shadow-xs">
                   <ClockIcon className="size-4 animate-pulse" />
-                  {formatTimeLeft(timeLeft)}
+                  {mounted ? formatTimeLeft(timeLeft) : <span className="opacity-0">00:00</span>}
                 </div>
               )}
             </div>

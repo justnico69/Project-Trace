@@ -77,6 +77,7 @@ model QuizTemplate {
   title        String
   description  String?
   flashcard    String?      // Custom study instructions / pre-quiz preparation flashcard notes
+  week         Int?         // Grouping field
   timingMode   String       @default("none") // "none" | "per_type" | "per_question"
   typeTimers   Json?        // Stores timer pool for per_type e.g. { "MCQ": 180, "PARSON": 300 }
   instructorId String
