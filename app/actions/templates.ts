@@ -7,6 +7,7 @@ import { z } from 'zod';
 const createQuizTemplateSchema = z.object({
   title: z.string().min(1),
   description: z.string().optional(),
+  flashcard: z.string().optional(),
   questions: z.array(z.any()), // Array of question JSON objects
 });
 
@@ -18,6 +19,7 @@ async function createQuizTemplate(
     data: {
       title: input.title,
       description: input.description,
+      flashcard: input.flashcard,
       questions: input.questions,
       instructorId: user.userId,
     },
@@ -137,6 +139,7 @@ const updateQuizTemplateSchema = z.object({
   templateId: z.string().uuid(),
   title: z.string().min(1),
   description: z.string().optional(),
+  flashcard: z.string().optional(),
   questions: z.array(z.any()), // Array of question JSON objects
 });
 
@@ -152,6 +155,7 @@ async function updateQuizTemplate(
     data: {
       title: input.title,
       description: input.description,
+      flashcard: input.flashcard,
       questions: input.questions,
     },
   });

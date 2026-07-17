@@ -42,6 +42,7 @@ export const getStudentDashboardAction = createSafeAction(
 const submitActivitySchema = z.object({
   activityId: z.string().uuid(),
   answers: z.record(z.string(), z.any()), // key: questionId, value: student answer
+  focusLost: z.boolean().default(false),
 });
 
 async function submitActivity(input: z.infer<typeof submitActivitySchema>, user: any) {
@@ -111,6 +112,7 @@ async function submitActivity(input: z.infer<typeof submitActivitySchema>, user:
       userId: user.userId,
       activityId: input.activityId,
       score,
+      focusLost: input.focusLost,
       answers: input.answers,
     }
   });

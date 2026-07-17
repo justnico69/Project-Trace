@@ -7,6 +7,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import Editor, { loader } from '@monaco-editor/react'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { AlertTriangleIcon, ShieldCheckIcon, ShieldAlertIcon } from 'lucide-react'
 
 // Use locally hosted Monaco editor files for offline capability and Vercel edge delivery
 loader.config({
@@ -93,6 +95,9 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
   })
   
   const [isSubmitting, setIsSubmitting] = React.useState(false)
+  const [startConfirmed, setStartConfirmed] = React.useState(false)
+  const [focusLost, setFocusLost] = React.useState(false)
+  const [focusLostReported, setFocusLostReported] = React.useState(false)
   
   // Lazy initial state for Parson's lines (shuffled objects)
   const [parsonLines, setParsonLines] = React.useState<Record<string, { id: string, content: string }[]>>(() => {
@@ -112,10 +117,36 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   )
 
+  // Fullscreen and window focus change listeners
+  React.useEffect(() => {
+    if (!startConfirmed) return
+
+    const handleBlur = () => {
+      setFocusLost(true)
+      setFocusLostReported(true)
+    }
+
+    const handleFullscreenChange = () => {
+      if (!document.fullscreenElement) {
+        setFocusLost(true)
+        setFocusLostReported(true)
+      }
+    }
+
+    window.addEventListener('blur', handleBlur)
+    document.addEventListener('fullscreenchange', handleFullscreenChange)
+
+    return () => {
+      window.removeEventListener('blur', handleBlur)
+      document.removeEventListener('fullscreenchange', handleFullscreenChange)
+    }
+  }, [startConfirmed])
+
   function handleMCQChange(qId: string, optIndex: number) {
     setAnswers(prev => ({ ...prev, [qId]: optIndex }))
   }
 
+  // Intercept paste in standard textareas
   function handleTextChange(qId: string, value: string) {
     setAnswers(prev => ({ ...prev, [qId]: value }))
   }
@@ -155,6 +186,42 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
         }
       ])
     }
+
+    // Intercept and disable Copy/Paste inside Monaco
+    if (editor && monacoInstance) {
+      editor.addAction({
+        id: 'disable-paste',
+        label: 'Disable Paste',
+        keybindings: [
+          monacoInstance.KeyMod.CtrlCmd | monacoInstance.KeyCode.KeyV
+        ],
+        run: () => {
+          toast.error("Pasting code is disabled in this editor.");
+        }
+      });
+
+      editor.addAction({
+        id: 'disable-copy',
+        label: 'Disable Copy',
+        keybindings: [
+          monacoInstance.KeyMod.CtrlCmd | monacoInstance.KeyCode.KeyC
+        ],
+        run: () => {
+          toast.error("Copying code is disabled in this editor.");
+        }
+      });
+
+      editor.onKeyDown((e) => {
+        // Intercept standard Ctrl+C / Ctrl+V / Ctrl+X (Copy, Paste, Cut)
+        // 33: C, 52: V, 43: X
+        const isClipboardAction = (e.ctrlKey || e.metaKey) && (e.keyCode === 33 || e.keyCode === 52 || e.keyCode === 43);
+        if (isClipboardAction) {
+          e.preventDefault();
+          e.stopPropagation();
+          toast.error("Clipboard actions are disabled inside the code editor.");
+        }
+      });
+    }
   }
 
   async function handleSubmit() {
@@ -175,7 +242,8 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
     setIsSubmitting(true)
     const res = await submitActivityAction({
       activityId: activity.id,
-      answers
+      answers,
+      focusLost: focusLostReported
     })
 
     if (res.success) {
@@ -188,8 +256,77 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
     }
   }
 
+  if (!startConfirmed) {
+    return (
+      <div className="max-w-xl mx-auto my-12 border rounded-2xl bg-card shadow-lg overflow-hidden select-none">
+        <div className="bg-indigo-600 p-8 text-center text-white space-y-3">
+          <ShieldAlertIcon className="size-16 mx-auto animate-pulse" />
+          <h2 className="text-2xl font-bold tracking-tight">Secure Exam Protocol</h2>
+          <p className="text-indigo-100 text-sm">
+            This quiz is monitored under automated security settings.
+          </p>
+        </div>
+        
+        <div className="p-8 space-y-6">
+          <div className="space-y-4">
+            <h3 className="font-semibold text-lg border-b pb-2">Active Controls:</h3>
+            <ul className="space-y-3 text-sm text-muted-foreground">
+              <li className="flex items-start gap-2.5">
+                <span className="text-indigo-600 font-bold shrink-0 mt-0.5">•</span>
+                <span><strong>Fullscreen Mode</strong>: The browser will lock to fullscreen. Exiting locks the quiz and logs a violation.</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <span className="text-indigo-600 font-bold shrink-0 mt-0.5">•</span>
+                <span><strong>Tab & Focus Lock</strong>: Navigating away, opening new tabs, or swapping applications is prohibited.</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <span className="text-indigo-600 font-bold shrink-0 mt-0.5">•</span>
+                <span><strong>Clipboard Protections</strong>: Text copy, cut, paste, and right-click menu options are disabled.</span>
+              </li>
+            </ul>
+          </div>
+
+          <div className="pt-2 border-t flex justify-end gap-3">
+            <Button 
+              variant="outline"
+              onClick={() => router.push('/student')}
+            >
+              Cancel
+            </Button>
+            <Button 
+              className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold flex items-center gap-1.5"
+              onClick={() => {
+                document.documentElement.requestFullscreen().then(() => {
+                  setStartConfirmed(true)
+                }).catch(() => {
+                  toast.error("Could not enter fullscreen mode. Please enable fullscreen permission in your browser.")
+                })
+              }}
+            >
+              <ShieldCheckIcon className="size-4" /> Enter Secure Fullscreen & Begin
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <div className="max-w-4xl mx-auto space-y-8">
+    <div 
+      className="max-w-4xl mx-auto space-y-8 select-none"
+      onCopy={(e) => {
+        e.preventDefault()
+        toast.error("Copying quiz content is disabled.")
+      }}
+      onCut={(e) => {
+        e.preventDefault()
+        toast.error("Cutting content is disabled.")
+      }}
+      onContextMenu={(e) => {
+        e.preventDefault()
+        toast.error("Right-click is disabled during the quiz.")
+      }}
+    >
       <div className="border-b pb-6">
         <h1 className="text-3xl font-bold tracking-tight mb-2">{template.title}</h1>
         <p className="text-muted-foreground">{template.description}</p>
@@ -291,6 +428,37 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
           {isSubmitting ? 'Submitting...' : 'Submit Answers'}
         </Button>
       </div>
+
+      <Dialog open={focusLost}>
+        <DialogContent className="sm:max-w-[480px] animate-in fade-in zoom-in duration-200" showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle className="text-red-600 flex items-center gap-2 font-bold text-xl">
+              <AlertTriangleIcon className="size-6 text-red-600 animate-pulse" />
+              Suspicious Activity Detected
+            </DialogTitle>
+            <DialogDescription className="text-red-900/80 dark:text-red-400">
+              You have exited Fullscreen mode or navigated away from the quiz page. This violation has been logged.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-2 text-sm leading-relaxed text-muted-foreground">
+            To continue working on the quiz, you must re-enter fullscreen immediately. Navigating away repeatedly will flag your test for review.
+          </div>
+          <DialogFooter className="pt-2">
+            <Button 
+              className="w-full bg-red-600 hover:bg-red-700 text-white font-semibold flex items-center justify-center gap-1.5"
+              onClick={() => {
+                document.documentElement.requestFullscreen().then(() => {
+                  setFocusLost(false)
+                }).catch(() => {
+                  toast.error("Could not enter fullscreen. Please try again.")
+                })
+              }}
+            >
+              <ShieldCheckIcon className="size-4" /> Re-enter Fullscreen & Resume
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

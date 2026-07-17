@@ -44,6 +44,7 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
   const [editId, setEditId] = React.useState<string | null>(null)
   const [title, setTitle] = React.useState('')
   const [description, setDescription] = React.useState('')
+  const [flashcard, setFlashcard] = React.useState('')
   const [questions, setQuestions] = React.useState<any[]>([])
 
   // Enabled parts — MCQ is always enabled by default
@@ -140,6 +141,7 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
     setEditId(null)
     setTitle('')
     setDescription('')
+    setFlashcard('')
     setQuestions([])
     setEnabledParts(['MCQ'])
     setActiveTab('MCQ')
@@ -149,6 +151,7 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
     setEditId(t.id)
     setTitle(t.title)
     setDescription(t.description || '')
+    setFlashcard(t.flashcard || '')
     setQuestions(t.questions)
 
     // Figure out which parts to enable
@@ -189,9 +192,9 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
     setIsSaving(true)
     let res;
     if (editId) {
-      res = await updateQuizTemplateAction({ templateId: editId, title, description, questions })
+      res = await updateQuizTemplateAction({ templateId: editId, title, description, flashcard, questions })
     } else {
-      res = await createQuizTemplateAction({ title, description, questions })
+      res = await createQuizTemplateAction({ title, description, flashcard, questions })
     }
 
     if (res.success) {
@@ -250,6 +253,10 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
                   <div>
                     <label className="text-sm font-medium mb-1.5 block">Description (Optional)</label>
                     <Textarea placeholder="Instructions..." value={description} onChange={e => setDescription(e.target.value)} rows={3} />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium mb-1.5 block">Preparation Flashcard (Optional)</label>
+                    <Textarea placeholder="Study notes/instructions shown to students before starting..." value={flashcard} onChange={e => setFlashcard(e.target.value)} rows={4} />
                   </div>
                 </div>
 

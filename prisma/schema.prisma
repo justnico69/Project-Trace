@@ -75,6 +75,7 @@ model QuizTemplate {
   id           String       @id @default(uuid())
   title        String
   description  String?
+  flashcard    String?      // Custom study instructions / pre-quiz preparation flashcard notes
   instructorId String
   questions    Json
   createdAt    DateTime     @default(now())
