@@ -145,11 +145,13 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
     if (!startConfirmed) return
 
     const handleBlur = () => {
+      if (isSubmittingRef.current) return
       setFocusLost(true)
       setFocusLostReported(true)
     }
 
     const handleFullscreenChange = () => {
+      if (isSubmittingRef.current) return
       if (!document.fullscreenElement) {
         setFocusLost(true)
         setFocusLostReported(true)

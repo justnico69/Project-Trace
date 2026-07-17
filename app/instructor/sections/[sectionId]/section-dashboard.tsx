@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { TrashIcon, CheckIcon, XIcon, FileTextIcon, ClockIcon } from 'lucide-react'
+import { TrashIcon, CheckIcon, XIcon, FileTextIcon, ClockIcon, AlertTriangleIcon } from 'lucide-react'
 import { removeStudentFromSectionAction, approveStudentAction, rejectStudentAction } from '@/app/actions/instructor'
 import { deployTemplateAction, removeDeployedTemplateAction, updateSectionActivityScheduleAction } from '@/app/actions/templates'
 import { Input } from '@/components/ui/input'
@@ -38,6 +38,8 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
   const [scheduledOpenAt, setScheduledOpenAt] = React.useState('')
   const [scheduledCloseAt, setScheduledCloseAt] = React.useState('')
   const [latePenalty, setLatePenalty] = React.useState(0)
+  
+  const [viewSubmissionsActivityId, setViewSubmissionsActivityId] = React.useState<string | null>(null)
 
   function formatLocalDate(dateStr: string) {
     const d = new Date(dateStr)
@@ -303,7 +305,7 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
                       <span className="text-xs text-muted-foreground uppercase">Submissions</span>
                     </div>
                     <Button variant="outline" onClick={() => openScheduleDialog(activity)}>Schedule</Button>
-                    <Button variant="outline">View Submissions</Button>
+                    <Button variant="outline" onClick={() => setViewSubmissionsActivityId(activity.id)}>View Submissions</Button>
                     <Button 
                       variant="destructive" 
                       size="icon"
@@ -344,10 +346,10 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
               Configure when this quiz is open for students and any late penalties.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <label className="text-right text-sm font-medium">Status</label>
-              <div className="col-span-3 flex items-center gap-2">
+          <div className="flex flex-col gap-5 py-4">
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">Status</label>
+              <div className="flex items-center gap-2">
                 <Button 
                   variant={scheduleIsActive ? "default" : "outline"} 
                   size="sm" 
@@ -366,45 +368,41 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
               </div>
             </div>
             
-            <div className="grid grid-cols-4 items-center gap-4">
-              <label className="text-right text-sm font-medium">Open Mode</label>
-              <div className="col-span-3">
-                <select 
-                  className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
-                  value={scheduleOpenMode}
-                  onChange={e => setScheduleOpenMode(e.target.value)}
-                >
-                  <option value="manual">Manual Open</option>
-                  <option value="auto">Auto Open</option>
-                </select>
-              </div>
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">Open Mode</label>
+              <select 
+                className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
+                value={scheduleOpenMode}
+                onChange={e => setScheduleOpenMode(e.target.value)}
+              >
+                <option value="manual">Manual Open</option>
+                <option value="auto">Auto Open</option>
+              </select>
             </div>
 
             {scheduleOpenMode === 'auto' && (
-              <div className="grid grid-cols-4 items-center gap-4">
-                <label className="text-right text-sm font-medium">Open At</label>
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Auto Open At</label>
                 <Input 
                   type="datetime-local" 
-                  className="col-span-3"
                   value={scheduledOpenAt}
                   onChange={e => setScheduledOpenAt(e.target.value)}
                 />
               </div>
             )}
 
-            <div className="grid grid-cols-4 items-center gap-4">
-              <label className="text-right text-sm font-medium">Auto Close</label>
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">Auto Close At (Optional)</label>
               <Input 
                 type="datetime-local" 
-                className="col-span-3"
                 value={scheduledCloseAt}
                 onChange={e => setScheduledCloseAt(e.target.value)}
               />
             </div>
 
-            <div className="grid grid-cols-4 items-center gap-4">
-              <label className="text-right text-sm font-medium">Late Penalty</label>
-              <div className="col-span-3 flex items-center gap-2">
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">Late Penalty (%)</label>
+              <div className="flex items-center gap-2">
                 <Input 
                   type="number" 
                   className="w-24"
@@ -412,12 +410,12 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
                   onChange={e => setLatePenalty(parseFloat(e.target.value) || 0)}
                   min={0} max={100}
                 />
-                <span className="text-sm text-muted-foreground">%</span>
+                <span className="text-sm text-muted-foreground">% reduction</span>
               </div>
+              <p className="text-xs text-muted-foreground leading-relaxed mt-1">
+                Students taking this quiz after reopening (if they missed the initial window) will have their final score reduced by this percentage.
+              </p>
             </div>
-            <p className="text-xs text-muted-foreground col-span-4 ml-16 pl-8">
-              Students taking this quiz after reopening (if they missed the initial window) will have their final score reduced by this percentage.
-            </p>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setScheduleActivityId(null)}>Cancel</Button>
@@ -459,6 +457,51 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
               {isProcessing ? 'Removing...' : 'Yes, Remove'}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* View Submissions Dialog */}
+      <Dialog 
+        open={viewSubmissionsActivityId !== null} 
+        onOpenChange={(open) => {
+          if (!open) setViewSubmissionsActivityId(null)
+        }}
+      >
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Student Submissions</DialogTitle>
+            <DialogDescription>
+              Review all student scores and warnings for this deployment.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[60vh] overflow-auto py-4">
+            {(() => {
+              const activity = deployedActivities.find(a => a.id === viewSubmissionsActivityId)
+              if (!activity || !activity.submissions || activity.submissions.length === 0) {
+                return <p className="text-muted-foreground text-center py-8">No submissions yet.</p>
+              }
+              return (
+                <div className="space-y-3">
+                  {activity.submissions.map((sub: any) => (
+                    <div key={sub.id} className="flex justify-between items-center p-3 border rounded-lg">
+                      <div>
+                        <div className="font-semibold">{sub.user.name}</div>
+                        <div className="text-xs text-muted-foreground">{sub.user.universityId}</div>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        {sub.focusLost && (
+                          <div className="text-xs text-red-600 bg-red-50 border border-red-200 px-2 py-1 rounded flex items-center gap-1 font-medium">
+                            <AlertTriangleIcon className="size-3" /> Focus Lost Warning
+                          </div>
+                        )}
+                        <div className="font-mono font-bold text-lg">{Math.round(sub.score)}%</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )
+            })()}
+          </div>
         </DialogContent>
       </Dialog>
     </div>
