@@ -55,7 +55,11 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
     where: { sectionId },
     include: {
       template: true,
-      submissions: true,
+      submissions: {
+        include: {
+          user: true,
+        }
+      }
     },
     orderBy: { createdAt: 'desc' },
   })
