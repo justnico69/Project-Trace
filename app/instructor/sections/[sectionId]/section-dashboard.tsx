@@ -41,6 +41,8 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
   
   const [viewSubmissionsActivityId, setViewSubmissionsActivityId] = React.useState<string | null>(null)
 
+
+
   function formatLocalDate(dateStr: string) {
     const d = new Date(dateStr)
     const tzoffset = d.getTimezoneOffset() * 60000

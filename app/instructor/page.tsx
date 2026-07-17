@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { verifyToken } from '../../lib/auth/jwt'
 import { prisma } from '../../lib/prisma'
 import { InstructorOverview } from '../../components/overview-stats'
+import { WeeklyHoursCard } from '../../components/weekly-hours-card'
 
 export default async function InstructorDashboardPage() {
   const cookieStore = await cookies()
@@ -30,6 +31,11 @@ export default async function InstructorDashboardPage() {
           Here&apos;s a snapshot of your teaching activity.
         </p>
       </div>
+      
+      <div className="px-4 lg:px-6">
+        <WeeklyHoursCard />
+      </div>
+      
       <InstructorOverview />
     </div>
   )

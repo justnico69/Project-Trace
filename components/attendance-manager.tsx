@@ -24,8 +24,6 @@ import {
   LayersIcon,
   ArrowLeftIcon,
   HistoryIcon,
-  PencilIcon,
-  TrendingUpIcon,
 } from 'lucide-react'
 import {
   startClassSessionAction,
@@ -34,8 +32,6 @@ import {
   updateAttendanceStatusAction,
   getSessionDataAction,
   getSessionHistoryAction,
-  getWeeklyHoursAction,
-  updateWeeklyGoalAction,
 } from '@/app/actions/instructor'
 
 export interface User {
@@ -104,9 +100,6 @@ export function AttendanceManager({ sectionId, sectionName, courseTitle }: Atten
   
   // History states
   const [historyList, setHistoryList] = React.useState<HistoryEntry[]>([])
-  const [weeklyData, setWeeklyData] = React.useState<{ totalHours: number; goal: number; weekStart: string; weekEnd: string } | null>(null)
-  const [editingGoal, setEditingGoal] = React.useState(false)
-  const [goalInput, setGoalInput] = React.useState('')
   
   // Form states
   const [showStartForm, setShowStartForm] = React.useState(false)
@@ -156,25 +149,15 @@ export function AttendanceManager({ sectionId, sectionName, courseTitle }: Atten
     setLoading(false)
   }, [sectionId])
 
-  // Fetch history list + weekly hours
+  // Fetch history list
   const fetchHistoryData = React.useCallback(async () => {
-    const [historyRes, weeklyRes] = await Promise.all([
-      getSessionHistoryAction({ sectionId }),
-      getWeeklyHoursAction({}),
-    ])
+    const historyRes = await getSessionHistoryAction({ sectionId })
     
     if (historyRes.success && historyRes.data) {
       setHistoryList(historyRes.data as HistoryEntry[])
     } else if (!historyRes.success) {
       toast.error(historyRes.error || 'Failed to load session history')
       console.error('Session history error:', historyRes.error)
-    }
-    
-    if (weeklyRes.success && weeklyRes.data) {
-      setWeeklyData(weeklyRes.data as any)
-    } else if (!weeklyRes.success) {
-      toast.error(weeklyRes.error || 'Failed to load weekly teaching hours')
-      console.error('Weekly hours error:', weeklyRes.error)
     }
   }, [sectionId])
 
@@ -391,21 +374,7 @@ export function AttendanceManager({ sectionId, sectionName, courseTitle }: Atten
     document.body.removeChild(link)
   }
 
-  async function handleUpdateGoal() {
-    const val = parseFloat(goalInput)
-    if (!val || val < 1 || val > 168) {
-      toast.error('Goal must be between 1 and 168 hours')
-      return
-    }
-    const res = await updateWeeklyGoalAction({ goal: val })
-    if (res.success) {
-      setWeeklyData(prev => prev ? { ...prev, goal: val } : null)
-      toast.success('Weekly goal updated!')
-      setEditingGoal(false)
-    } else {
-      toast.error('Failed to update goal')
-    }
-  }
+
 
   if (loading) {
     return (
@@ -502,76 +471,7 @@ export function AttendanceManager({ sectionId, sectionName, courseTitle }: Atten
     // Main history view
     return (
       <div className="space-y-6">
-        {/* Weekly Hours Card */}
-        {weeklyData && (
-          <div className="rounded-2xl border bg-card p-6 shadow-sm">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <TrendingUpIcon className="size-5 text-primary" />
-                <h3 className="font-semibold text-lg">Weekly Teaching Hours</h3>
-              </div>
-              <span className="text-xs text-muted-foreground">
-                All sections combined
-              </span>
-            </div>
 
-            <div className="space-y-3">
-              <div className="flex items-end justify-between">
-                <div>
-                  <span className="text-4xl font-bold tracking-tight">{weeklyData.totalHours}</span>
-                  <span className="text-lg text-muted-foreground ml-1">/ {weeklyData.goal} hrs</span>
-                </div>
-                <div className="text-right">
-                  {!editingGoal ? (
-                    <button 
-                      className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
-                      onClick={() => { setEditingGoal(true); setGoalInput(String(weeklyData.goal)) }}
-                    >
-                      <PencilIcon className="size-3" /> Edit goal
-                    </button>
-                  ) : (
-                    <div className="flex items-center gap-1.5">
-                      <input 
-                        type="number" 
-                        className="h-7 w-16 rounded border border-input bg-transparent px-2 text-sm text-right"
-                        value={goalInput}
-                        onChange={(e) => setGoalInput(e.target.value)}
-                        min={1} max={168}
-                        autoFocus
-                      />
-                      <span className="text-xs text-muted-foreground">hrs</span>
-                      <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={handleUpdateGoal}>Save</Button>
-                      <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setEditingGoal(false)}>✕</Button>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Progress bar */}
-              <div className="relative w-full h-3 rounded-full bg-muted overflow-hidden">
-                <div 
-                  className={`absolute inset-y-0 left-0 rounded-full transition-all duration-500 ${
-                    (weeklyData.totalHours / weeklyData.goal) >= 1 
-                      ? 'bg-green-500' 
-                      : (weeklyData.totalHours / weeklyData.goal) >= 0.6 
-                        ? 'bg-primary' 
-                        : (weeklyData.totalHours / weeklyData.goal) >= 0.3 
-                          ? 'bg-amber-500' 
-                          : 'bg-red-500'
-                  }`}
-                  style={{ width: `${Math.min(100, (weeklyData.totalHours / weeklyData.goal) * 100)}%` }}
-                />
-              </div>
-
-              <div className="flex justify-between text-xs text-muted-foreground">
-                <span>{Math.round((weeklyData.totalHours / weeklyData.goal) * 100)}% of weekly goal</span>
-                <span>
-                  {new Date(weeklyData.weekStart).toLocaleDateString([], { month: 'short', day: 'numeric' })} – {new Date(weeklyData.weekEnd).toLocaleDateString([], { month: 'short', day: 'numeric' })}
-                </span>
-              </div>
-            </div>
-          </div>
-        )}
 
         {/* Start Session Button */}
         <div className="flex justify-between items-center">
