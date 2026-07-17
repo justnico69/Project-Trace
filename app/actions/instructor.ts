@@ -557,16 +557,47 @@ export const updateAttendanceStatusAction = createSafeAction(
 );
 
 // ---------------------------------------------------------------------------
-// 15. getSessionDataAction
+// 15. getSessionDataAction (supports optional sessionId for drill-down)
 // ---------------------------------------------------------------------------
 const getSessionDataSchema = z.object({
   sectionId: z.string().uuid(),
+  sessionId: z.string().uuid().optional(),
 });
 
 async function getSessionData(
   input: z.infer<typeof getSessionDataSchema>,
   _user: any,
 ) {
+  // If a specific sessionId was requested (drill-down), fetch that directly
+  if (input.sessionId) {
+    const session = await prisma.classSession.findUnique({
+      where: { id: input.sessionId },
+    });
+
+    if (session) {
+      const attendances = await prisma.attendance.findMany({
+        where: { sessionId: session.id },
+        include: {
+          user: {
+            select: {
+              id: true,
+              universityId: true,
+              name: true,
+            },
+          },
+        },
+        orderBy: {
+          user: {
+            name: 'asc',
+          },
+        },
+      });
+      return { session, attendances, isHistory: !session.isActive };
+    }
+    return { session: null, attendances: [], isHistory: false };
+  }
+
+  // Default behavior: find active session or latest closed
   let session = await prisma.classSession.findFirst({
     where: { sectionId: input.sectionId, isActive: true },
     orderBy: { createdAt: 'desc' },
@@ -583,11 +614,9 @@ async function getSessionData(
       isHistory = true;
     }
   } else {
-    session = await prisma.classSession.findFirst({
-      where: { sectionId: input.sectionId, isActive: false },
-      orderBy: { createdAt: 'desc' },
-    });
-    isHistory = true;
+    // No active session — don't fetch latest closed anymore,
+    // let the history view handle that
+    return { session: null, attendances: [], isHistory: false };
   }
 
   if (session) {
@@ -619,4 +648,170 @@ export const getSessionDataAction = createSafeAction(
   getSessionDataSchema,
   ['INSTRUCTOR', 'SUPER_ADMIN'],
   getSessionData,
+);
+
+// ---------------------------------------------------------------------------
+// 16. getSessionHistoryAction
+// ---------------------------------------------------------------------------
+const getSessionHistorySchema = z.object({
+  sectionId: z.string().uuid(),
+});
+
+async function getSessionHistory(
+  input: z.infer<typeof getSessionHistorySchema>,
+  _user: any,
+) {
+  const sessions = await prisma.classSession.findMany({
+    where: { sectionId: input.sectionId },
+    orderBy: { createdAt: 'desc' },
+    include: {
+      _count: {
+        select: { attendances: true },
+      },
+      attendances: {
+        select: { status: true },
+      },
+    },
+  });
+
+  // Map to a cleaner format with status counts
+  const history = sessions.map((s) => {
+    const presentCount = s.attendances.filter((a) => a.status === 'PRESENT').length;
+    const lateCount = s.attendances.filter((a) => a.status === 'LATE').length;
+    const absentCount = s.attendances.filter((a) => a.status === 'ABSENT').length;
+
+    // Compute actual duration in minutes
+    let durationMins = s.duration || 0;
+    if (!s.isActive && !s.duration) {
+      // Manually ended session — compute from createdAt → updatedAt
+      durationMins = Math.round(
+        (new Date(s.updatedAt).getTime() - new Date(s.createdAt).getTime()) / 60000,
+      );
+    }
+
+    return {
+      id: s.id,
+      createdAt: s.createdAt,
+      updatedAt: s.updatedAt,
+      attendanceMode: s.attendanceMode,
+      isActive: s.isActive,
+      duration: s.duration,
+      expiresAt: s.expiresAt,
+      durationMins,
+      totalStudents: s._count.attendances,
+      presentCount,
+      lateCount,
+      absentCount,
+    };
+  });
+
+  return history;
+}
+
+export const getSessionHistoryAction = createSafeAction(
+  getSessionHistorySchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  getSessionHistory,
+);
+
+// ---------------------------------------------------------------------------
+// 17. getWeeklyHoursAction
+// ---------------------------------------------------------------------------
+const getWeeklyHoursSchema = z.object({});
+
+async function getWeeklyHours(
+  _input: z.infer<typeof getWeeklyHoursSchema>,
+  user: any,
+) {
+  // Get the current week's Monday and Sunday
+  const now = new Date();
+  const dayOfWeek = now.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+  const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const monday = new Date(now);
+  monday.setDate(now.getDate() + mondayOffset);
+  monday.setHours(0, 0, 0, 0);
+
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  sunday.setHours(23, 59, 59, 999);
+
+  // Get all instructor's sections
+  const sections = await prisma.section.findMany({
+    where: { instructorId: user.userId },
+    select: { id: true },
+  });
+
+  const sectionIds = sections.map((s) => s.id);
+
+  // Get all sessions this week across all sections
+  const sessions = await prisma.classSession.findMany({
+    where: {
+      sectionId: { in: sectionIds },
+      createdAt: { gte: monday, lte: sunday },
+    },
+  });
+
+  // Compute total hours
+  let totalMinutes = 0;
+  for (const s of sessions) {
+    if (s.duration) {
+      totalMinutes += s.duration;
+    } else if (!s.isActive) {
+      // Manually ended — compute from timestamps
+      totalMinutes += Math.round(
+        (new Date(s.updatedAt).getTime() - new Date(s.createdAt).getTime()) / 60000,
+      );
+    }
+    // If still active, compute from createdAt → now
+    if (s.isActive) {
+      totalMinutes += Math.round(
+        (Date.now() - new Date(s.createdAt).getTime()) / 60000,
+      );
+    }
+  }
+
+  const totalHours = Math.round((totalMinutes / 60) * 10) / 10; // 1 decimal
+
+  // Get the instructor's goal
+  const instructor = await prisma.user.findUnique({
+    where: { id: user.userId },
+    select: { weeklyHoursGoal: true },
+  });
+
+  return {
+    totalHours,
+    goal: instructor?.weeklyHoursGoal ?? 20,
+    weekStart: monday.toISOString(),
+    weekEnd: sunday.toISOString(),
+  };
+}
+
+export const getWeeklyHoursAction = createSafeAction(
+  getWeeklyHoursSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  getWeeklyHours,
+);
+
+// ---------------------------------------------------------------------------
+// 18. updateWeeklyGoalAction
+// ---------------------------------------------------------------------------
+const updateWeeklyGoalSchema = z.object({
+  goal: z.number().min(1).max(168), // Max 168 hours in a week
+});
+
+async function updateWeeklyGoal(
+  input: z.infer<typeof updateWeeklyGoalSchema>,
+  user: any,
+) {
+  await prisma.user.update({
+    where: { id: user.userId },
+    data: { weeklyHoursGoal: input.goal },
+  });
+  return { success: true };
+}
+
+export const updateWeeklyGoalAction = createSafeAction(
+  updateWeeklyGoalSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  updateWeeklyGoal,
 );

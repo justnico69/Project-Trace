@@ -24,6 +24,7 @@ model User {
   role         Role         @default(STUDENT)
   failedAttempts Int        @default(0)
   lockedUntil    DateTime?
+  weeklyHoursGoal Float     @default(20) // Instructor's weekly teaching hours target
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 
