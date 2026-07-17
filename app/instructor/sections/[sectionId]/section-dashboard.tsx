@@ -14,7 +14,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { TrashIcon, CheckIcon, XIcon, FileTextIcon, ClockIcon } from 'lucide-react'
 import { removeStudentFromSectionAction, approveStudentAction, rejectStudentAction } from '@/app/actions/instructor'
-import { deployTemplateAction, removeDeployedTemplateAction } from '@/app/actions/templates'
+import { deployTemplateAction, removeDeployedTemplateAction, updateSectionActivityScheduleAction } from '@/app/actions/templates'
+import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { AttendanceManager } from '@/components/attendance-manager'
@@ -30,6 +31,49 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
   const router = useRouter()
   const [isProcessing, setIsProcessing] = React.useState(false)
   const [deletingActivityId, setDeletingActivityId] = React.useState<string | null>(null)
+  
+  const [scheduleActivityId, setScheduleActivityId] = React.useState<string | null>(null)
+  const [scheduleIsActive, setScheduleIsActive] = React.useState(false)
+  const [scheduleOpenMode, setScheduleOpenMode] = React.useState('manual')
+  const [scheduledOpenAt, setScheduledOpenAt] = React.useState('')
+  const [scheduledCloseAt, setScheduledCloseAt] = React.useState('')
+  const [latePenalty, setLatePenalty] = React.useState(0)
+
+  function formatLocalDate(dateStr: string) {
+    const d = new Date(dateStr)
+    const tzoffset = d.getTimezoneOffset() * 60000
+    return new Date(d.getTime() - tzoffset).toISOString().slice(0, 16)
+  }
+
+  function openScheduleDialog(activity: any) {
+    setScheduleActivityId(activity.id)
+    setScheduleIsActive(activity.isActive)
+    setScheduleOpenMode(activity.openMode || 'manual')
+    setScheduledOpenAt(activity.scheduledOpenAt ? formatLocalDate(activity.scheduledOpenAt) : '')
+    setScheduledCloseAt(activity.scheduledCloseAt ? formatLocalDate(activity.scheduledCloseAt) : '')
+    setLatePenalty(activity.latePenalty || 0)
+  }
+
+  async function handleSaveSchedule() {
+    if (!scheduleActivityId) return
+    setIsProcessing(true)
+    const res = await updateSectionActivityScheduleAction({
+      activityId: scheduleActivityId,
+      isActive: scheduleIsActive,
+      openMode: scheduleOpenMode,
+      scheduledOpenAt: scheduledOpenAt || null,
+      scheduledCloseAt: scheduledCloseAt || null,
+      latePenalty: latePenalty
+    })
+    if (res.success) {
+      toast.success('Schedule updated')
+      setScheduleActivityId(null)
+      router.refresh()
+    } else {
+      toast.error(res.error || 'Failed to update schedule')
+    }
+    setIsProcessing(false)
+  }
 
   async function handleRemove(uid: string) {
     if (!window.confirm('Remove this student from the section?')) return
@@ -241,14 +285,24 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
               {deployedActivities.map((activity) => (
                 <div key={activity.id} className="rounded-lg border bg-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
-                    <h4 className="font-semibold text-lg">{activity.template.title}</h4>
-                    <p className="text-sm text-muted-foreground">Deployed: {new Date(activity.createdAt).toLocaleDateString()}</p>
+                    <div className="flex items-center gap-2">
+                      <h4 className="font-semibold text-lg">{activity.template.title}</h4>
+                      {activity.isActive ? (
+                        <Badge className="bg-green-600">Open</Badge>
+                      ) : activity.openMode === 'auto' && activity.scheduledOpenAt && new Date(activity.scheduledOpenAt) > new Date() ? (
+                        <Badge variant="outline" className="text-blue-600 border-blue-600">Scheduled</Badge>
+                      ) : (
+                        <Badge variant="secondary">Closed</Badge>
+                      )}
+                    </div>
+                    <p className="text-sm text-muted-foreground mt-1">Deployed: {new Date(activity.createdAt).toLocaleDateString()}</p>
                   </div>
                   <div className="flex items-center gap-4">
                     <div className="text-center pr-2">
                       <span className="block text-2xl font-bold">{activity.submissions.length}</span>
                       <span className="text-xs text-muted-foreground uppercase">Submissions</span>
                     </div>
+                    <Button variant="outline" onClick={() => openScheduleDialog(activity)}>Schedule</Button>
                     <Button variant="outline">View Submissions</Button>
                     <Button 
                       variant="destructive" 
@@ -275,6 +329,105 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
         </TabsContent>
 
       </Tabs>
+
+      {/* Schedule Activity Dialog */}
+      <Dialog 
+        open={scheduleActivityId !== null} 
+        onOpenChange={(open) => {
+          if (!open) setScheduleActivityId(null)
+        }}
+      >
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Quiz Scheduling & Settings</DialogTitle>
+            <DialogDescription>
+              Configure when this quiz is open for students and any late penalties.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid grid-cols-4 items-center gap-4">
+              <label className="text-right text-sm font-medium">Status</label>
+              <div className="col-span-3 flex items-center gap-2">
+                <Button 
+                  variant={scheduleIsActive ? "default" : "outline"} 
+                  size="sm" 
+                  onClick={() => setScheduleIsActive(true)}
+                  className={scheduleIsActive ? "bg-green-600 hover:bg-green-700" : ""}
+                >
+                  Open / Reopen
+                </Button>
+                <Button 
+                  variant={!scheduleIsActive ? "default" : "outline"} 
+                  size="sm"
+                  onClick={() => setScheduleIsActive(false)}
+                >
+                  Closed
+                </Button>
+              </div>
+            </div>
+            
+            <div className="grid grid-cols-4 items-center gap-4">
+              <label className="text-right text-sm font-medium">Open Mode</label>
+              <div className="col-span-3">
+                <select 
+                  className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
+                  value={scheduleOpenMode}
+                  onChange={e => setScheduleOpenMode(e.target.value)}
+                >
+                  <option value="manual">Manual Open</option>
+                  <option value="auto">Auto Open</option>
+                </select>
+              </div>
+            </div>
+
+            {scheduleOpenMode === 'auto' && (
+              <div className="grid grid-cols-4 items-center gap-4">
+                <label className="text-right text-sm font-medium">Open At</label>
+                <Input 
+                  type="datetime-local" 
+                  className="col-span-3"
+                  value={scheduledOpenAt}
+                  onChange={e => setScheduledOpenAt(e.target.value)}
+                />
+              </div>
+            )}
+
+            <div className="grid grid-cols-4 items-center gap-4">
+              <label className="text-right text-sm font-medium">Auto Close</label>
+              <Input 
+                type="datetime-local" 
+                className="col-span-3"
+                value={scheduledCloseAt}
+                onChange={e => setScheduledCloseAt(e.target.value)}
+              />
+            </div>
+
+            <div className="grid grid-cols-4 items-center gap-4">
+              <label className="text-right text-sm font-medium">Late Penalty</label>
+              <div className="col-span-3 flex items-center gap-2">
+                <Input 
+                  type="number" 
+                  className="w-24"
+                  value={latePenalty}
+                  onChange={e => setLatePenalty(parseFloat(e.target.value) || 0)}
+                  min={0} max={100}
+                />
+                <span className="text-sm text-muted-foreground">%</span>
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground col-span-4 ml-16 pl-8">
+              Students taking this quiz after reopening (if they missed the initial window) will have their final score reduced by this percentage.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setScheduleActivityId(null)}>Cancel</Button>
+            <Button onClick={handleSaveSchedule} disabled={isProcessing}>
+              {isProcessing ? 'Saving...' : 'Save Settings'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Remove Deployment Confirmation Dialog */}
       <Dialog 
         open={deletingActivityId !== null} 

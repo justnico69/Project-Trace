@@ -9,6 +9,8 @@ const createQuizTemplateSchema = z.object({
   description: z.string().optional(),
   flashcard: z.string().optional(),
   questions: z.array(z.any()), // Array of question JSON objects
+  timingMode: z.string().optional(),
+  typeTimers: z.any().optional(),
 });
 
 async function createQuizTemplate(
@@ -20,6 +22,8 @@ async function createQuizTemplate(
       title: input.title,
       description: input.description,
       flashcard: input.flashcard,
+      timingMode: input.timingMode || 'none',
+      typeTimers: input.typeTimers || null,
       questions: input.questions,
       instructorId: user.userId,
     },
@@ -140,6 +144,8 @@ const updateQuizTemplateSchema = z.object({
   title: z.string().min(1),
   description: z.string().optional(),
   flashcard: z.string().optional(),
+  timingMode: z.string().optional(),
+  typeTimers: z.any().optional(),
   questions: z.array(z.any()), // Array of question JSON objects
 });
 
@@ -156,6 +162,8 @@ async function updateQuizTemplate(
       title: input.title,
       description: input.description,
       flashcard: input.flashcard,
+      timingMode: input.timingMode || 'none',
+      typeTimers: input.typeTimers || null,
       questions: input.questions,
     },
   });
@@ -167,4 +175,36 @@ export const updateQuizTemplateAction = createSafeAction(
   updateQuizTemplateSchema,
   ['INSTRUCTOR', 'SUPER_ADMIN'],
   updateQuizTemplate,
+);
+
+const updateSectionActivityScheduleSchema = z.object({
+  activityId: z.string().uuid(),
+  isActive: z.boolean(),
+  openMode: z.string(),
+  scheduledOpenAt: z.string().nullable().optional(),
+  scheduledCloseAt: z.string().nullable().optional(),
+  latePenalty: z.number().min(0).max(100).optional(),
+});
+
+async function updateSectionActivitySchedule(
+  input: z.infer<typeof updateSectionActivityScheduleSchema>,
+  _user: any,
+) {
+  const activity = await prisma.sectionActivity.update({
+    where: { id: input.activityId },
+    data: {
+      isActive: input.isActive,
+      openMode: input.openMode,
+      scheduledOpenAt: input.scheduledOpenAt ? new Date(input.scheduledOpenAt) : null,
+      scheduledCloseAt: input.scheduledCloseAt ? new Date(input.scheduledCloseAt) : null,
+      latePenalty: input.latePenalty || 0,
+    },
+  });
+  return activity;
+}
+
+export const updateSectionActivityScheduleAction = createSafeAction(
+  updateSectionActivityScheduleSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  updateSectionActivitySchedule,
 );

@@ -76,6 +76,8 @@ model QuizTemplate {
   title        String
   description  String?
   flashcard    String?      // Custom study instructions / pre-quiz preparation flashcard notes
+  timingMode   String       @default("none") // "none" | "per_type" | "per_question"
+  typeTimers   Json?        // Stores timer pool for per_type e.g. { "MCQ": 180, "PARSON": 300 }
   instructorId String
   questions    Json
   createdAt    DateTime     @default(now())
@@ -86,12 +88,16 @@ model QuizTemplate {
 }
 
 model SectionActivity {
-  id         String       @id @default(uuid())
-  sectionId  String
-  templateId String
-  isActive   Boolean      @default(false)
-  dueDate    DateTime?
-  createdAt  DateTime     @default(now())
+  id               String       @id @default(uuid())
+  sectionId        String
+  templateId       String
+  isActive         Boolean      @default(false)
+  openMode         String       @default("manual") // "manual" | "auto"
+  scheduledOpenAt  DateTime?
+  scheduledCloseAt DateTime?
+  latePenalty      Float        @default(0) // Percentage penalty (e.g. 10.5 for 10.5%)
+  dueDate          DateTime?
+  createdAt        DateTime     @default(now())
 
   section    Section      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
   template   QuizTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)

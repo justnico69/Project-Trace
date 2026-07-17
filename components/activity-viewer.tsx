@@ -8,7 +8,7 @@ import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import Editor, { loader } from '@monaco-editor/react'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { AlertTriangleIcon, ShieldCheckIcon, ShieldAlertIcon } from 'lucide-react'
+import { AlertTriangleIcon, ShieldCheckIcon, ShieldAlertIcon, ClockIcon, CheckIcon } from 'lucide-react'
 
 // Use locally hosted Monaco editor files for offline capability and Vercel edge delivery
 loader.config({
@@ -33,6 +33,13 @@ import {
 } from '@dnd-kit/sortable'
 import { SortableLine } from './sortable-line'
 
+const PART_LABELS: Record<string, string> = {
+  MCQ: 'Multiple Choice',
+  PARSON: "Parson's Problem",
+  DEBUG: 'Debugging',
+  ESSAY: 'Essay',
+}
+
 export interface Question {
   id: string
   type: 'MCQ' | 'PARSON' | 'DEBUG' | 'ESSAY'
@@ -44,11 +51,14 @@ export interface Question {
   errorLine?: number
   errorOutput?: string
   maxScore?: number
+  duration?: number
 }
 
 export interface ActivityTemplate {
   title: string
   description: string | null
+  timingMode?: 'none' | 'per_type' | 'per_question'
+  typeTimers?: Record<string, number>
   questions: Question[]
 }
 
@@ -95,9 +105,22 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
   })
   
   const [isSubmitting, setIsSubmitting] = React.useState(false)
+  const isSubmittingRef = React.useRef(false)
   const [startConfirmed, setStartConfirmed] = React.useState(false)
   const [focusLost, setFocusLost] = React.useState(false)
   const [focusLostReported, setFocusLostReported] = React.useState(false)
+
+  // Stepper & Timer State
+  const [currentQuestionIndex, setCurrentQuestionIndex] = React.useState(0)
+  const timingMode = template.timingMode || 'none'
+  const [typeTimeRemaining, setTypeTimeRemaining] = React.useState<Record<string, number>>(template.typeTimers || {})
+  const [questionTimeRemaining, setQuestionTimeRemaining] = React.useState<number>(0)
+  
+  const currentQuestion = questions[currentQuestionIndex]
+
+  // Result Modal State
+  const [resultScore, setResultScore] = React.useState<number | null>(null)
+  const [showResultModal, setShowResultModal] = React.useState(false)
   
   // Lazy initial state for Parson's lines (shuffled objects)
   const [parsonLines, setParsonLines] = React.useState<Record<string, { id: string, content: string }[]>>(() => {
@@ -141,6 +164,53 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
       document.removeEventListener('fullscreenchange', handleFullscreenChange)
     }
   }, [startConfirmed])
+
+  // Timer Initialization for per_question
+  React.useEffect(() => {
+    if (timingMode === 'per_question' && currentQuestion) {
+      setQuestionTimeRemaining(currentQuestion.duration || 60)
+    }
+  }, [currentQuestionIndex, timingMode, currentQuestion])
+
+  // Timer Countdown Effect
+  const handleNextOrSubmitRef = React.useRef<() => void>(() => {})
+  React.useEffect(() => {
+    handleNextOrSubmitRef.current = handleNextOrSubmit
+  })
+
+  React.useEffect(() => {
+    if (!startConfirmed || timingMode === 'none' || !currentQuestion || showResultModal) return
+
+    const timer = setInterval(() => {
+      if (timingMode === 'per_type') {
+        setTypeTimeRemaining(prev => {
+          const currentLeft = prev[currentQuestion.type] || 0
+          if (currentLeft <= 1) {
+            handleNextOrSubmitRef.current()
+            return { ...prev, [currentQuestion.type]: 0 }
+          }
+          return { ...prev, [currentQuestion.type]: currentLeft - 1 }
+        })
+      } else if (timingMode === 'per_question') {
+        setQuestionTimeRemaining(prev => {
+          if (prev <= 1) {
+            handleNextOrSubmitRef.current()
+            return 0
+          }
+          return prev - 1
+        })
+      }
+    }, 1000)
+
+    return () => clearInterval(timer)
+  }, [startConfirmed, timingMode, currentQuestionIndex, currentQuestion, showResultModal])
+
+  function formatTime(sec: number) {
+    if (sec < 0) sec = 0
+    const m = Math.floor(sec / 60).toString().padStart(2, '0')
+    const s = (sec % 60).toString().padStart(2, '0')
+    return `${m}:${s}`
+  }
 
   function handleMCQChange(qId: string, optIndex: number) {
     setAnswers(prev => ({ ...prev, [qId]: optIndex }))
@@ -225,21 +295,15 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
   }
 
   async function handleSubmit() {
-    // Validate all questions answered
-    const unanswered = questions.filter(q => {
-      const val = answers[q.id]
-      if (q.type === 'PARSON') {
-        return !val || (Array.isArray(val) && val.length === 0) || (typeof val === 'string' && val.length === 0)
-      }
-      return val === undefined || val === ''
-    })
+    if (isSubmittingRef.current) return
+    isSubmittingRef.current = true
+    setIsSubmitting(true)
     
-    if (unanswered.length > 0) {
-      toast.error(`Please answer all questions before submitting. (${unanswered.length} left)`)
-      return
+    // Exit fullscreen
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(e => console.error("Could not exit fullscreen", e))
     }
 
-    setIsSubmitting(true)
     const res = await submitActivityAction({
       activityId: activity.id,
       answers,
@@ -247,12 +311,20 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
     })
 
     if (res.success) {
-      toast.success(res.data.score !== null ? `Activity submitted! Your auto-graded score: ${res.data.score}%` : 'Activity submitted successfully!')
-      router.push('/student')
-      router.refresh()
+      setResultScore(res.data.score)
+      setShowResultModal(true)
     } else {
       toast.error(res.error || 'Failed to submit')
+      isSubmittingRef.current = false
       setIsSubmitting(false)
+    }
+  }
+
+  async function handleNextOrSubmit() {
+    if (currentQuestionIndex < questions.length - 1) {
+      setCurrentQuestionIndex(prev => prev + 1)
+    } else {
+      await handleSubmit()
     }
   }
 
@@ -332,104 +404,112 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
         <p className="text-muted-foreground">{template.description}</p>
       </div>
 
-      <div className="space-y-12">
-        {questions.map((q, index) => (
-          <div key={q.id} className="space-y-4 border rounded-xl p-6 bg-card shadow-sm">
-            <div className="flex justify-between items-start mb-4 border-b pb-4">
-              <h3 className="font-medium text-lg">
-                <span className="text-muted-foreground mr-2">{index + 1}.</span> 
-                {q.prompt}
-              </h3>
-              <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold bg-primary/10 text-primary uppercase shrink-0 ml-4">
-                {q.type}
-              </span>
-            </div>
-            
-            {q.type === 'MCQ' && q.options && (
-              <div className="space-y-3">
-                {q.options.map((opt: string, optIndex: number) => (
-                  <label 
-                    key={optIndex} 
-                    className={`flex items-center gap-3 p-4 border rounded-lg cursor-pointer transition-colors ${
-                      answers[q.id] === optIndex ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:bg-muted/50'
-                    }`}
-                  >
-                    <input 
-                      type="radio" 
-                      name={`q-${q.id}`}
-                      checked={answers[q.id] === optIndex}
-                      onChange={() => handleMCQChange(q.id, optIndex)}
-                      className="size-4 text-primary"
-                    />
-                    <span>{opt}</span>
-                  </label>
-                ))}
-              </div>
-            )}
-
-            {q.type === 'PARSON' && parsonLines[q.id] && (
-              <div className="bg-muted/30 p-4 rounded-xl border">
-                <p className="text-sm text-muted-foreground mb-4">Drag and drop the lines of code to form the correct sequence.</p>
-                <DndContext 
-                  sensors={sensors}
-                  collisionDetection={closestCenter}
-                  onDragEnd={(e) => handleParsonDragEnd(q.id, e)}
-                >
-                  <SortableContext 
-                    items={parsonLines[q.id].map(l => l.id)}
-                    strategy={verticalListSortingStrategy}
-                  >
-                    {parsonLines[q.id].map(line => (
-                      <SortableLine key={line.id} id={line.id} content={line.content} />
-                    ))}
-                  </SortableContext>
-                </DndContext>
-              </div>
-            )}
-
-            {q.type === 'DEBUG' && (
-              <div className="space-y-4">
-                <p className="text-sm text-muted-foreground">Fix the buggy code below to resolve the terminal error.</p>
-                <div className="border rounded-lg overflow-hidden h-[300px]">
-                  <Editor
-                    height="100%"
-                    defaultLanguage="java"
-                    theme="vs-dark"
-                    value={typeof answers[q.id] === 'string' ? (answers[q.id] as string) : q.buggyCode}
-                    onChange={(val) => handleTextChange(q.id, val || '')}
-                    onMount={(editor, monacoInstance) => handleEditorMount(editor, monacoInstance, q)}
-                    options={{ minimap: { enabled: false }, fontSize: 14 }}
-                  />
-                </div>
-                <div className="bg-black text-red-500 font-mono text-sm p-4 rounded-lg border border-black/20 overflow-auto">
-                  <span className="text-gray-400 select-none">$ javac Main.java</span><br/>
-                  {q.errorOutput || 'No output trace provided.'}
-                </div>
-              </div>
-            )}
-
-            {q.type === 'ESSAY' && (
-              <div className="space-y-2">
-                <Textarea 
-                  placeholder="Type your essay answer here..."
-                  className="min-h-[200px]"
-                  value={answers[q.id] || ''}
-                  onChange={e => handleTextChange(q.id, e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground text-right">Max Score: {q.maxScore} pts (Manually graded)</p>
-              </div>
-            )}
+      <div className="mb-6 flex justify-between items-center bg-card p-4 rounded-xl shadow-sm border">
+        <div>
+          <h2 className="text-lg font-semibold">Question {currentQuestionIndex + 1} of {questions.length}</h2>
+          <p className="text-sm text-muted-foreground">{PART_LABELS[currentQuestion.type]}</p>
+        </div>
+        
+        {timingMode !== 'none' && (
+          <div className="flex items-center gap-2 bg-red-50 text-red-600 px-4 py-2 rounded-lg font-mono font-bold text-xl border border-red-100">
+            <ClockIcon className="size-5" />
+            {timingMode === 'per_type' ? formatTime(typeTimeRemaining[currentQuestion.type] || 0) : formatTime(questionTimeRemaining)}
           </div>
-        ))}
+        )}
       </div>
 
-      <div className="pt-8 flex justify-end">
-        <Button onClick={handleSubmit} disabled={isSubmitting} size="lg">
-          {isSubmitting ? 'Submitting...' : 'Submit Answers'}
+      <div className="space-y-12">
+        <div key={currentQuestion.id} className="space-y-4 border rounded-xl p-6 bg-card shadow-sm animate-in fade-in slide-in-from-right-4 duration-300">
+          <div className="flex justify-between items-start mb-4 border-b pb-4">
+            <h3 className="font-medium text-lg leading-relaxed">
+              {currentQuestion.prompt}
+            </h3>
+          </div>
+          
+          {currentQuestion.type === 'MCQ' && currentQuestion.options && (
+            <div className="space-y-3">
+              {currentQuestion.options.map((opt: string, optIndex: number) => (
+                <label 
+                  key={optIndex} 
+                  className={`flex items-center gap-3 p-4 border rounded-lg cursor-pointer transition-colors ${
+                    answers[currentQuestion.id] === optIndex ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:bg-muted/50'
+                  }`}
+                >
+                  <input 
+                    type="radio" 
+                    name={`q-${currentQuestion.id}`}
+                    checked={answers[currentQuestion.id] === optIndex}
+                    onChange={() => handleMCQChange(currentQuestion.id, optIndex)}
+                    className="size-4 text-primary"
+                  />
+                  <span>{opt}</span>
+                </label>
+              ))}
+            </div>
+          )}
+
+          {currentQuestion.type === 'PARSON' && parsonLines[currentQuestion.id] && (
+            <div className="bg-muted/30 p-4 rounded-xl border">
+              <p className="text-sm text-muted-foreground mb-4">Drag and drop the lines of code to form the correct sequence.</p>
+              <DndContext 
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={(e) => handleParsonDragEnd(currentQuestion.id, e)}
+              >
+                <SortableContext 
+                  items={parsonLines[currentQuestion.id].map(l => l.id)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  {parsonLines[currentQuestion.id].map(line => (
+                    <SortableLine key={line.id} id={line.id} content={line.content} />
+                  ))}
+                </SortableContext>
+              </DndContext>
+            </div>
+          )}
+
+          {currentQuestion.type === 'DEBUG' && (
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">Fix the buggy code below to resolve the terminal error.</p>
+              <div className="border rounded-lg overflow-hidden h-[300px]">
+                <Editor
+                  height="100%"
+                  defaultLanguage="java"
+                  theme="vs-dark"
+                  value={typeof answers[currentQuestion.id] === 'string' ? (answers[currentQuestion.id] as string) : currentQuestion.buggyCode}
+                  onChange={(val) => handleTextChange(currentQuestion.id, val || '')}
+                  onMount={(editor, monacoInstance) => handleEditorMount(editor, monacoInstance, currentQuestion)}
+                  options={{ minimap: { enabled: false }, fontSize: 14 }}
+                />
+              </div>
+              <div className="bg-black text-red-500 font-mono text-sm p-4 rounded-lg border border-black/20 overflow-auto">
+                <span className="text-gray-400 select-none">$ javac Main.java</span><br/>
+                {currentQuestion.errorOutput || 'No output trace provided.'}
+              </div>
+            </div>
+          )}
+
+          {currentQuestion.type === 'ESSAY' && (
+            <div className="space-y-2">
+              <Textarea 
+                placeholder="Type your essay answer here..."
+                className="min-h-[200px]"
+                value={answers[currentQuestion.id] || ''}
+                onChange={e => handleTextChange(currentQuestion.id, e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground text-right">Max Score: {currentQuestion.maxScore} pts (Manually graded)</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="pt-4 flex justify-end sticky bottom-8">
+        <Button onClick={handleNextOrSubmit} disabled={isSubmitting} size="lg" className="shadow-lg min-w-32">
+          {currentQuestionIndex < questions.length - 1 ? 'Next Question' : (isSubmitting ? 'Submitting...' : 'Submit Quiz')}
         </Button>
       </div>
 
-      <Dialog open={focusLost}>
+      <Dialog open={focusLost && !showResultModal}>
         <DialogContent className="sm:max-w-[480px] animate-in fade-in zoom-in duration-200" showCloseButton={false}>
           <DialogHeader>
             <DialogTitle className="text-red-600 flex items-center gap-2 font-bold text-xl">
@@ -455,6 +535,43 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
               }}
             >
               <ShieldCheckIcon className="size-4" /> Re-enter Fullscreen & Resume
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showResultModal}>
+        <DialogContent className="sm:max-w-md text-center" showCloseButton={false}>
+          <div className="flex justify-center mb-4 mt-6">
+            <div className="size-20 bg-green-100 rounded-full flex items-center justify-center">
+              <CheckIcon className="size-10 text-green-600" />
+            </div>
+          </div>
+          <DialogTitle className="text-2xl font-bold">Quiz Submitted!</DialogTitle>
+          <DialogDescription className="text-base text-muted-foreground">
+            You have successfully completed this quiz.
+          </DialogDescription>
+          
+          <div className="my-8">
+            {resultScore !== null ? (
+              <div className="space-y-2">
+                <div className="text-6xl font-black text-primary">{Math.round(resultScore)}%</div>
+                <p className="text-sm text-muted-foreground font-medium">Auto-Graded Score</p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="text-lg font-medium">Pending Manual Grading</div>
+                <p className="text-sm text-muted-foreground">This quiz contains questions that require your instructor's review.</p>
+              </div>
+            )}
+          </div>
+          
+          <DialogFooter className="sm:justify-center pt-4 border-t">
+            <Button size="lg" className="w-full" onClick={() => {
+              router.push('/student')
+              router.refresh()
+            }}>
+              Return to Dashboard
             </Button>
           </DialogFooter>
         </DialogContent>

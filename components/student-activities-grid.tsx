@@ -38,7 +38,7 @@ export function StudentActivitiesGrid({ activities }: StudentActivitiesGridProps
               <div className="mt-auto pt-4 border-t flex justify-between items-center">
                 {hasSubmitted ? (
                   <div className="font-medium text-green-600">
-                    Score: {score}%
+                    Score: {Math.round(score)}%
                   </div>
                 ) : (
                   <div className="flex items-center text-amber-600 text-sm font-medium">

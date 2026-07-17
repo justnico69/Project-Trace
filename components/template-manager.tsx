@@ -45,6 +45,13 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
   const [title, setTitle] = React.useState('')
   const [description, setDescription] = React.useState('')
   const [flashcard, setFlashcard] = React.useState('')
+  const [timingMode, setTimingMode] = React.useState<'none' | 'per_type' | 'per_question'>('none')
+  const [typeTimers, setTypeTimers] = React.useState<Record<string, number>>({
+    MCQ: 180,
+    PARSON: 300,
+    DEBUG: 600,
+    ESSAY: 600,
+  })
   const [questions, setQuestions] = React.useState<any[]>([])
 
   // Enabled parts — MCQ is always enabled by default
@@ -80,7 +87,7 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
       })
 
       const mapped = parsed.map((q: any) => {
-        const item = { ...q, id: q.id || crypto.randomUUID() }
+        const item = { ...q, id: q.id || crypto.randomUUID(), duration: q.duration || 60 }
         if (q.type === 'DEBUG') {
           if (q.correctCode !== undefined && q.correctedCode === undefined) {
             item.correctedCode = q.correctCode
@@ -102,7 +109,7 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
   }
 
   function addQuestion(type: QuestionType) {
-    const baseQ = { id: crypto.randomUUID(), type, prompt: '' }
+    const baseQ = { id: crypto.randomUUID(), type, prompt: '', duration: 60 }
     
     let specificFields = {}
     if (type === 'MCQ') {
@@ -142,6 +149,8 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
     setTitle('')
     setDescription('')
     setFlashcard('')
+    setTimingMode('none')
+    setTypeTimers({ MCQ: 180, PARSON: 300, DEBUG: 600, ESSAY: 600 })
     setQuestions([])
     setEnabledParts(['MCQ'])
     setActiveTab('MCQ')
@@ -152,6 +161,8 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
     setTitle(t.title)
     setDescription(t.description || '')
     setFlashcard(t.flashcard || '')
+    setTimingMode(t.timingMode || 'none')
+    setTypeTimers(t.typeTimers || { MCQ: 180, PARSON: 300, DEBUG: 600, ESSAY: 600 })
     setQuestions(t.questions)
 
     // Figure out which parts to enable
@@ -192,9 +203,9 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
     setIsSaving(true)
     let res;
     if (editId) {
-      res = await updateQuizTemplateAction({ templateId: editId, title, description, flashcard, questions })
+      res = await updateQuizTemplateAction({ templateId: editId, title, description, flashcard, timingMode, typeTimers, questions })
     } else {
-      res = await createQuizTemplateAction({ title, description, flashcard, questions })
+      res = await createQuizTemplateAction({ title, description, flashcard, timingMode, typeTimers, questions })
     }
 
     if (res.success) {
@@ -296,6 +307,48 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
                     </DialogContent>
                   </Dialog>
                 </div>
+
+                {/* Timer Settings */}
+                <div className="border-t pt-6 space-y-4">
+                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Timer Settings</h3>
+                  <div className="space-y-3">
+                    <label className="flex items-center gap-2 text-sm cursor-pointer">
+                      <input type="radio" className="size-4" checked={timingMode === 'none'} onChange={() => setTimingMode('none')} />
+                      No Timer
+                    </label>
+                    <label className="flex items-center gap-2 text-sm cursor-pointer">
+                      <input type="radio" className="size-4" checked={timingMode === 'per_type'} onChange={() => setTimingMode('per_type')} />
+                      Per Question Type (e.g. all MCQs share 3 mins)
+                    </label>
+                    <label className="flex items-center gap-2 text-sm cursor-pointer">
+                      <input type="radio" className="size-4" checked={timingMode === 'per_question'} onChange={() => setTimingMode('per_question')} />
+                      Custom Per Question
+                    </label>
+                  </div>
+                  
+                  {timingMode === 'per_type' && (
+                    <div className="space-y-3 pt-2">
+                      {enabledParts.map(type => (
+                        <div key={type} className="flex justify-between items-center text-sm gap-2">
+                          <span className="font-medium text-muted-foreground">{PART_LABELS[type]}</span>
+                          <div className="flex items-center gap-1 w-24">
+                            <Input 
+                              type="number" 
+                              className="h-8" 
+                              value={Math.floor((typeTimers[type] || 0) / 60)} 
+                              onChange={e => {
+                                const val = parseInt(e.target.value) || 0
+                                const remainder = (typeTimers[type] || 0) % 60
+                                setTypeTimers(prev => ({ ...prev, [type]: val * 60 + remainder }))
+                              }}
+                            />
+                            <span className="text-xs text-muted-foreground">min</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Right Content Area */}
@@ -349,9 +402,22 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
                             <span className="text-sm font-semibold text-muted-foreground">
                               Question {index + 1}
                             </span>
-                            <Button variant="ghost" size="sm" className="text-red-500 h-8 px-2" onClick={() => removeQuestion(q.id)}>
-                              <TrashIcon className="size-4" />
-                            </Button>
+                            <div className="flex items-center gap-2">
+                              {timingMode === 'per_question' && (
+                                <div className="flex items-center gap-2 bg-muted/50 px-2 py-1 rounded-md border">
+                                  <label className="text-xs font-medium text-muted-foreground">Time (sec):</label>
+                                  <Input 
+                                    type="number" 
+                                    className="w-16 h-7 text-xs px-2" 
+                                    value={q.duration || 60} 
+                                    onChange={e => updateQuestion(q.id, 'duration', parseInt(e.target.value) || 60)}
+                                  />
+                                </div>
+                              )}
+                              <Button variant="ghost" size="sm" className="text-red-500 h-8 px-2" onClick={() => removeQuestion(q.id)}>
+                                <TrashIcon className="size-4" />
+                              </Button>
+                            </div>
                           </div>
 
                           {/* Common Prompt */}
