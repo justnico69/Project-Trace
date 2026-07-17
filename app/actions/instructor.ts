@@ -681,13 +681,15 @@ async function getSessionHistory(
     const absentCount = s.attendances.filter((a) => a.status === 'ABSENT').length;
 
     // Compute actual duration in minutes
-    let durationMins = s.duration || 0;
-    if (!s.isActive && !s.duration) {
-      // Manually ended session — compute from createdAt → updatedAt
-      durationMins = Math.round(
-        (new Date(s.updatedAt).getTime() - new Date(s.createdAt).getTime()) / 60000,
-      );
+    let durationMins = 0;
+    if (s.isActive) {
+      const elapsed = Math.round((Date.now() - new Date(s.createdAt).getTime()) / 60000);
+      durationMins = s.duration ? Math.min(s.duration, elapsed) : elapsed;
+    } else {
+      const elapsed = Math.round((new Date(s.updatedAt).getTime() - new Date(s.createdAt).getTime()) / 60000);
+      durationMins = s.duration ? Math.min(s.duration, elapsed) : elapsed;
     }
+    durationMins = Math.max(0, durationMins);
 
     return {
       id: s.id,
@@ -723,67 +725,72 @@ async function getWeeklyHours(
   _input: z.infer<typeof getWeeklyHoursSchema>,
   user: any,
 ) {
-  // Get the current week's Monday and Sunday
-  const now = new Date();
-  const dayOfWeek = now.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
-  const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-  const monday = new Date(now);
-  monday.setDate(now.getDate() + mondayOffset);
-  monday.setHours(0, 0, 0, 0);
+  try {
+    console.log('getWeeklyHours starting for user:', user.userId);
+    // Get the current week's Monday and Sunday
+    const now = new Date();
+    const dayOfWeek = now.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+    const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const monday = new Date(now);
+    monday.setDate(now.getDate() + mondayOffset);
+    monday.setHours(0, 0, 0, 0);
 
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() + 6);
-  sunday.setHours(23, 59, 59, 999);
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    sunday.setHours(23, 59, 59, 999);
 
-  // Get all instructor's sections
-  const sections = await prisma.section.findMany({
-    where: { instructorId: user.userId },
-    select: { id: true },
-  });
+    // Get all instructor's sections
+    const sections = await prisma.section.findMany({
+      where: { instructorId: user.userId },
+      select: { id: true },
+    });
 
-  const sectionIds = sections.map((s) => s.id);
+    const sectionIds = sections.map((s) => s.id);
+    console.log('getWeeklyHours sections found:', sectionIds);
 
-  // Get all sessions this week across all sections
-  const sessions = await prisma.classSession.findMany({
-    where: {
-      sectionId: { in: sectionIds },
-      createdAt: { gte: monday, lte: sunday },
-    },
-  });
+    // Get all sessions this week across all sections
+    const sessions = await prisma.classSession.findMany({
+      where: {
+        sectionId: { in: sectionIds },
+        createdAt: { gte: monday, lte: sunday },
+      },
+    });
+    console.log('getWeeklyHours sessions found:', sessions.length);
 
-  // Compute total hours
-  let totalMinutes = 0;
-  for (const s of sessions) {
-    if (s.duration) {
-      totalMinutes += s.duration;
-    } else if (!s.isActive) {
-      // Manually ended — compute from timestamps
-      totalMinutes += Math.round(
-        (new Date(s.updatedAt).getTime() - new Date(s.createdAt).getTime()) / 60000,
-      );
+    // Compute total hours
+    let totalMinutes = 0;
+    for (const s of sessions) {
+      let durationMins = 0;
+      if (s.isActive) {
+        const elapsed = Math.round((Date.now() - new Date(s.createdAt).getTime()) / 60000);
+        durationMins = s.duration ? Math.min(s.duration, elapsed) : elapsed;
+      } else {
+        const elapsed = Math.round((new Date(s.updatedAt).getTime() - new Date(s.createdAt).getTime()) / 60000);
+        durationMins = s.duration ? Math.min(s.duration, elapsed) : elapsed;
+      }
+      totalMinutes += Math.max(0, durationMins);
     }
-    // If still active, compute from createdAt → now
-    if (s.isActive) {
-      totalMinutes += Math.round(
-        (Date.now() - new Date(s.createdAt).getTime()) / 60000,
-      );
-    }
+
+    const totalHours = Math.round((totalMinutes / 60) * 10) / 10; // 1 decimal
+    console.log('getWeeklyHours computed hours:', totalHours);
+
+    // Get the instructor's goal
+    const instructor = await prisma.user.findUnique({
+      where: { id: user.userId },
+      select: { weeklyHoursGoal: true },
+    });
+    console.log('getWeeklyHours goal retrieved:', instructor?.weeklyHoursGoal);
+
+    return {
+      totalHours,
+      goal: instructor?.weeklyHoursGoal ?? 20,
+      weekStart: monday.toISOString(),
+      weekEnd: sunday.toISOString(),
+    };
+  } catch (err) {
+    console.error('Error in getWeeklyHours server action:', err);
+    throw err;
   }
-
-  const totalHours = Math.round((totalMinutes / 60) * 10) / 10; // 1 decimal
-
-  // Get the instructor's goal
-  const instructor = await prisma.user.findUnique({
-    where: { id: user.userId },
-    select: { weeklyHoursGoal: true },
-  });
-
-  return {
-    totalHours,
-    goal: instructor?.weeklyHoursGoal ?? 20,
-    weekStart: monday.toISOString(),
-    weekEnd: sunday.toISOString(),
-  };
 }
 
 export const getWeeklyHoursAction = createSafeAction(

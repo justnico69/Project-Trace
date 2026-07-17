@@ -165,9 +165,16 @@ export function AttendanceManager({ sectionId, sectionName, courseTitle }: Atten
     
     if (historyRes.success && historyRes.data) {
       setHistoryList(historyRes.data as HistoryEntry[])
+    } else if (!historyRes.success) {
+      toast.error(historyRes.error || 'Failed to load session history')
+      console.error('Session history error:', historyRes.error)
     }
+    
     if (weeklyRes.success && weeklyRes.data) {
       setWeeklyData(weeklyRes.data as any)
+    } else if (!weeklyRes.success) {
+      toast.error(weeklyRes.error || 'Failed to load weekly teaching hours')
+      console.error('Weekly hours error:', weeklyRes.error)
     }
   }, [sectionId])
 
