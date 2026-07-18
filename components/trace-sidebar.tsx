@@ -104,7 +104,7 @@ export function TraceSidebar({ user, ...props }: TraceSidebarProps) {
             {isAdmin ? 'Administration' : 'Teaching'}
           </SidebarGroupLabel>
           <SidebarGroupContent>
-            <SidebarMenu>
+            <SidebarMenu className="space-y-1.5">
               {navItems.map((item) => {
                 const Icon = item.icon
                 const isActive = pathname === item.url
@@ -128,8 +128,8 @@ export function TraceSidebar({ user, ...props }: TraceSidebarProps) {
               {!isAdmin && (
                 <Collapsible defaultOpen className="group/collapsible">
                   <SidebarMenuItem>
-                    <CollapsibleTrigger asChild>
-                      <SidebarMenuButton tooltip="Manage your class sections">
+                    <CollapsibleTrigger className="w-full">
+                      <SidebarMenuButton render={<div />} tooltip="Manage your class sections">
                         <div className="flex w-full items-center">
                           <ClipboardListIcon className="size-4 mr-2" />
                           <span>Classes</span>
@@ -138,7 +138,7 @@ export function TraceSidebar({ user, ...props }: TraceSidebarProps) {
                       </SidebarMenuButton>
                     </CollapsibleTrigger>
                     <CollapsibleContent>
-                      <SidebarMenuSub>
+                      <SidebarMenuSub className="space-y-1 mt-1">
                         <SidebarMenuSubItem>
                           <SidebarMenuSubButton render={<Link href="/instructor/sections" />} isActive={pathname === '/instructor/sections'}>
                             <span>All Classes</span>

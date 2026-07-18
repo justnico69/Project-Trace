@@ -49,83 +49,88 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --background: #FFFFFF;
+  --foreground: #09090b;
+  --card: #FFFFFF;
+  --card-foreground: #404237;
+  --popover: #FFFFFF;
+  --popover-foreground: #404237;
+  --primary: #77F03A;
+  --primary-foreground: #141414;
+  --secondary: #CFE5B2;
+  --secondary-foreground: #09090b;
+  --muted: #E8E5E1;
+  --muted-foreground: #52525b;
+  --accent: #E8E5E1;
+  --accent-foreground: #404237;
+  --destructive: #CA6246;
+  --destructive-foreground: #FFFFFF;
+  --border: #E8E5E1;
+  --input: #E8E5E1;
+  --ring: #77F03A;
+  --chart-1: #77F03A;
+  --chart-2: #CFE5B2;
+  --chart-3: #CA6246;
+  --chart-4: #404237;
+  --chart-5: #9E9F9F;
+  --radius: 1rem;
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #09090b;
+  --sidebar-primary: #77F03A;
+  --sidebar-primary-foreground: #141414;
+  --sidebar-accent: #CFE5B2;
+  --sidebar-accent-foreground: #09090b;
+  --sidebar-border: #E8E5E1;
+  --sidebar-ring: #77F03A;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #141414;
+  --foreground: #F4F2EE;
+  --card: #1E1E1E;
+  --card-foreground: #F4F2EE;
+  --popover: #1E1E1E;
+  --popover-foreground: #F4F2EE;
+  --primary: #77F03A;
+  --primary-foreground: #141414;
+  --secondary: #2C3524;
+  --secondary-foreground: #F4F2EE;
+  --muted: #2A2A2A;
+  --muted-foreground: #9E9F9F;
+  --accent: #2A2A2A;
+  --accent-foreground: #F4F2EE;
+  --destructive: #CA6246;
+  --destructive-foreground: #FFFFFF;
+  --border: #2A2A2A;
+  --input: #2A2A2A;
+  --ring: #77F03A;
+  --chart-1: #77F03A;
+  --chart-2: #CFE5B2;
+  --chart-3: #CA6246;
+  --chart-4: #404237;
+  --chart-5: #9E9F9F;
+  --sidebar: #1E1E1E;
+  --sidebar-foreground: #F4F2EE;
+  --sidebar-primary: #77F03A;
+  --sidebar-primary-foreground: #141414;
+  --sidebar-accent: #2C3524;
+  --sidebar-accent-foreground: #F4F2EE;
+  --sidebar-border: #2A2A2A;
+  --sidebar-ring: #77F03A;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
-    font-family: var(--font-geist-sans), sans-serif;
-  }
   html {
+    font-size: 18px; /* Scales up ALL rem-based sizing globally (Tailwind) */
     @apply font-sans;
+  }
+  body {
+    background: linear-gradient(135deg, #e0f2fe 0%, #ffffff 40%, #dcfce7 100%);
+    background-attachment: fixed;
+    @apply text-foreground text-base leading-relaxed;
+    font-family: var(--font-geist-sans), sans-serif;
   }
 }

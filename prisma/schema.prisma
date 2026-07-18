@@ -32,6 +32,8 @@ model User {
   sections     Section[]    @relation("InstructorSections")
   templates    QuizTemplate[]
   attendances  Attendance[]
+  calendarEvents CalendarEvent[]
+  hourLogs     HourLog[]
 }
 
 model Course {
@@ -59,6 +61,7 @@ model Section {
   rosters      Roster[]
   activities   SectionActivity[]
   sessions     ClassSession[]
+  calendarEvents CalendarEvent[]
 }
 
 model Roster {
@@ -163,4 +166,30 @@ model Attendance {
   user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([sessionId, userId])
+}
+
+model CalendarEvent {
+  id           String   @id @default(uuid())
+  date         DateTime
+  startTime    String?
+  endTime      String?
+  title        String
+  sectionId    String?
+  instructorId String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  section      Section? @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  instructor   User     @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+}
+
+model HourLog {
+  id           String   @id @default(uuid())
+  date         DateTime
+  hours        Float
+  instructorId String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  instructor   User     @relation(fields: [instructorId], references: [id], onDelete: Cascade)
 }

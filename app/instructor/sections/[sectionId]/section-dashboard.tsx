@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Separator } from '@/components/ui/separator'
 import {
   Dialog,
   DialogContent,
@@ -173,17 +174,19 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
         <p className="text-muted-foreground">{section.course.title}</p>
       </div>
 
+      <Separator className="my-2 bg-gradient-to-r from-transparent via-border to-transparent" />
+
       <Tabs defaultValue="overview" className="w-full">
-        <TabsList className="mb-4">
-          <TabsTrigger value="overview">Roster & Overview</TabsTrigger>
-          <TabsTrigger value="pending">
+        <TabsList className="mb-6 flex space-x-2 bg-transparent">
+          <TabsTrigger value="overview" className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-full px-4">Roster</TabsTrigger>
+          <TabsTrigger value="pending" className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-full px-4">
             Pending 
             {pendingRegistrations.length > 0 && (
               <Badge variant="secondary" className="ml-2 bg-red-100 text-red-800 hover:bg-red-100">{pendingRegistrations.length}</Badge>
             )}
           </TabsTrigger>
-          <TabsTrigger value="classwork">Classwork</TabsTrigger>
-          <TabsTrigger value="attendance">Attendance / Live Session</TabsTrigger>
+          <TabsTrigger value="classwork" className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-full px-4">Classwork</TabsTrigger>
+          <TabsTrigger value="attendance" className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-full px-4">Attendance / Live Session</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
@@ -258,7 +261,7 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
                             <td className="px-6 py-3">{uid}</td>
                             <td className="px-6 py-3">{reg ? reg.name : <span className="italic text-muted-foreground">N/A</span>}</td>
                             <td className="px-6 py-3">
-                              {reg ? <Badge className="bg-green-600">Registered</Badge> : <Badge variant="outline">Pending / Not Registered</Badge>}
+                              {reg ? <Badge className="bg-green-100 text-green-800 hover:bg-green-200 border-green-200 shadow-none">Registered</Badge> : <Badge variant="outline">Pending / Not Registered</Badge>}
                             </td>
                             <td className="px-6 py-3 text-right">
                               <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-600" onClick={() => handleRemove(uid)} disabled={isProcessing}>

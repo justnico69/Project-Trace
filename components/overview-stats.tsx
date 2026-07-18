@@ -11,25 +11,40 @@ import {
 import { prisma } from '@/lib/prisma'
 import { cookies } from 'next/headers'
 import { verifyToken } from '@/lib/auth/jwt'
+import { WeeklyHourGoal } from '@/components/weekly-hour-goal'
+import { startOfWeek, endOfWeek } from 'date-fns'
 
 export async function InstructorOverview() {
   const cookieStore = await cookies()
   const token = cookieStore.get('access_token')?.value!
   const user = await verifyToken(token)
 
-  const [pendingCount, sections, submissionCount] = await Promise.all([
+  const now = new Date()
+  const weekStart = startOfWeek(now, { weekStartsOn: 1 }) // Monday
+  const weekEnd = endOfWeek(now, { weekStartsOn: 1 })
+
+  const [pendingCount, sections, submissionCount, dbUser, weekLogs] = await Promise.all([
     prisma.pendingRegistration.count(),
     prisma.section.findMany({
       where: { instructorId: user!.userId },
       include: { _count: { select: { rosters: true } } },
     }),
     prisma.submission.count(),
+    prisma.user.findUnique({ where: { id: user!.userId }, select: { weeklyHoursGoal: true } }),
+    prisma.hourLog.findMany({
+      where: {
+        instructorId: user!.userId,
+        date: { gte: weekStart, lte: weekEnd }
+      }
+    })
   ])
+
+  const loggedHoursThisWeek = weekLogs.reduce((acc, log) => acc + log.hours, 0)
 
   const rosterCount = sections.reduce((acc, s) => acc + s._count.rosters, 0)
 
   return (
-    <div className="grid grid-cols-1 gap-4 px-4 lg:px-6 @xl/main:grid-cols-2 @5xl/main:grid-cols-4">
+    <div className="flex flex-col gap-4">
       <Card>
         <CardHeader>
           <CardDescription className="flex items-center gap-2">
@@ -78,6 +93,13 @@ export async function InstructorOverview() {
           <p className="text-sm text-muted-foreground">All-time student submissions</p>
         </CardContent>
       </Card>
+
+      <div className="h-full">
+        <WeeklyHourGoal 
+          currentGoal={dbUser?.weeklyHoursGoal || 20} 
+          loggedHoursThisWeek={loggedHoursThisWeek} 
+        />
+      </div>
     </div>
   )
 }
