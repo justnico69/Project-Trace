@@ -50,6 +50,7 @@ model Section {
   name         String
   courseId     String
   instructorId String
+  colorCode    String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

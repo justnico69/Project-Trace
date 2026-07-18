@@ -134,6 +134,18 @@ async function createSection(
   input: z.infer<typeof createSectionSchema>,
   user: any,
 ) {
+  const existing = await prisma.section.findFirst({
+    where: {
+      name: input.name,
+      courseId: input.courseId,
+      instructorId: user.userId,
+    },
+  });
+
+  if (existing) {
+    throw new ActionError('A section with this name already exists for this course.');
+  }
+
   const section = await prisma.section.create({
     data: {
       name: input.name,
@@ -150,6 +162,93 @@ export const createSectionAction = createSafeAction(
   ['INSTRUCTOR', 'SUPER_ADMIN'],
   createSection,
 );
+
+// ---------------------------------------------------------------------------
+// 5.1. updateSectionAction
+// ---------------------------------------------------------------------------
+const updateSectionSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1),
+  courseId: z.string().uuid(),
+  colorCode: z.string().optional().nullable(),
+});
+
+async function updateSection(
+  input: z.infer<typeof updateSectionSchema>,
+  user: any,
+) {
+  const existingSection = await prisma.section.findUnique({
+    where: { id: input.id },
+  });
+
+  if (!existingSection || existingSection.instructorId !== user.userId) {
+    throw new ActionError('Section not found or unauthorized.');
+  }
+
+  // Check for duplicate name in the same course, excluding this section
+  const duplicate = await prisma.section.findFirst({
+    where: {
+      name: input.name,
+      courseId: input.courseId,
+      instructorId: user.userId,
+      id: { not: input.id },
+    },
+  });
+
+  if (duplicate) {
+    throw new ActionError('Another section with this name already exists for this course.');
+  }
+
+  const updated = await prisma.section.update({
+    where: { id: input.id },
+    data: {
+      name: input.name,
+      courseId: input.courseId,
+      colorCode: input.colorCode,
+    },
+  });
+
+  return updated;
+}
+
+export const updateSectionAction = createSafeAction(
+  updateSectionSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  updateSection,
+);
+
+// ---------------------------------------------------------------------------
+// 5.2. deleteSectionAction
+// ---------------------------------------------------------------------------
+const deleteSectionSchema = z.object({
+  id: z.string().uuid(),
+});
+
+async function deleteSection(
+  input: z.infer<typeof deleteSectionSchema>,
+  user: any,
+) {
+  const existingSection = await prisma.section.findUnique({
+    where: { id: input.id },
+  });
+
+  if (!existingSection || existingSection.instructorId !== user.userId) {
+    throw new ActionError('Section not found or unauthorized.');
+  }
+
+  await prisma.section.delete({
+    where: { id: input.id },
+  });
+
+  return { success: true };
+}
+
+export const deleteSectionAction = createSafeAction(
+  deleteSectionSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  deleteSection,
+);
+
 
 // ---------------------------------------------------------------------------
 // 5.5. createCourseAction

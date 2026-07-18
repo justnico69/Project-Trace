@@ -21,9 +21,14 @@ import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarGroupContent,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
 } from '@/components/ui/sidebar'
+import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@/components/ui/collapsible'
 import { NavUser } from '@/components/nav-user'
 import { cn } from '@/lib/utils'
+import { ChevronRightIcon } from 'lucide-react'
 
 const instructorNav = [
   {
@@ -32,12 +37,7 @@ const instructorNav = [
     icon: LayoutDashboardIcon,
     tooltip: 'Dashboard overview and quick stats',
   },
-  {
-    title: 'Classes',
-    url: '/instructor/sections',
-    icon: ClipboardListIcon,
-    tooltip: 'Manage your class sections and view their dashboards',
-  },
+
   {
     title: 'Quiz Templates',
     url: '/instructor/templates',
@@ -69,6 +69,7 @@ const adminNav = [
 
 interface TraceSidebarProps extends React.ComponentProps<typeof Sidebar> {
   user: { name: string; universityId: string; role: string }
+  sections?: { id: string; name: string; course: { title: string } }[]
 }
 
 export function TraceSidebar({ user, ...props }: TraceSidebarProps) {
@@ -123,6 +124,38 @@ export function TraceSidebar({ user, ...props }: TraceSidebarProps) {
                   </SidebarMenuItem>
                 )
               })}
+
+              {!isAdmin && (
+                <Collapsible defaultOpen className="group/collapsible">
+                  <SidebarMenuItem>
+                    <CollapsibleTrigger asChild>
+                      <SidebarMenuButton tooltip="Manage your class sections">
+                        <div className="flex w-full items-center">
+                          <ClipboardListIcon className="size-4 mr-2" />
+                          <span>Classes</span>
+                          <ChevronRightIcon className="ml-auto size-4 transition-transform group-data-[state=open]/collapsible:rotate-90" />
+                        </div>
+                      </SidebarMenuButton>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <SidebarMenuSub>
+                        <SidebarMenuSubItem>
+                          <SidebarMenuSubButton render={<Link href="/instructor/sections" />} isActive={pathname === '/instructor/sections'}>
+                            <span>All Classes</span>
+                          </SidebarMenuSubButton>
+                        </SidebarMenuSubItem>
+                        {props.sections?.map((section) => (
+                          <SidebarMenuSubItem key={section.id}>
+                            <SidebarMenuSubButton render={<Link href={`/instructor/sections/${section.id}`} />} isActive={pathname === `/instructor/sections/${section.id}`}>
+                              <span className="truncate">{section.name}</span>
+                            </SidebarMenuSubButton>
+                          </SidebarMenuSubItem>
+                        ))}
+                      </SidebarMenuSub>
+                    </CollapsibleContent>
+                  </SidebarMenuItem>
+                </Collapsible>
+              )}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

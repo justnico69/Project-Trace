@@ -23,6 +23,12 @@ export default async function InstructorLayout({ children }: { children: React.R
   })
   if (!dbUser) redirect('/login')
 
+  const sections = await prisma.section.findMany({
+    where: { instructorId: user.userId },
+    select: { id: true, name: true, course: { select: { title: true } } },
+    orderBy: { name: 'asc' }
+  })
+
   return (
     <SidebarProvider
       style={{
@@ -33,6 +39,7 @@ export default async function InstructorLayout({ children }: { children: React.R
       <TraceSidebar
         variant="inset"
         user={{ name: dbUser.name, universityId: dbUser.universityId, role: dbUser.role }}
+        sections={sections}
       />
       <SidebarInset>
         <TraceHeader title="Instructor Portal" role={dbUser.role} />

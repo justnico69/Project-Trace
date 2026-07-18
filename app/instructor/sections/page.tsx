@@ -42,7 +42,9 @@ export default async function SectionsPage() {
     return {
       id: sec.id,
       name: sec.name,
+      courseId: sec.courseId,
       course: sec.course,
+      colorCode: sec.colorCode,
       _count: { rosters: sec.rosters.length },
       rosteredIds: Array.from(secIds),
       registeredStudents: regStudents,
@@ -52,9 +54,9 @@ export default async function SectionsPage() {
   return (
     <div className="flex flex-1 flex-col gap-6 py-6">
       <div className="px-4 lg:px-6">
-        <h2 className="text-lg font-semibold">Sections & Rosters</h2>
+        <h2 className="text-lg font-semibold">Class Sections</h2>
         <p className="text-sm text-muted-foreground">
-          Manage your class sections and upload CSV files with pre-approved student IDs.
+          Manage your class sections and view their dashboards.
         </p>
       </div>
       <SectionsManager courses={courses} sections={sections} />

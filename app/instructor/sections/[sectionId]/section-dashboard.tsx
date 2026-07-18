@@ -9,18 +9,18 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { TrashIcon, CheckIcon, XIcon, FileTextIcon, ClockIcon, AlertTriangleIcon } from 'lucide-react'
-import { removeStudentFromSectionAction, approveStudentAction, rejectStudentAction } from '@/app/actions/instructor'
+import Papa from 'papaparse'
+import { UploadIcon, TrashIcon, CheckIcon, XIcon, FileTextIcon, ClockIcon, AlertTriangleIcon } from 'lucide-react'
+import { uploadRosterAction, removeStudentFromSectionAction, approveStudentAction, rejectStudentAction } from '@/app/actions/instructor'
 import { deployTemplateAction, removeDeployedTemplateAction, updateSectionActivityScheduleAction } from '@/app/actions/templates'
 import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { AttendanceManager } from '@/components/attendance-manager'
-import { WeeklyHoursCard } from '@/components/weekly-hours-card'
-
 interface SectionDashboardProps {
   section: any
   pendingRegistrations: any[]
@@ -42,7 +42,43 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
   
   const [viewSubmissionsActivityId, setViewSubmissionsActivityId] = React.useState<string | null>(null)
 
+  // Upload Roster state
+  const [uploadOpen, setUploadOpen] = React.useState(false)
+  const [parsedIds, setParsedIds] = React.useState<string[]>([])
+  const [isUploading, setIsUploading] = React.useState(false)
 
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    Papa.parse(file, {
+      header: false,
+      skipEmptyLines: true,
+      complete(results) {
+        const ids = (results.data as string[][]).map((row) => String(row[0]).trim()).filter(Boolean)
+        setParsedIds(ids)
+        toast.info(`Parsed ${ids.length} student IDs from CSV.`)
+      },
+      error() {
+        toast.error('Failed to parse CSV file.')
+      },
+    })
+  }
+
+  async function handleUploadRoster() {
+    if (parsedIds.length === 0) return
+    setIsUploading(true)
+    const res = await uploadRosterAction({ sectionId: section.id, studentIds: parsedIds })
+    if (res.success) {
+      toast.success(`${(res.data as any).inserted} IDs added to roster.`)
+      setUploadOpen(false)
+      setParsedIds([])
+      router.refresh()
+    } else {
+      toast.error(res.error || 'Failed to upload roster.')
+    }
+    setIsUploading(false)
+  }
 
   function formatLocalDate(dateStr: string) {
     const d = new Date(dateStr)
@@ -151,14 +187,47 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
-          <div className="mb-6">
-            <WeeklyHoursCard />
-          </div>
-          <div className="rounded-lg border bg-card text-card-foreground shadow-sm">
-            <div className="flex flex-col space-y-1.5 p-6 border-b">
-              <h3 className="font-semibold leading-none tracking-tight">Registered Students</h3>
-              <p className="text-sm text-muted-foreground">Manage the active roster for this section.</p>
+          <div className="flex justify-between items-center">
+            <div>
+              <h3 className="text-lg font-semibold leading-none tracking-tight">Registered Students</h3>
+              <p className="text-sm text-muted-foreground mt-1.5">Manage the active roster for this section.</p>
             </div>
+            <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
+              <DialogTrigger>
+                <Button size="sm">
+                  <UploadIcon className="size-4 mr-2" />
+                  Upload Roster
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Upload Student Roster</DialogTitle>
+                  <DialogDescription>
+                    Upload a CSV file with one Student ID per row. IDs will be securely saved to this section's roster.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="flex flex-col gap-4 py-2">
+                  <div>
+                    <label className="text-sm font-medium mb-1.5 block">CSV File</label>
+                    <Input type="file" accept=".csv" onChange={handleFileChange} />
+                    {parsedIds.length > 0 && (
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        <span className="font-medium text-foreground">{parsedIds.length}</span> IDs ready to upload.
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setUploadOpen(false)}>Cancel</Button>
+                  <Button disabled={parsedIds.length === 0 || isUploading} onClick={handleUploadRoster}>
+                    {isUploading ? 'Uploading...' : 'Upload Roster'}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </div>
+
+          <div className="rounded-lg border bg-card text-card-foreground shadow-sm">
             <div className="p-0">
               {section.rosteredIds.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground text-sm">No students in roster.</div>
