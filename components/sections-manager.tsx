@@ -153,12 +153,14 @@ export function SectionsManager({ courses, sections }: SectionsManagerProps) {
       {/* Toolbar */}
       <div className="flex items-center gap-2">
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-          <DialogTrigger>
-            <Button size="sm">
-              <PlusIcon className="size-4 mr-2" />
-              New Section
-            </Button>
-          </DialogTrigger>
+          <DialogTrigger
+            render={
+              <Button size="sm">
+                <PlusIcon className="size-4 mr-2" />
+                New Section
+              </Button>
+            }
+          />
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Create Section</DialogTitle>
@@ -328,7 +330,7 @@ export function SectionsManager({ courses, sections }: SectionsManagerProps) {
                   </DropdownMenuContent>
                 </DropdownMenu>
 
-                <Badge variant="default" className="bg-green-600 hover:bg-green-600/80 cursor-default">
+                <Badge variant="default" className="bg-green-600 text-white hover:bg-green-600/80 cursor-default">
                   {sec.registeredStudents.length} students
                 </Badge>
               </div>

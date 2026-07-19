@@ -78,7 +78,7 @@
   --sidebar-foreground: #09090b;
   --sidebar-primary: #77F03A;
   --sidebar-primary-foreground: #141414;
-  --sidebar-accent: #CFE5B2;
+  --sidebar-accent: #ECF5E3;
   --sidebar-accent-foreground: #09090b;
   --sidebar-border: #E8E5E1;
   --sidebar-ring: #77F03A;
@@ -128,9 +128,12 @@
     @apply font-sans;
   }
   body {
-    background: linear-gradient(135deg, #e0f2fe 0%, #ffffff 40%, #dcfce7 100%);
+    background: linear-gradient(135deg, #f2f9f3 0%, #ffffff 50%, #f5fbf6 100%);
     background-attachment: fixed;
     @apply text-foreground text-base leading-relaxed;
     font-family: var(--font-geist-sans), sans-serif;
+  }
+  .dark body {
+    background: linear-gradient(135deg, #101611 0%, #141414 50%, #111712 100%);
   }
 }

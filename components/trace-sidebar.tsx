@@ -115,7 +115,7 @@ export function TraceSidebar({ user, ...props }: TraceSidebarProps) {
                       isActive={isActive}
                       render={<Link href={item.url} />}
                       className={cn(
-                        isActive && 'bg-sidebar-accent text-sidebar-accent-foreground font-medium'
+                        isActive && 'bg-green-100/60 dark:bg-green-950/40 text-foreground font-bold'
                       )}
                     >
                       <Icon className="size-4" />
@@ -140,17 +140,32 @@ export function TraceSidebar({ user, ...props }: TraceSidebarProps) {
                     <CollapsibleContent>
                       <SidebarMenuSub className="space-y-1 mt-1">
                         <SidebarMenuSubItem>
-                          <SidebarMenuSubButton render={<Link href="/instructor/sections" />} isActive={pathname === '/instructor/sections'}>
+                          <SidebarMenuSubButton 
+                            render={<Link href="/instructor/sections" />} 
+                            isActive={pathname === '/instructor/sections'}
+                            className={cn(
+                              pathname === '/instructor/sections' && 'bg-green-100/60 dark:bg-green-950/40 text-foreground font-bold'
+                            )}
+                          >
                             <span>All Classes</span>
                           </SidebarMenuSubButton>
                         </SidebarMenuSubItem>
-                        {props.sections?.map((section) => (
-                          <SidebarMenuSubItem key={section.id}>
-                            <SidebarMenuSubButton render={<Link href={`/instructor/sections/${section.id}`} />} isActive={pathname === `/instructor/sections/${section.id}`}>
-                              <span className="truncate">{section.name}</span>
-                            </SidebarMenuSubButton>
-                          </SidebarMenuSubItem>
-                        ))}
+                        {props.sections?.map((section) => {
+                          const isSubActive = pathname === `/instructor/sections/${section.id}`
+                          return (
+                            <SidebarMenuSubItem key={section.id}>
+                              <SidebarMenuSubButton 
+                                render={<Link href={`/instructor/sections/${section.id}`} />} 
+                                isActive={isSubActive}
+                                className={cn(
+                                  isSubActive && 'bg-green-100/60 dark:bg-green-950/40 text-foreground font-bold'
+                                )}
+                              >
+                                <span className="truncate">{section.name}</span>
+                              </SidebarMenuSubButton>
+                            </SidebarMenuSubItem>
+                          )
+                        })}
                       </SidebarMenuSub>
                     </CollapsibleContent>
                   </SidebarMenuItem>

@@ -168,26 +168,53 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-bold tracking-tight">{section.name}</h1>
-        <p className="text-muted-foreground">{section.course.title}</p>
+    <div className="flex flex-col gap-6 -mx-6 -mt-6">
+      {/* Bleeding Header Banner */}
+      <div className="relative overflow-hidden border-b border-border/50 bg-gradient-to-r from-green-50/50 via-white to-transparent px-6 py-6 dark:from-green-950/10 dark:via-zinc-900/50 dark:to-transparent">
+        <div className="relative z-10 flex flex-col gap-1.5">
+          <span className="text-xs font-semibold uppercase tracking-wider text-green-700 dark:text-green-400">Class Section</span>
+          <h1 className="text-3xl font-extrabold tracking-tight text-foreground">{section.name}</h1>
+          <p className="text-sm text-muted-foreground">{section.course.title}</p>
+        </div>
+        {/* Subtle decorative background light/blur */}
+        <div className="absolute top-0 right-0 -mr-6 -mt-6 size-32 rounded-full bg-green-200/20 blur-2xl dark:bg-green-800/10" />
       </div>
 
-      <Separator className="my-2 bg-gradient-to-r from-transparent via-border to-transparent" />
-
-      <Tabs defaultValue="overview" className="w-full">
-        <TabsList className="mb-6 flex space-x-2 bg-transparent">
-          <TabsTrigger value="overview" className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-full px-4">Roster</TabsTrigger>
-          <TabsTrigger value="pending" className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-full px-4">
-            Pending 
-            {pendingRegistrations.length > 0 && (
-              <Badge variant="secondary" className="ml-2 bg-red-100 text-red-800 hover:bg-red-100">{pendingRegistrations.length}</Badge>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="classwork" className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-full px-4">Classwork</TabsTrigger>
-          <TabsTrigger value="attendance" className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none rounded-full px-4">Attendance / Live Session</TabsTrigger>
-        </TabsList>
+      <div className="px-6 flex flex-col gap-6">
+        <Tabs defaultValue="overview" className="w-full">
+          {/* Segmented Tabs List with Semantic Divider */}
+          <TabsList className="mb-6 inline-flex w-fit items-center justify-center rounded-xl p-[4px] bg-muted/60 border border-border/40 gap-1">
+            <TabsTrigger 
+              value="overview" 
+              className="data-active:bg-background data-active:text-foreground data-active:shadow-xs rounded-lg px-4 py-1 text-sm font-medium transition-all"
+            >
+              Roster
+            </TabsTrigger>
+            <TabsTrigger 
+              value="pending" 
+              className="data-active:bg-background data-active:text-foreground data-active:shadow-xs rounded-lg px-4 py-1 text-sm font-medium transition-all"
+            >
+              Pending 
+              {pendingRegistrations.length > 0 && (
+                <Badge variant="secondary" className="ml-2 bg-red-100 text-red-800 hover:bg-red-100/80">{pendingRegistrations.length}</Badge>
+              )}
+            </TabsTrigger>
+            
+            <div className="h-4 w-px bg-border/80 mx-2 self-center" />
+            
+            <TabsTrigger 
+              value="classwork" 
+              className="data-active:bg-background data-active:text-foreground data-active:shadow-xs rounded-lg px-4 py-1 text-sm font-medium transition-all"
+            >
+              Classwork
+            </TabsTrigger>
+            <TabsTrigger 
+              value="attendance" 
+              className="data-active:bg-background data-active:text-foreground data-active:shadow-xs rounded-lg px-4 py-1 text-sm font-medium transition-all"
+            >
+              Attendance / Live Session
+            </TabsTrigger>
+          </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
           <div className="flex justify-between items-center">
@@ -196,12 +223,14 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
               <p className="text-sm text-muted-foreground mt-1.5">Manage the active roster for this section.</p>
             </div>
             <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
-              <DialogTrigger>
-                <Button size="sm">
-                  <UploadIcon className="size-4 mr-2" />
-                  Upload Roster
-                </Button>
-              </DialogTrigger>
+              <DialogTrigger
+                render={
+                  <Button size="sm">
+                    <UploadIcon className="size-4 mr-2" />
+                    Upload Roster
+                  </Button>
+                }
+              />
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>Upload Student Roster</DialogTitle>
@@ -582,6 +611,7 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
           </div>
         </DialogContent>
       </Dialog>
+      </div>
     </div>
   )
 }
