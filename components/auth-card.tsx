@@ -26,14 +26,16 @@ const registerFormSchema = z.object({
   lastName: z.string().min(1, "Last name is required"),
   suffix: z.string().optional(),
   email: z.string().email("Invalid email address"),
+  sectionId: z.string().min(1, "Section selection is required"),
   pin: z.string().regex(/^\d{4,6}$/, "PIN must be a 4 to 6 digit number"),
 })
 
 interface AuthCardProps {
   defaultTab: "login" | "register"
+  sections: Array<{ id: string; name: string }>
 }
 
-export function AuthCard({ defaultTab }: AuthCardProps) {
+export function AuthCard({ defaultTab, sections }: AuthCardProps) {
   const router = useRouter()
   const [activeTab, setActiveTab] = React.useState<string>(defaultTab)
   const [isLoading, setIsLoading] = React.useState(false)
@@ -55,6 +57,7 @@ export function AuthCard({ defaultTab }: AuthCardProps) {
       lastName: "",
       suffix: "",
       email: "",
+      sectionId: "",
       pin: "",
     },
   })
@@ -90,6 +93,7 @@ export function AuthCard({ defaultTab }: AuthCardProps) {
         lastName: values.lastName,
         suffix: values.suffix || undefined,
         email: values.email,
+        sectionId: values.sectionId,
         pin: values.pin,
       })
       if (res.success) {
@@ -250,6 +254,30 @@ export function AuthCard({ defaultTab }: AuthCardProps) {
                       <FormLabel>University ID</FormLabel>
                       <FormControl>
                         <Input placeholder="e.g. 12345678" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={registerForm.control}
+                  name="sectionId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Section</FormLabel>
+                      <FormControl>
+                        <select
+                          className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-900"
+                          {...field}
+                        >
+                          <option value="" disabled>Select your section...</option>
+                          {sections.map((sec) => (
+                            <option key={sec.id} value={sec.id}>
+                              {sec.name}
+                            </option>
+                          ))}
+                        </select>
                       </FormControl>
                       <FormMessage />
                     </FormItem>

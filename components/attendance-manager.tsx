@@ -2,6 +2,13 @@
 
 import * as React from 'react'
 import { Button } from '@/components/ui/button'
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination"
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import {
@@ -117,8 +124,10 @@ export function AttendanceManager({ sectionId, sectionName, courseTitle }: Atten
   // Timer state
   const [timeLeft, setTimeLeft] = React.useState<number | null>(null)
   
-  // Search state
+  // Search & Pagination state
   const [searchQuery, setSearchQuery] = React.useState('')
+  const [currentPage, setCurrentPage] = React.useState(1)
+  const [totalPages, setTotalPages] = React.useState(1)
 
   // Initial fetch: check for active session + load history
   const fetchInitialData = React.useCallback(async () => {
@@ -150,11 +159,13 @@ export function AttendanceManager({ sectionId, sectionName, courseTitle }: Atten
   }, [sectionId])
 
   // Fetch history list
-  const fetchHistoryData = React.useCallback(async () => {
-    const historyRes = await getSessionHistoryAction({ sectionId })
+  const fetchHistoryData = React.useCallback(async (page = 1) => {
+    const historyRes = await getSessionHistoryAction({ sectionId, page, pageSize: 20 })
     
     if (historyRes.success && historyRes.data) {
-      setHistoryList(historyRes.data as HistoryEntry[])
+      setHistoryList(historyRes.data.data as HistoryEntry[])
+      setTotalPages(historyRes.data.totalPages)
+      setCurrentPage(page)
     } else if (!historyRes.success) {
       toast.error(historyRes.error || 'Failed to load session history')
       console.error('Session history error:', historyRes.error)
@@ -532,6 +543,30 @@ export function AttendanceManager({ sectionId, sectionName, courseTitle }: Atten
                 </div>
               </button>
             ))}
+          </div>
+        )}
+        
+        {totalPages > 1 && (
+          <div className="pt-4">
+            <Pagination>
+              <PaginationContent>
+                <PaginationItem>
+                  <PaginationPrevious 
+                    onClick={() => { if (currentPage > 1) fetchHistoryData(currentPage - 1) }}
+                    className={currentPage <= 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                  />
+                </PaginationItem>
+                <PaginationItem>
+                  <span className="text-sm font-medium px-4">Page {currentPage} of {totalPages}</span>
+                </PaginationItem>
+                <PaginationItem>
+                  <PaginationNext 
+                    onClick={() => { if (currentPage < totalPages) fetchHistoryData(currentPage + 1) }}
+                    className={currentPage >= totalPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                  />
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
           </div>
         )}
       </div>

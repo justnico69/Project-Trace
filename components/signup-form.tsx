@@ -32,7 +32,7 @@ const signupSchema = z.object({
   suffix: z.string().optional(),
   email: z.string().email("Invalid email address"),
   universityId: z.string().min(1, "University ID is required"),
-  section: z.string().min(1, "Section selection is required"),
+  sectionId: z.string().min(1, "Section selection is required"),
   pin: z.string().regex(/^\d{4,6}$/, "PIN must be a 4 to 6 digit number"),
   confirmPin: z.string().min(1, "Please confirm your PIN"),
 }).refine((data) => data.pin === data.confirmPin, {
@@ -63,7 +63,7 @@ export function SignupForm({
       suffix: "",
       email: "",
       universityId: "",
-      section: "",
+      sectionId: "",
       pin: "",
       confirmPin: "",
     }
@@ -80,6 +80,7 @@ export function SignupForm({
         suffix: values.suffix,
         email: values.email,
         pin: values.pin,
+        sectionId: values.sectionId,
       })
       if (res.success) {
         if (res.autoApproved) {
@@ -190,17 +191,17 @@ export function SignupForm({
               </Field>
 
               <Field>
-                <FieldLabel htmlFor="section">Section</FieldLabel>
+                <FieldLabel htmlFor="sectionId">Section</FieldLabel>
                 <select
-                  id="section"
+                  id="sectionId"
                   className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-900"
-                  {...register("section")}
+                  {...register("sectionId")}
                   disabled={isLoading}
                   defaultValue=""
                 >
                   <option value="" disabled>Select your section...</option>
                   {sections.map((sec) => (
-                    <option key={sec.id} value={sec.name}>
+                    <option key={sec.id} value={sec.id}>
                       {sec.name}
                     </option>
                   ))}
@@ -208,7 +209,7 @@ export function SignupForm({
                     <option value="" disabled>No active sections available</option>
                   )}
                 </select>
-                {errors.section && <FieldError>{errors.section.message}</FieldError>}
+                {errors.sectionId && <FieldError>{errors.sectionId.message}</FieldError>}
               </Field>
 
               <Field>

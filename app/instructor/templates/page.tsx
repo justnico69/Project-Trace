@@ -2,8 +2,15 @@ import { getQuizTemplatesAction } from '@/app/actions/templates'
 import { TemplateManager } from '@/components/template-manager'
 import { redirect } from 'next/navigation'
 
-export default async function TemplatesPage() {
-  const res = await getQuizTemplatesAction({})
+export const dynamic = 'force-dynamic'
+
+export default async function TemplatesPage({
+  searchParams,
+}: {
+  searchParams: { page?: string }
+}) {
+  const page = Number(searchParams.page) || 1
+  const res = await getQuizTemplatesAction({ page, pageSize: 20 })
   
   if (!res.success) {
     redirect('/login')
@@ -11,7 +18,11 @@ export default async function TemplatesPage() {
 
   return (
     <div className="pb-6">
-      <TemplateManager templates={res.data as any[]} />
+      <TemplateManager 
+        templates={(res.data as any).data as any[]} 
+        currentPage={page}
+        totalPages={(res.data as any).totalPages}
+      />
     </div>
   )
 }

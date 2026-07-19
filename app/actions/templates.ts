@@ -3,6 +3,7 @@
 import { createSafeAction, ActionError } from '@/lib/safe-action';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
+import { requireActivityOwnership, requireSectionOwnership, requireTemplateOwnership } from '@/lib/auth/ownership';
 
 const createQuizTemplateSchema = z.object({
   title: z.string().min(1),
@@ -40,24 +41,77 @@ export const createQuizTemplateAction = createSafeAction(
   createQuizTemplate,
 );
 
-const getQuizTemplatesSchema = z.object({});
+const getQuizTemplatesListSchema = z.object({
+  page: z.number().int().min(1).optional().default(1),
+  pageSize: z.number().int().min(1).max(100).optional().default(25),
+});
 
 async function getQuizTemplates(
-  _input: z.infer<typeof getQuizTemplatesSchema>,
+  _input: z.infer<typeof getQuizTemplatesListSchema>,
   user: any,
 ) {
+  const { page, pageSize } = getQuizTemplatesListSchema.parse(_input);
+  const skip = (page - 1) * pageSize;
   const templates = await prisma.quizTemplate.findMany({
     where: { instructorId: user.userId },
     orderBy: { createdAt: 'desc' },
+    skip,
+    take: pageSize,
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      flashcard: true,
+      week: true,
+      timingMode: true,
+      typeTimers: true,
+      createdAt: true,
+      updatedAt: true,
+    }
   });
 
-  return templates;
+  const total = await prisma.quizTemplate.count({
+    where: { instructorId: user.userId },
+  });
+
+  return {
+    data: templates,
+    page,
+    pageSize,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
+  };
 }
 
 export const getQuizTemplatesAction = createSafeAction(
-  getQuizTemplatesSchema,
+  getQuizTemplatesListSchema,
   ['INSTRUCTOR', 'SUPER_ADMIN'],
   getQuizTemplates,
+);
+
+const getQuizTemplateByIdSchema = z.object({
+  templateId: z.string().uuid()
+});
+
+async function getQuizTemplateById(
+  input: z.infer<typeof getQuizTemplateByIdSchema>,
+  user: any,
+) {
+  const template = await prisma.quizTemplate.findUnique({
+    where: { id: input.templateId, instructorId: user.userId },
+  });
+
+  if (!template) {
+    throw new ActionError('Template not found or access denied.');
+  }
+
+  return template;
+}
+
+export const getQuizTemplateByIdAction = createSafeAction(
+  getQuizTemplateByIdSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  getQuizTemplateById,
 );
 
 const deleteQuizTemplateSchema = z.object({
@@ -68,11 +122,10 @@ async function deleteQuizTemplate(
   input: z.infer<typeof deleteQuizTemplateSchema>,
   user: any,
 ) {
-  await prisma.quizTemplate.deleteMany({
-    where: { 
-      id: input.templateId,
-      instructorId: user.userId 
-    },
+  await requireTemplateOwnership(input.templateId, user);
+
+  await prisma.quizTemplate.delete({
+    where: { id: input.templateId },
   });
 
   return { success: true };
@@ -91,8 +144,11 @@ const deployTemplateSchema = z.object({
 
 async function deployTemplate(
   input: z.infer<typeof deployTemplateSchema>,
-  _user: any,
+  user: any,
 ) {
+  await requireSectionOwnership(input.sectionId, user);
+  await requireTemplateOwnership(input.templateId, user);
+
   const existing = await prisma.sectionActivity.findFirst({
     where: {
       sectionId: input.sectionId,
@@ -127,8 +183,10 @@ const removeDeployedTemplateSchema = z.object({
 
 async function removeDeployedTemplate(
   input: z.infer<typeof removeDeployedTemplateSchema>,
-  _user: any,
+  user: any,
 ) {
+  await requireActivityOwnership(input.activityId, user);
+
   await prisma.sectionActivity.delete({
     where: { id: input.activityId },
   });
@@ -156,11 +214,10 @@ async function updateQuizTemplate(
   input: z.infer<typeof updateQuizTemplateSchema>,
   user: any,
 ) {
+  await requireTemplateOwnership(input.templateId, user);
+
   const template = await prisma.quizTemplate.update({
-    where: { 
-      id: input.templateId,
-      instructorId: user.userId 
-    },
+    where: { id: input.templateId },
     data: {
       title: input.title,
       description: input.description,
@@ -192,8 +249,10 @@ const updateSectionActivityScheduleSchema = z.object({
 
 async function updateSectionActivitySchedule(
   input: z.infer<typeof updateSectionActivityScheduleSchema>,
-  _user: any,
+  user: any,
 ) {
+  await requireActivityOwnership(input.activityId, user);
+
   const activity = await prisma.sectionActivity.update({
     where: { id: input.activityId },
     data: {

@@ -4,6 +4,7 @@ import { createSafeAction, ActionError } from '@/lib/safe-action';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
+import { requireSectionOwnership } from '@/lib/auth/ownership';
 
 // ---------------------------------------------------------------------------
 // 1. saveGradebookRecordAction
@@ -24,6 +25,20 @@ const saveGradebookRecordSchema = z.object({
 
 async function saveGradebookRecord(input: z.infer<typeof saveGradebookRecordSchema>, _user: any) {
   const { sectionId, studentId, ...scores } = input;
+
+  await requireSectionOwnership(sectionId, _user);
+
+  const student = await prisma.user.findUnique({ where: { id: studentId } });
+  if (!student || !student.universityId) throw new ActionError('Student not found.');
+
+  const enrollment = await prisma.roster.findFirst({
+    where: { sectionId, studentId: student.universityId },
+    select: { id: true },
+  });
+
+  if (!enrollment) {
+    throw new ActionError('Student is not enrolled in this section.');
+  }
 
   const record = await prisma.gradebookRecord.upsert({
     where: {
@@ -74,6 +89,8 @@ const updateGradebookSettingsSchema = z.object({
 
 async function updateGradebookSettings(input: z.infer<typeof updateGradebookSettingsSchema>, _user: any) {
   const { sectionId, ...weights } = input;
+
+  await requireSectionOwnership(sectionId, _user);
 
   // Validate weight sums
   const midtermSum =

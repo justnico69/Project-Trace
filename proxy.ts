@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { verifyToken, signToken, TokenPayload } from './lib/auth/jwt';
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (
@@ -32,7 +32,8 @@ export async function middleware(request: NextRequest) {
       payload = refreshPayload;
       newAccessToken = await signToken({
         userId: refreshPayload.userId,
-        role: refreshPayload.role
+        role: refreshPayload.role,
+        universityId: refreshPayload.universityId,
       }, '15m');
     }
   }

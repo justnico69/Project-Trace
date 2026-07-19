@@ -1,9 +1,24 @@
+import { cookies } from 'next/headers'
 import { prisma } from '@/lib/prisma'
 import { redirect } from 'next/navigation'
 import { SectionDashboard } from './section-dashboard'
+import { verifyToken } from '@/lib/auth/jwt'
+import { requireSectionOwnership } from '@/lib/auth/ownership'
 
 export default async function SectionPage({ params }: { params: Promise<{ sectionId: string }> }) {
   const { sectionId } = await params
+
+  const cookieStore = await cookies()
+  const token = cookieStore.get('access_token')?.value
+
+  if (!token) redirect('/login')
+
+  const user = await verifyToken(token)
+  if (!user || (user.role !== 'INSTRUCTOR' && user.role !== 'SUPER_ADMIN')) {
+    redirect('/login')
+  }
+
+  await requireSectionOwnership(sectionId, user)
 
   const section = await prisma.section.findUnique({
     where: { id: sectionId },
@@ -54,10 +69,8 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
     where: { sectionId },
     include: {
       template: true,
-      submissions: {
-        include: {
-          user: true,
-        }
+      _count: {
+        select: { submissions: true }
       }
     },
     orderBy: { createdAt: 'desc' },

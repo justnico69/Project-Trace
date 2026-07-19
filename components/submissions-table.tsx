@@ -18,9 +18,9 @@ interface Submission {
   id: string
   score: number
   focusLost: boolean
-  submittedAt: Date | string
+  createdAt: Date | string
   user: { universityId: string; name: string }
-  quiz: { title: string }
+  quizTitle: string
 }
 
 interface SubmissionsTableProps {
@@ -65,14 +65,14 @@ export function SubmissionsTable({ submissions }: SubmissionsTableProps) {
           <TableRow key={sub.id}>
             <TableCell className="font-mono text-sm">{sub.user.universityId}</TableCell>
             <TableCell className="font-medium">{sub.user.name}</TableCell>
-            <TableCell className="text-muted-foreground">{sub.quiz.title}</TableCell>
+            <TableCell className="text-muted-foreground">{sub.quizTitle}</TableCell>
             <TableCell>
               <Badge variant={sub.score >= 75 ? 'secondary' : 'destructive'}>
-                {sub.score}%
+                {Math.round(sub.score)}%
               </Badge>
             </TableCell>
             <TableCell className="text-muted-foreground text-sm">
-              {new Date(sub.submittedAt).toLocaleDateString()}
+              {new Date(sub.createdAt).toLocaleDateString()}
             </TableCell>
             <TableCell>
               {sub.focusLost ? (

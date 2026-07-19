@@ -7,6 +7,7 @@
     "build": "node scripts/copy-monaco.js && next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "tsx --test tests/run-tests.ts",
     "postinstall": "node scripts/copy-monaco.js"
   },
   "dependencies": {
@@ -55,6 +56,7 @@
     "monaco-editor": "^0.43.0",
     "prisma": "^7.8.0",
     "tailwindcss": "^4",
+    "tsx": "^4.23.1",
     "typescript": "^5"
   }
 }

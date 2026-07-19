@@ -5,9 +5,10 @@ import { Badge } from '@/components/ui/badge'
 interface TraceHeaderProps {
   title: string
   role: string
+  hideProfile?: boolean
 }
 
-export function TraceHeader({ title, role }: TraceHeaderProps) {
+export function TraceHeader({ title, role, hideProfile = false }: TraceHeaderProps) {
   const roleLabel =
     role === 'SUPER_ADMIN' ? 'Super Admin' : 'Instructor'
 
@@ -19,7 +20,7 @@ export function TraceHeader({ title, role }: TraceHeaderProps) {
       <div className="flex w-full items-center gap-2 px-4 lg:gap-2 lg:px-6">
         <SidebarTrigger className="-ml-1" />
         <div className="ml-auto">
-          {role === 'SUPER_ADMIN' && (
+          {role === 'SUPER_ADMIN' && !hideProfile && (
             <Badge variant={roleBadgeVariant as any}>{roleLabel}</Badge>
           )}
         </div>

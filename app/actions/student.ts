@@ -4,34 +4,85 @@ import { createSafeAction } from '@/lib/safe-action';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
 import { ActionError } from '@/lib/safe-action';
+import { requireStudentAccessToActivity } from '@/lib/auth/ownership';
+
+async function resolveStudentUniversityId(user: any) {
+  if (user.universityId) {
+    return user.universityId;
+  }
+
+  const dbUser = await prisma.user.findUnique({
+    where: { id: user.userId },
+    select: { universityId: true },
+  });
+
+  if (!dbUser) {
+    throw new ActionError('Student not found.');
+  }
+
+  return dbUser.universityId;
+}
 
 const getStudentDashboardSchema = z.object({});
 
 async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSchema>, user: any) {
+  const universityId = await resolveStudentUniversityId(user);
+
   // Get sections the student is in
   const rosters = await prisma.roster.findMany({
-    where: { studentId: user.universityId }
+    where: { studentId: universityId }
   });
   
   const sectionIds = rosters.map(r => r.sectionId);
 
   const [activities, events, gradebookSettings, gradebookRecords, sessions, submissions, sections] = await Promise.all([
     prisma.sectionActivity.findMany({
-      where: {
-        sectionId: { in: sectionIds }
-      },
-      include: {
-        template: true,
-        section: true,
+      where: { sectionId: { in: sectionIds } },
+      select: {
+        id: true,
+        openMode: true,
+        scheduledOpenAt: true,
+        scheduledCloseAt: true,
+        createdAt: true,
+        isActive: true,
+        dueDate: true,
+        template: {
+          select: {
+            id: true,
+            title: true,
+            description: true,
+            week: true,
+          }
+        },
+        section: {
+          select: {
+            id: true,
+            name: true,
+          }
+        },
         submissions: {
-          where: { userId: user.userId }
+          where: { userId: user.userId },
+          select: { score: true }
         }
       },
       orderBy: { createdAt: 'desc' }
     }),
     prisma.calendarEvent.findMany({
       where: { sectionId: { in: sectionIds } },
-      include: { section: { include: { course: true } }, instructor: true },
+      select: {
+        id: true,
+        title: true,
+        date: true,
+        startTime: true,
+        endTime: true,
+        section: {
+          select: {
+            name: true,
+            course: { select: { title: true } }
+          }
+        },
+        instructor: { select: { name: true } }
+      },
       orderBy: { date: 'asc' }
     }),
     prisma.gradebookSettings.findMany({
@@ -42,7 +93,17 @@ async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSch
     }),
     prisma.classSession.findMany({
       where: { sectionId: { in: sectionIds } },
-      include: { attendances: true }
+      select: {
+        id: true,
+        createdAt: true,
+        isActive: true,
+        duration: true,
+        updatedAt: true,
+        attendances: {
+          where: { userId: user.userId },
+          select: { status: true }
+        }
+      }
     }),
     prisma.submission.findMany({
       where: { userId: user.userId, activity: { sectionId: { in: sectionIds } } },
@@ -50,7 +111,12 @@ async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSch
     }),
     prisma.section.findMany({
       where: { id: { in: sectionIds } },
-      include: { course: true, instructor: true }
+      select: {
+        id: true,
+        name: true,
+        course: { select: { title: true } },
+        instructor: { select: { name: true } }
+      }
     })
   ]);
 
@@ -92,9 +158,11 @@ async function submitActivity(input: z.infer<typeof submitActivitySchema>, user:
     throw new ActionError('You have already submitted this activity.');
   }
 
-  // Fetch activity to grade
+  const activityAccess = await requireStudentAccessToActivity(input.activityId, user);
+
+  // Fetch activity to grade after access is confirmed
   const activity = await prisma.sectionActivity.findUnique({
-    where: { id: input.activityId },
+    where: { id: activityAccess.id },
     include: { template: true }
   });
 
@@ -209,8 +277,10 @@ async function getActiveStudentSessions(
   _input: z.infer<typeof getActiveStudentSessionsSchema>,
   user: any
 ) {
+  const universityId = await resolveStudentUniversityId(user);
+
   const rosters = await prisma.roster.findMany({
-    where: { studentId: user.universityId }
+    where: { studentId: universityId }
   });
 
   const sectionIds = rosters.map(r => r.sectionId);

@@ -14,9 +14,16 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination"
 import { TrashIcon, PlusIcon, FileCodeIcon, UploadIcon, XIcon, Edit2Icon } from 'lucide-react'
-import { createQuizTemplateAction, deleteQuizTemplateAction, updateQuizTemplateAction } from '@/app/actions/templates'
-import { useRouter } from 'next/navigation'
+import { createQuizTemplateAction, deleteQuizTemplateAction, updateQuizTemplateAction, getQuizTemplateByIdAction } from '@/app/actions/templates'
+import { useRouter, useSearchParams, usePathname } from 'next/navigation'
 
 export type QuestionType = 'MCQ' | 'PARSON' | 'DEBUG' | 'ESSAY'
 
@@ -55,10 +62,14 @@ const PART_LABELS: Record<QuestionType, string> = {
 
 interface TemplateManagerProps {
   templates: Template[]
+  currentPage?: number
+  totalPages?: number
 }
 
-export function TemplateManager({ templates }: TemplateManagerProps) {
+export function TemplateManager({ templates, currentPage = 1, totalPages = 1 }: TemplateManagerProps) {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const pathname = usePathname()
   const [createOpen, setCreateOpen] = React.useState(false)
   const [isSaving, setIsSaving] = React.useState(false)
 
@@ -184,24 +195,42 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
     setActiveTab('MCQ')
   }
 
-  function openEdit(t: Template) {
-    setEditId(t.id)
-    setTitle(t.title)
-    setDescription(t.description || '')
-    setFlashcard(t.flashcard || '')
-    setWeek(t.week ?? '')
-    setTimingMode(t.timingMode || 'none')
-    setTypeTimers(t.typeTimers || { MCQ: 180, PARSON: 300, DEBUG: 600, ESSAY: 600 })
-    setQuestions(t.questions)
+  const [isFetchingTemplate, setIsFetchingTemplate] = React.useState(false)
 
-    // Figure out which parts to enable
-    const types = new Set<QuestionType>(t.questions.map((q: Question) => q.type))
-    types.add('MCQ') // always include MCQ
-    const enabled = Array.from(types)
-    setEnabledParts(enabled)
-    setActiveTab(enabled[0])
-    
-    setCreateOpen(true)
+  async function openEdit(t: Template) {
+    try {
+      setIsFetchingTemplate(true)
+      const res = await getQuizTemplateByIdAction({ templateId: t.id })
+
+      if (!res.success) {
+        toast.error(res.error || 'Failed to load template')
+        return
+      }
+
+      const fullTemplate = res.data
+      
+      setEditId(fullTemplate.id)
+      setTitle(fullTemplate.title)
+      setDescription(fullTemplate.description || '')
+      setFlashcard(fullTemplate.flashcard || '')
+      setWeek(fullTemplate.week ?? '')
+      setTimingMode((fullTemplate.timingMode || 'none') as any)
+      setTypeTimers((fullTemplate.typeTimers || { MCQ: 180, PARSON: 300, DEBUG: 600, ESSAY: 600 }) as any)
+      setQuestions((fullTemplate.questions as any) || [])
+
+      // Figure out which parts to enable
+      const types = new Set<QuestionType>(((fullTemplate.questions as any) || []).map((q: Question) => q.type))
+      types.add('MCQ') // always include MCQ
+      const enabled = Array.from(types)
+      setEnabledParts(enabled)
+      setActiveTab(enabled[0])
+      
+      setCreateOpen(true)
+    } catch (e: any) {
+      toast.error('Failed to load template details')
+    } finally {
+      setIsFetchingTemplate(false)
+    }
   }
 
   async function handleSave() {
@@ -676,6 +705,42 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                 {groupedTemplates.others.map(renderTemplateCard)}
               </div>
+            </div>
+          )}
+
+          {totalPages > 1 && (
+            <div className="pt-8 pb-4">
+              <Pagination>
+                <PaginationContent>
+                  <PaginationItem>
+                    <PaginationPrevious 
+                      onClick={() => {
+                        if (currentPage > 1) {
+                          const params = new URLSearchParams(searchParams.toString())
+                          params.set('page', (currentPage - 1).toString())
+                          router.push(pathname + '?' + params.toString())
+                        }
+                      }}
+                      className={currentPage <= 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                    />
+                  </PaginationItem>
+                  <PaginationItem>
+                    <span className="text-sm font-medium px-4">Page {currentPage} of {totalPages}</span>
+                  </PaginationItem>
+                  <PaginationItem>
+                    <PaginationNext 
+                      onClick={() => {
+                        if (currentPage < totalPages) {
+                          const params = new URLSearchParams(searchParams.toString())
+                          params.set('page', (currentPage + 1).toString())
+                          router.push(pathname + '?' + params.toString())
+                        }
+                      }}
+                      className={currentPage >= totalPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                    />
+                  </PaginationItem>
+                </PaginationContent>
+              </Pagination>
             </div>
           )}
         </div>

@@ -4,7 +4,9 @@ import { prisma } from '../../lib/prisma';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { generateAuthTokens } from '../../lib/auth/jwt';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
+import { buildRateLimitMessage, checkRateLimit } from '../../lib/rate-limit';
+import { reportServerActionError } from '../../lib/observability';
 
 const authSchema = z.object({
   universityId: z.string().min(1, 'University ID is required'),
@@ -17,10 +19,18 @@ const registerSchema = authSchema.extend({
   lastName: z.string().min(1, 'Last name is required'),
   suffix: z.string().optional(),
   email: z.string().email('Invalid email address'),
+  sectionId: z.string().uuid('Section is required'),
 });
 
 export async function loginAction(data: z.infer<typeof authSchema>) {
   try {
+    const requestHeaders = await headers();
+    const clientKey = requestHeaders.get('x-forwarded-for') || requestHeaders.get('x-real-ip') || 'unknown';
+    const rateLimit = checkRateLimit(`login:${clientKey}`, 5, 10 * 60 * 1000);
+    if (!rateLimit.allowed) {
+      return { success: false, error: buildRateLimitMessage(rateLimit.resetAt) };
+    }
+
     const parsed = authSchema.safeParse(data);
     if (!parsed.success) {
       return { success: false, error: 'Invalid payload' };
@@ -69,6 +79,7 @@ export async function loginAction(data: z.infer<typeof authSchema>) {
     const { accessToken, refreshToken } = await generateAuthTokens({
       userId: user.id,
       role: user.role,
+      universityId: user.universityId,
     });
 
     const cookieStore = await cookies();
@@ -92,19 +103,26 @@ export async function loginAction(data: z.infer<typeof authSchema>) {
 
     return { success: true, role: user.role };
   } catch (error) {
-    console.error('Login error:', error);
+    reportServerActionError('Login error', error);
     return { success: false, error: 'An unexpected error occurred.' };
   }
 }
 
 export async function registerAction(data: z.infer<typeof registerSchema>) {
   try {
+    const requestHeaders = await headers();
+    const clientKey = requestHeaders.get('x-forwarded-for') || requestHeaders.get('x-real-ip') || 'unknown';
+    const rateLimit = checkRateLimit(`register:${clientKey}`, 3, 15 * 60 * 1000);
+    if (!rateLimit.allowed) {
+      return { success: false, error: buildRateLimitMessage(rateLimit.resetAt) };
+    }
+
     const parsed = registerSchema.safeParse(data);
     if (!parsed.success) {
       return { success: false, error: 'Invalid payload' };
     }
 
-    const { universityId, pin, firstName, middleInitial, lastName, suffix, email } = parsed.data;
+    const { universityId, pin, firstName, middleInitial, lastName, suffix, email, sectionId } = parsed.data;
 
     const formattedMI = middleInitial ? `${middleInitial}.` : '';
     const formattedSuffix = suffix ? ` ${suffix}` : '';
@@ -131,9 +149,18 @@ export async function registerAction(data: z.infer<typeof registerSchema>) {
 
     const hashedPin = await bcrypt.hash(pin, 12);
 
-    // Check if user is on the pre-approved roster
+    const section = await prisma.section.findUnique({
+      where: { id: sectionId },
+      select: { id: true },
+    });
+
+    if (!section) {
+      return { success: false, error: 'Selected section was not found.' };
+    }
+
+    // Check if user is on the pre-approved roster for the selected section
     const rosterEntry = await prisma.roster.findFirst({
-      where: { studentId: universityId },
+      where: { studentId: universityId, sectionId },
     });
 
     if (rosterEntry) {
@@ -151,6 +178,7 @@ export async function registerAction(data: z.infer<typeof registerSchema>) {
       const { accessToken, refreshToken } = await generateAuthTokens({
         userId: user.id,
         role: user.role,
+        universityId: user.universityId,
       });
 
       const cookieStore = await cookies();
@@ -180,13 +208,14 @@ export async function registerAction(data: z.infer<typeof registerSchema>) {
           name: fullName,
           email,
           pin: hashedPin,
+          sectionId,
           status: 'PENDING',
         },
       });
       return { success: true, autoApproved: false };
     }
   } catch (error) {
-    console.error('Registration error:', error);
+    reportServerActionError('Registration error', error);
     return { success: false, error: 'An unexpected error occurred.' };
   }
 }

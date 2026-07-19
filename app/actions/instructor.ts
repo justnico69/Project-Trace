@@ -3,17 +3,69 @@
 import { createSafeAction, ActionError } from '@/lib/safe-action';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
+import { requireSectionOwnership } from '@/lib/auth/ownership';
+
+async function getAccessibleSectionIds(user: any) {
+  if (user.role === 'SUPER_ADMIN') {
+    return null;
+  }
+
+  const sections = await prisma.section.findMany({
+    where: { instructorId: user.userId },
+    select: { id: true },
+  });
+
+  return sections.map((section) => section.id);
+}
 
 // ---------------------------------------------------------------------------
 // 1. getPendingRegistrationsAction
 // ---------------------------------------------------------------------------
-const getPendingRegistrationsSchema = z.object({});
+const getPendingRegistrationsSchema = z.object({
+  page: z.number().int().min(1).optional().default(1),
+  pageSize: z.number().int().min(1).max(100).optional().default(20),
+});
 
 async function getPendingRegistrations(_input: z.infer<typeof getPendingRegistrationsSchema>, _user: any) {
-  const pendingRegistrations = await prisma.pendingRegistration.findMany({
-    where: { status: 'PENDING' },
-  });
-  return pendingRegistrations;
+  const { page, pageSize } = getPendingRegistrationsSchema.parse(_input);
+  const sectionIds = await getAccessibleSectionIds(_user);
+  const skip = (page - 1) * pageSize;
+
+  const pendingRegistrations = sectionIds
+    ? await prisma.pendingRegistration.findMany({
+        where: {
+          status: 'PENDING',
+          sectionId: { in: sectionIds },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: pageSize,
+      })
+    : await prisma.pendingRegistration.findMany({
+        where: { status: 'PENDING' },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: pageSize,
+      });
+
+  const total = sectionIds
+    ? await prisma.pendingRegistration.count({
+        where: {
+          status: 'PENDING',
+          sectionId: { in: sectionIds },
+        },
+      })
+    : await prisma.pendingRegistration.count({
+        where: { status: 'PENDING' },
+      });
+
+  return {
+    data: pendingRegistrations,
+    page,
+    pageSize,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
+  };
 }
 
 export const getPendingRegistrationsAction = createSafeAction(
@@ -42,18 +94,50 @@ async function approveStudent(
     throw new ActionError('Pending registration not found.');
   }
 
-  const newUser = await prisma.user.create({
-    data: {
-      universityId: pending.universityId,
-      name: pending.name,
-      email: pending.email,
-      pin: pending.pin,
-      role: 'STUDENT',
-    },
+  if (pending.sectionId && pending.sectionId !== input.sectionId) {
+    throw new ActionError('Pending registration is assigned to a different section.');
+  }
+
+  await requireSectionOwnership(input.sectionId, _user);
+
+  const existingUser = await prisma.user.findUnique({
+    where: { universityId: pending.universityId },
   });
 
-  await prisma.pendingRegistration.delete({
-    where: { id: input.pendingId },
+  if (existingUser) {
+    throw new ActionError('User already exists.');
+  }
+
+  const newUser = await prisma.$transaction(async (tx) => {
+    const createdUser = await tx.user.create({
+      data: {
+        universityId: pending.universityId,
+        name: pending.name,
+        email: pending.email,
+        pin: pending.pin,
+        role: 'STUDENT',
+      },
+    });
+
+    await tx.roster.upsert({
+      where: {
+        sectionId_studentId: {
+          sectionId: input.sectionId,
+          studentId: pending.universityId,
+        },
+      },
+      update: {},
+      create: {
+        sectionId: input.sectionId,
+        studentId: pending.universityId,
+      },
+    });
+
+    await tx.pendingRegistration.delete({
+      where: { id: input.pendingId },
+    });
+
+    return createdUser;
   });
 
   return { id: newUser.id };
@@ -103,15 +187,30 @@ async function getInstructorStats(
   _input: z.infer<typeof getInstructorStatsSchema>,
   user: any,
 ) {
-  const [pendingCount, sectionCount, submissionCount] = await Promise.all([
-    prisma.pendingRegistration.count({
-      where: { status: 'PENDING' },
-    }),
-    prisma.section.count({
-      where: { instructorId: user.userId },
-    }),
-    prisma.submission.count(),
-  ]);
+  const sectionIds = await getAccessibleSectionIds(user);
+
+  const pendingCount = sectionIds
+    ? await prisma.pendingRegistration.count({
+        where: {
+          status: 'PENDING',
+          sectionId: { in: sectionIds },
+        },
+      })
+    : await prisma.pendingRegistration.count({
+        where: { status: 'PENDING' },
+      });
+
+  const sectionCount = sectionIds
+    ? await prisma.section.count({
+        where: { id: { in: sectionIds } },
+      })
+    : await prisma.section.count();
+
+  const submissionCount = sectionIds
+    ? await prisma.submission.count({
+        where: { activity: { sectionId: { in: sectionIds } } },
+      })
+    : await prisma.submission.count();
 
   return { pendingCount, sectionCount, submissionCount };
 }
@@ -350,6 +449,8 @@ async function uploadRoster(
   input: z.infer<typeof uploadRosterSchema>,
   _user: any,
 ) {
+  await requireSectionOwnership(input.sectionId, _user);
+
   const upsertOps = input.studentIds.map((studentId) =>
     prisma.roster.upsert({
       where: {
@@ -389,6 +490,8 @@ async function removeStudentFromSection(
   input: z.infer<typeof removeStudentFromSectionSchema>,
   _user: any,
 ) {
+  await requireSectionOwnership(input.sectionId, _user);
+
   await prisma.roster.deleteMany({
     where: {
       sectionId: input.sectionId,
@@ -434,37 +537,80 @@ export const getAdminStatsAction = createSafeAction(
 // ---------------------------------------------------------------------------
 // 10. getSubmissionsAction
 // ---------------------------------------------------------------------------
-const getSubmissionsSchema = z.object({});
+const getSubmissionsSchema = z.object({
+  page: z.number().int().min(1).optional().default(1),
+  pageSize: z.number().int().min(1).max(100).optional().default(25),
+  activityId: z.string().uuid().optional(),
+});
 
 async function getSubmissions(
   _input: z.infer<typeof getSubmissionsSchema>,
   _user: any,
 ) {
-  const submissions = await prisma.submission.findMany({
-    include: {
-      user: {
-        select: {
-          universityId: true,
-          name: true,
-        },
+  const { page, pageSize, activityId } = getSubmissionsSchema.parse(_input);
+  const sectionIds = await getAccessibleSectionIds(_user);
+  const skip = (page - 1) * pageSize;
+
+  const selectFields = {
+    id: true,
+    score: true,
+    createdAt: true,
+    focusLost: true,
+    user: {
+      select: {
+        universityId: true,
+        name: true,
       },
-      activity: {
-        select: {
-          template: {
-            select: {
-              title: true,
-            },
+    },
+    activity: {
+      select: {
+        template: {
+          select: {
+            title: true,
           },
         },
       },
     },
-  });
+  };
 
-  return submissions.map((s) => ({
-    ...s,
-    quizTitle: s.activity.template.title,
-    focusLost: s.focusLost,
-  }));
+  const baseWhere: any = {};
+  if (activityId) {
+    baseWhere.activityId = activityId;
+  }
+
+  const submissions = sectionIds
+    ? await prisma.submission.findMany({
+        where: { ...baseWhere, activity: { sectionId: { in: sectionIds } } },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: pageSize,
+        select: selectFields,
+      })
+    : await prisma.submission.findMany({
+        where: baseWhere,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: pageSize,
+        select: selectFields,
+      });
+
+  const total = sectionIds
+    ? await prisma.submission.count({
+        where: { ...baseWhere, activity: { sectionId: { in: sectionIds } } },
+      })
+    : await prisma.submission.count({ where: baseWhere });
+
+  return {
+    data: submissions.map((s) => ({
+      ...s,
+      quizTitle: s.activity.template.title,
+      focusLost: s.focusLost,
+    })),
+    page,
+    pageSize,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
+  };
 }
 
 export const getSubmissionsAction = createSafeAction(
@@ -486,6 +632,8 @@ async function startClassSession(
   input: z.infer<typeof startClassSessionSchema>,
   _user: any,
 ) {
+  await requireSectionOwnership(input.sectionId, _user);
+
   // First, deactivate any currently active sessions for this section
   await prisma.classSession.updateMany({
     where: { sectionId: input.sectionId, isActive: true },
@@ -557,8 +705,10 @@ async function endClassSession(
 ) {
   const sessionToUpdate = await prisma.classSession.findUnique({ where: { id: input.sessionId } });
   if (!sessionToUpdate) {
-    throw new Error("Session not found");
+    throw new ActionError('Session not found.');
   }
+
+  await requireSectionOwnership(sessionToUpdate.sectionId, _user);
 
   const elapsed = Math.round((Date.now() - new Date(sessionToUpdate.createdAt).getTime()) / 60000);
   const finalDuration = sessionToUpdate.duration ? Math.min(sessionToUpdate.duration, elapsed) : elapsed;
@@ -606,6 +756,17 @@ async function updateRollCall(
     throw new ActionError('Attendance record not found.');
   }
 
+  const session = await prisma.classSession.findUnique({
+    where: { id: input.sessionId },
+    select: { sectionId: true },
+  });
+
+  if (!session) {
+    throw new ActionError('Session not found.');
+  }
+
+  await requireSectionOwnership(session.sectionId, _user);
+
   const updated = await prisma.attendance.update({
     where: { id: attendance.id },
     data: {
@@ -650,6 +811,17 @@ async function updateAttendanceStatus(
     throw new ActionError('Attendance record not found.');
   }
 
+  const session = await prisma.classSession.findUnique({
+    where: { id: input.sessionId },
+    select: { sectionId: true },
+  });
+
+  if (!session) {
+    throw new ActionError('Session not found.');
+  }
+
+  await requireSectionOwnership(session.sectionId, _user);
+
   const updated = await prisma.attendance.update({
     where: { id: attendance.id },
     data: {
@@ -680,11 +852,22 @@ async function getSessionData(
 ) {
   // If a specific sessionId was requested (drill-down), fetch that directly
   if (input.sessionId) {
-    const session = await prisma.classSession.findUnique({
+    const sessionAccess = await prisma.classSession.findUnique({
       where: { id: input.sessionId },
+      select: { id: true, sectionId: true, isActive: true },
     });
 
-    if (session) {
+    if (sessionAccess) {
+      await requireSectionOwnership(sessionAccess.sectionId, _user);
+
+      const session = await prisma.classSession.findUnique({
+        where: { id: input.sessionId },
+      });
+
+      if (!session) {
+        return { session: null, attendances: [], isHistory: false };
+      }
+
       const attendances = await prisma.attendance.findMany({
         where: { sessionId: session.id },
         include: {
@@ -708,6 +891,8 @@ async function getSessionData(
   }
 
   // Default behavior: find active session or latest closed
+  await requireSectionOwnership(input.sectionId, _user);
+
   let session = await prisma.classSession.findFirst({
     where: { sectionId: input.sectionId, isActive: true },
     orderBy: { createdAt: 'desc' },
@@ -765,30 +950,46 @@ export const getSessionDataAction = createSafeAction(
 // ---------------------------------------------------------------------------
 const getSessionHistorySchema = z.object({
   sectionId: z.string().uuid(),
+  page: z.number().int().min(1).optional().default(1),
+  pageSize: z.number().int().min(1).max(100).optional().default(20),
 });
 
 async function getSessionHistory(
   input: z.infer<typeof getSessionHistorySchema>,
   _user: any,
 ) {
+  await requireSectionOwnership(input.sectionId, _user);
+  const { page, pageSize } = getSessionHistorySchema.parse(input);
+  const skip = (page - 1) * pageSize;
   const sessions = await prisma.classSession.findMany({
     where: { sectionId: input.sectionId },
     orderBy: { createdAt: 'desc' },
+    skip,
+    take: pageSize,
     include: {
       _count: {
         select: { attendances: true },
       },
-      attendances: {
-        select: { status: true },
-      },
     },
+  });
+
+  const total = await prisma.classSession.count({
+    where: { sectionId: input.sectionId },
+  });
+
+  const sessionIds = sessions.map((s) => s.id);
+
+  const attendanceGroups = await prisma.attendance.groupBy({
+    by: ['sessionId', 'status'],
+    where: { sessionId: { in: sessionIds } },
+    _count: { _all: true },
   });
 
   // Map to a cleaner format with status counts
   const history = sessions.map((s) => {
-    const presentCount = s.attendances.filter((a) => a.status === 'PRESENT').length;
-    const lateCount = s.attendances.filter((a) => a.status === 'LATE').length;
-    const absentCount = s.attendances.filter((a) => a.status === 'ABSENT').length;
+    const presentCount = attendanceGroups.find((g) => g.sessionId === s.id && g.status === 'PRESENT')?._count._all || 0;
+    const lateCount = attendanceGroups.find((g) => g.sessionId === s.id && g.status === 'LATE')?._count._all || 0;
+    const absentCount = attendanceGroups.find((g) => g.sessionId === s.id && g.status === 'ABSENT')?._count._all || 0;
 
     // Compute actual duration in minutes
     let durationMins = 0;
@@ -816,7 +1017,13 @@ async function getSessionHistory(
     };
   });
 
-  return history;
+  return {
+    data: history,
+    page,
+    pageSize,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
+  };
 }
 
 export const getSessionHistoryAction = createSafeAction(

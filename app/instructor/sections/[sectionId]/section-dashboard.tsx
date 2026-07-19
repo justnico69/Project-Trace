@@ -23,6 +23,15 @@ import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { AttendanceManager } from '@/components/attendance-manager'
 import { GradebookManager } from '@/components/gradebook-manager'
+import { SubmissionsTable } from '@/components/submissions-table'
+import { getSubmissionsAction } from '@/app/actions/instructor'
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination"
 
 function DateTimeInput({ value, onChange }: { value: string, onChange: (val: string) => void }) {
   const datePart = value ? value.split('T')[0] : ''
@@ -107,7 +116,39 @@ export function SectionDashboard({
   const [latePenalty, setLatePenalty] = React.useState(0)
   
   const [viewSubmissionsActivityId, setViewSubmissionsActivityId] = React.useState<string | null>(null)
+  
+  // Submissions state
+  const [submissionsData, setSubmissionsData] = React.useState<any[]>([])
+  const [submissionsPage, setSubmissionsPage] = React.useState(1)
+  const [submissionsTotalPages, setSubmissionsTotalPages] = React.useState(1)
+  const [isLoadingSubmissions, setIsLoadingSubmissions] = React.useState(false)
 
+  // Fetch submissions when dialog opens or page changes
+  React.useEffect(() => {
+    if (!viewSubmissionsActivityId) return
+    let active = true
+
+    async function load() {
+      setIsLoadingSubmissions(true)
+      const res = await getSubmissionsAction({ 
+        activityId: viewSubmissionsActivityId || undefined,
+        page: submissionsPage, 
+        pageSize: 15
+      })
+      if (active) {
+        if (res.success && res.data) {
+          setSubmissionsData((res.data as any).data)
+          setSubmissionsTotalPages((res.data as any).totalPages)
+        } else {
+          toast.error((res as any).error || 'Failed to load submissions')
+        }
+        setIsLoadingSubmissions(false)
+      }
+    }
+    
+    load()
+    return () => { active = false }
+  }, [viewSubmissionsActivityId, submissionsPage])
   // Upload Roster state
   const [uploadOpen, setUploadOpen] = React.useState(false)
   const [parsedIds, setParsedIds] = React.useState<string[]>([])
@@ -479,7 +520,7 @@ export function SectionDashboard({
                   </div>
                   <div className="flex items-center gap-4">
                     <div className="text-center pr-2">
-                      <span className="block text-2xl font-bold">{activity.submissions.length}</span>
+                      <span className="block text-2xl font-bold">{activity._count.submissions}</span>
                       <span className="text-xs text-muted-foreground uppercase">Submissions</span>
                     </div>
                     <Button variant="outline" onClick={() => openScheduleDialog(activity)}>Schedule</Button>
@@ -642,7 +683,7 @@ export function SectionDashboard({
           if (!open) setViewSubmissionsActivityId(null)
         }}
       >
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className="sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>Student Submissions</DialogTitle>
             <DialogDescription>
@@ -650,32 +691,37 @@ export function SectionDashboard({
             </DialogDescription>
           </DialogHeader>
           <div className="max-h-[60vh] overflow-auto py-4">
-            {(() => {
-              const activity = deployedActivities.find(a => a.id === viewSubmissionsActivityId)
-              if (!activity || !activity.submissions || activity.submissions.length === 0) {
-                return <p className="text-muted-foreground text-center py-8">No submissions yet.</p>
-              }
-              return (
-                <div className="space-y-3">
-                  {activity.submissions.map((sub: any) => (
-                    <div key={sub.id} className="flex justify-between items-center p-3 border rounded-lg">
-                      <div>
-                        <div className="font-semibold">{sub.user.name}</div>
-                        <div className="text-xs text-muted-foreground">{sub.user.universityId}</div>
-                      </div>
-                      <div className="flex items-center gap-4">
-                        {sub.focusLost && (
-                          <div className="text-xs text-red-600 bg-red-50 border border-red-200 px-2 py-1 rounded flex items-center gap-1 font-medium">
-                            <AlertTriangleIcon className="size-3" /> Focus Lost Warning
-                          </div>
-                        )}
-                        <div className="font-mono font-bold text-lg">{Math.round(sub.score)}%</div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )
-            })()}
+            {isLoadingSubmissions ? (
+              <p className="text-muted-foreground text-center py-8">Loading submissions...</p>
+            ) : (
+              <>
+                <SubmissionsTable submissions={submissionsData} />
+                
+                {submissionsTotalPages > 1 && (
+                  <div className="pt-4">
+                    <Pagination>
+                      <PaginationContent>
+                        <PaginationItem>
+                          <PaginationPrevious 
+                            onClick={() => { if (submissionsPage > 1) setSubmissionsPage(submissionsPage - 1) }}
+                            className={submissionsPage <= 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                          />
+                        </PaginationItem>
+                        <PaginationItem>
+                          <span className="text-sm font-medium px-4">Page {submissionsPage} of {submissionsTotalPages}</span>
+                        </PaginationItem>
+                        <PaginationItem>
+                          <PaginationNext 
+                            onClick={() => { if (submissionsPage < submissionsTotalPages) setSubmissionsPage(submissionsPage + 1) }}
+                            className={submissionsPage >= submissionsTotalPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                          />
+                        </PaginationItem>
+                      </PaginationContent>
+                    </Pagination>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         </DialogContent>
       </Dialog>

@@ -131,7 +131,7 @@ export function StudentCalendar({ events, activities }: StudentCalendarProps) {
                     {itemsThisDay.slice(0, 3).map(item => (
                       <div 
                         key={`${item.type}-${item.id}`} 
-                        className={`text-xs px-1.5 py-1 rounded truncate border ${item.type === 'deadline' ? 'bg-red-50/50 border-red-200 text-red-700 dark:bg-red-950/20 dark:border-red-900/50 dark:text-red-400' : 'bg-primary/5 border-primary/20 text-primary'}`}
+                        className={`text-xs px-1.5 py-1 rounded truncate border ${item.type === 'deadline' ? 'bg-red-50/50 border-red-200 text-red-700 dark:bg-red-950/20 dark:border-red-900/50 dark:text-red-400' : 'bg-blue-50/50 border-blue-200 text-blue-700 dark:bg-blue-950/20 dark:border-blue-900/50 dark:text-blue-400'}`}
                         title={item.title}
                       >
                         {item.startTime ? `${formatTime(item.startTime)} ` : ''}{item.title}
