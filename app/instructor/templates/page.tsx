@@ -10,7 +10,7 @@ export default async function TemplatesPage() {
   }
 
   return (
-    <div className="py-6">
+    <div className="pb-6">
       <TemplateManager templates={res.data as any[]} />
     </div>
   )

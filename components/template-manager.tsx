@@ -274,17 +274,23 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
 
   return (
     <div className="flex flex-col gap-6 px-4 lg:px-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Quiz Templates</h1>
-          <p className="text-muted-foreground">Build reusable quizzes and activities for your sections.</p>
-        </div>
-        
-        <Dialog open={createOpen} onOpenChange={(open) => { setCreateOpen(open); if (!open) resetBuilder(); }}>
-          <DialogTrigger render={<Button />}>
-            <PlusIcon className="size-4 mr-2" />
-            New Template
-          </DialogTrigger>
+      {/* Bleeding Header Banner */}
+      <div className="relative overflow-hidden border-b border-border/50 bg-gradient-to-r from-green-50/50 via-white to-transparent px-4 py-6 lg:px-6 dark:from-green-950/10 dark:via-zinc-900/50 dark:to-transparent -mx-4 lg:-mx-6 mb-2">
+        <div className="relative z-10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-semibold uppercase tracking-wider text-green-700 dark:text-green-400">Content</span>
+            <h1 className="text-3xl font-extrabold tracking-tight text-foreground">Quiz Templates</h1>
+            <p className="text-sm text-muted-foreground">Build reusable quizzes and activities for your sections.</p>
+          </div>
+          
+          {/* Decorative blur inside banner */}
+          <div className="absolute top-0 right-0 -mt-6 size-32 rounded-full bg-green-200/20 blur-2xl dark:bg-green-800/10 -z-10 pointer-events-none" />
+          
+          <Dialog open={createOpen} onOpenChange={(open) => { setCreateOpen(open); if (!open) resetBuilder(); }}>
+            <DialogTrigger render={<Button />}>
+              <PlusIcon className="size-4 mr-2" />
+              New Template
+            </DialogTrigger>
           <DialogContent className="sm:max-w-[98vw] lg:max-w-[1600px] w-full h-[95vh] flex flex-col p-0 gap-0 overflow-hidden">
             {/* Header */}
             <div className="p-6 pb-4 border-b shrink-0">
@@ -612,6 +618,7 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       {templates.length === 0 ? (
