@@ -18,7 +18,33 @@ import { TrashIcon, PlusIcon, FileCodeIcon, UploadIcon, XIcon, Edit2Icon } from 
 import { createQuizTemplateAction, deleteQuizTemplateAction, updateQuizTemplateAction } from '@/app/actions/templates'
 import { useRouter } from 'next/navigation'
 
-type QuestionType = 'MCQ' | 'PARSON' | 'DEBUG' | 'ESSAY'
+export type QuestionType = 'MCQ' | 'PARSON' | 'DEBUG' | 'ESSAY'
+
+export interface Question {
+  id: string
+  type: QuestionType
+  prompt: string
+  duration?: number
+  options?: string[]
+  correctIndex?: number
+  correctCode?: string
+  buggyCode?: string
+  correctedCode?: string
+  errorOutput?: string
+  errorLine?: number
+  maxScore?: number
+}
+
+export interface Template {
+  id: string
+  title: string
+  description?: string
+  flashcard?: string
+  week?: number | null
+  timingMode?: 'none' | 'per_type' | 'per_question'
+  typeTimers?: Record<string, number>
+  questions: Question[]
+}
 
 const PART_LABELS: Record<QuestionType, string> = {
   MCQ: 'Multiple Choice',
@@ -28,7 +54,7 @@ const PART_LABELS: Record<QuestionType, string> = {
 }
 
 interface TemplateManagerProps {
-  templates: any[]
+  templates: Template[]
 }
 
 export function TemplateManager({ templates }: TemplateManagerProps) {
@@ -53,7 +79,7 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
     DEBUG: 600,
     ESSAY: 600,
   })
-  const [questions, setQuestions] = React.useState<any[]>([])
+  const [questions, setQuestions] = React.useState<Question[]>([])
 
   // Enabled parts — MCQ is always enabled by default
   const [enabledParts, setEnabledParts] = React.useState<QuestionType[]>(['MCQ'])
@@ -80,14 +106,14 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
       if (!Array.isArray(parsed)) throw new Error('Root must be an array of questions')
       
       // Auto-enable parts for imported question types
-      const importedTypes = new Set(parsed.map((q: any) => q.type))
+      const importedTypes = new Set(parsed.map((q: Question) => q.type))
       importedTypes.forEach(t => {
         if (!enabledParts.includes(t as QuestionType)) {
           setEnabledParts(prev => [...prev, t as QuestionType])
         }
       })
 
-      const mapped = parsed.map((q: any) => {
+      const mapped = parsed.map((q: Question) => {
         const item = { ...q, id: q.id || crypto.randomUUID(), duration: q.duration || 60 }
         if (q.type === 'DEBUG') {
           if (q.correctCode !== undefined && q.correctedCode === undefined) {
@@ -104,15 +130,15 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
       toast.success('Successfully imported questions!')
       setImportOpen(false)
       setJsonString('')
-    } catch (e: any) {
-      toast.error('Invalid JSON format: ' + e.message)
+    } catch (e: unknown) {
+      toast.error('Invalid JSON format: ' + (e instanceof Error ? e.message : String(e)))
     }
   }
 
   function addQuestion(type: QuestionType) {
     const baseQ = { id: crypto.randomUUID(), type, prompt: '', duration: 60 }
     
-    let specificFields = {}
+    let specificFields: Partial<Question> = {}
     if (type === 'MCQ') {
       specificFields = { options: ['', '', '', ''], correctIndex: 0 }
     } else if (type === 'PARSON') {
@@ -123,17 +149,17 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
       specificFields = { maxScore: 10 }
     }
 
-    setQuestions([...questions, { ...baseQ, ...specificFields }])
+    setQuestions([...questions, { ...baseQ, ...specificFields } as Question])
   }
 
-  function updateQuestion(id: string, field: string, value: any) {
+  function updateQuestion<K extends keyof Question>(id: string, field: K, value: Question[K]) {
     setQuestions(questions.map(q => q.id === id ? { ...q, [field]: value } : q))
   }
 
   function updateOption(id: string, optIndex: number, value: string) {
     setQuestions(questions.map(q => {
       if (q.id === id) {
-        const newOpts = [...q.options]
+        const newOpts = [...(q.options || [])]
         newOpts[optIndex] = value
         return { ...q, options: newOpts }
       }
@@ -158,7 +184,7 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
     setActiveTab('MCQ')
   }
 
-  function openEdit(t: any) {
+  function openEdit(t: Template) {
     setEditId(t.id)
     setTitle(t.title)
     setDescription(t.description || '')
@@ -169,7 +195,7 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
     setQuestions(t.questions)
 
     // Figure out which parts to enable
-    const types = new Set<QuestionType>(t.questions.map((q: any) => q.type))
+    const types = new Set<QuestionType>(t.questions.map((q: Question) => q.type))
     types.add('MCQ') // always include MCQ
     const enabled = Array.from(types)
     setEnabledParts(enabled)
@@ -189,7 +215,7 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
         toast.error('Questions must have a prompt.')
         return
       }
-      if (q.type === 'MCQ' && q.options.some((opt: string) => !opt)) {
+      if (q.type === 'MCQ' && (!q.options || q.options.some((opt: string) => !opt))) {
         toast.error('All multiple choice options must be filled.')
         return
       }
@@ -238,12 +264,12 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
   const questionsForActiveTab = questions.filter(q => q.type === activeTab)
 
   const groupedTemplates = React.useMemo(() => {
-    const groups: Record<string, any[]> = {}
-    const others: any[] = []
+    const groups: Record<string, Template[]> = {}
+    const others: Template[] = []
     
     templates.forEach(t => {
       // First check the explicit week field, fallback to parsing title if not set (for old data)
-      let weekNum: number | null = t.week
+      let weekNum: number | null | undefined = t.week
       if (weekNum == null) {
         const match = t.title.match(/Week\s*(\d+)/i)
         if (match) weekNum = parseInt(match[1])
@@ -449,7 +475,7 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
                           {q.type === 'MCQ' && (
                             <div className="space-y-3 p-4 bg-muted/30 rounded-lg border">
                               <label className="text-sm font-medium block">Options (Select the correct one)</label>
-                              {q.options.map((opt: string, optIndex: number) => (
+                              {(q.options || []).map((opt: string, optIndex: number) => (
                                 <div key={optIndex} className="flex items-center gap-3">
                                   <input 
                                     type="radio" 
@@ -657,7 +683,7 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
     </div>
   )
 
-  function renderTemplateCard(t: any) {
+  function renderTemplateCard(t: Template) {
     return (
       <div key={t.id} className="group rounded-xl border bg-card text-card-foreground shadow-sm flex flex-col hover:shadow-md transition-all">
         <div className="p-5 flex-1">
