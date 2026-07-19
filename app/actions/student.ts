@@ -15,22 +15,54 @@ async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSch
   
   const sectionIds = rosters.map(r => r.sectionId);
 
-  const activities = await prisma.sectionActivity.findMany({
-    where: {
-      sectionId: { in: sectionIds },
-      isActive: true
-    },
-    include: {
-      template: true,
-      section: true,
-      submissions: {
-        where: { userId: user.userId }
-      }
-    },
-    orderBy: { createdAt: 'desc' }
-  });
+  const [activities, events, gradebookSettings, gradebookRecords, sessions, submissions, sections] = await Promise.all([
+    prisma.sectionActivity.findMany({
+      where: {
+        sectionId: { in: sectionIds }
+      },
+      include: {
+        template: true,
+        section: true,
+        submissions: {
+          where: { userId: user.userId }
+        }
+      },
+      orderBy: { createdAt: 'desc' }
+    }),
+    prisma.calendarEvent.findMany({
+      where: { sectionId: { in: sectionIds } },
+      include: { section: { include: { course: true } }, instructor: true },
+      orderBy: { date: 'asc' }
+    }),
+    prisma.gradebookSettings.findMany({
+      where: { sectionId: { in: sectionIds } }
+    }),
+    prisma.gradebookRecord.findMany({
+      where: { studentId: user.userId, sectionId: { in: sectionIds } }
+    }),
+    prisma.classSession.findMany({
+      where: { sectionId: { in: sectionIds } },
+      include: { attendances: true }
+    }),
+    prisma.submission.findMany({
+      where: { userId: user.userId, activity: { sectionId: { in: sectionIds } } },
+      select: { score: true, activityId: true, activity: { select: { sectionId: true } } }
+    }),
+    prisma.section.findMany({
+      where: { id: { in: sectionIds } },
+      include: { course: true, instructor: true }
+    })
+  ]);
 
-  return activities;
+  return {
+    activities,
+    events,
+    gradebookSettings,
+    gradebookRecords,
+    sessions,
+    submissions,
+    sections
+  };
 }
 
 export const getStudentDashboardAction = createSafeAction(

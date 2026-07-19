@@ -24,6 +24,7 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
       role: 'STUDENT'
     },
     select: {
+      id: true,
       universityId: true,
       name: true,
       email: true,
@@ -38,8 +39,6 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
   }
 
   // Fetch pending registrations. 
-  // Note: Since pending registrations are currently global, we fetch all of them for now.
-  // In Phase 5.2, we will migrate the schema to link PendingRegistration to a specific Section.
   const pendingRegistrations = await prisma.pendingRegistration.findMany({
     where: { status: 'PENDING' },
   })
@@ -64,6 +63,33 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
     orderBy: { createdAt: 'desc' },
   })
 
+  // Fetch Gradebook settings, records, sessions and student submissions
+  const [gradebookSettings, gradebookRecords, sessions, studentSubmissions] = await Promise.all([
+    prisma.gradebookSettings.findUnique({
+      where: { sectionId }
+    }),
+    prisma.gradebookRecord.findMany({
+      where: { sectionId }
+    }),
+    prisma.classSession.findMany({
+      where: { sectionId },
+      include: {
+        attendances: true
+      }
+    }),
+    prisma.submission.findMany({
+      where: {
+        userId: { in: registeredUsers.map(u => u.id) },
+        activity: { sectionId }
+      },
+      select: {
+        userId: true,
+        score: true,
+        activityId: true
+      }
+    })
+  ])
+
   return (
     <div className="p-6">
       <SectionDashboard 
@@ -71,6 +97,10 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
         pendingRegistrations={pendingRegistrations}
         availableTemplates={availableTemplates}
         deployedActivities={deployedActivities}
+        gradebookSettings={gradebookSettings}
+        gradebookRecords={gradebookRecords}
+        sessions={sessions}
+        submissions={studentSubmissions}
       />
     </div>
   )

@@ -27,13 +27,7 @@ export default async function StudentLayout({ children }: { children: React.Reac
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b h-14 flex items-center px-6 sticky top-0 bg-background/95 backdrop-blur z-50 justify-between">
-        <h1 className="font-bold text-lg">TRACE Portal</h1>
-        <StudentNavUser user={dbUser} />
-      </header>
-      <main>
-        {children}
-      </main>
+      {children}
     </div>
   )
 }

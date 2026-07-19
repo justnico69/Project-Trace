@@ -23,7 +23,7 @@ export async function InstructorOverview() {
   const weekStart = startOfWeek(now, { weekStartsOn: 1 }) // Monday
   const weekEnd = endOfWeek(now, { weekStartsOn: 1 })
 
-  const [pendingCount, sections, submissionCount, dbUser, weekLogs] = await Promise.all([
+  const [pendingCount, sections, submissionCount, dbUser, allLogs] = await Promise.all([
     prisma.pendingRegistration.count(),
     prisma.section.findMany({
       where: { instructorId: user!.userId },
@@ -33,13 +33,15 @@ export async function InstructorOverview() {
     prisma.user.findUnique({ where: { id: user!.userId }, select: { weeklyHoursGoal: true } }),
     prisma.hourLog.findMany({
       where: {
-        instructorId: user!.userId,
-        date: { gte: weekStart, lte: weekEnd }
-      }
+        instructorId: user!.userId
+      },
+      orderBy: { date: 'desc' }
     })
   ])
 
-  const loggedHoursThisWeek = weekLogs.reduce((acc, log) => acc + log.hours, 0)
+  const loggedHoursThisWeek = allLogs
+    .filter(log => log.date >= weekStart && log.date <= weekEnd)
+    .reduce((acc, log) => acc + log.hours, 0)
 
   const rosterCount = sections.reduce((acc, s) => acc + s._count.rosters, 0)
 
@@ -49,6 +51,7 @@ export async function InstructorOverview() {
         <WeeklyHourGoal 
           currentGoal={dbUser?.weeklyHoursGoal || 20} 
           loggedHoursThisWeek={loggedHoursThisWeek} 
+          allLogs={allLogs}
         />
       </div>
 

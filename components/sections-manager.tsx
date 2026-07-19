@@ -309,11 +309,11 @@ export function SectionsManager({ courses, sections }: SectionsManagerProps) {
               {/* Card Body */}
               <div className="p-4 flex-1 flex items-center justify-between bg-card border-t">
                 <DropdownMenu>
-                  <DropdownMenuTrigger>
+                  <DropdownMenuTrigger render={
                     <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground">
                       <MoreHorizontalIcon className="size-4" />
                     </Button>
-                  </DropdownMenuTrigger>
+                  } />
                   <DropdownMenuContent align="start">
                     <DropdownMenuItem onClick={() => openEditModal(sec)} className="cursor-pointer">
                       <Edit2Icon className="size-4 mr-2" />

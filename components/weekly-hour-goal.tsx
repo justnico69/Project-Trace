@@ -1,20 +1,24 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { ClockIcon, Edit2Icon, PlusIcon } from 'lucide-react'
+import { ClockIcon, Edit2Icon, PlusIcon, HistoryIcon, CheckCircle2Icon } from 'lucide-react'
 import { logHoursAction, updateWeeklyGoalAction } from '@/app/actions/instructor-calendar'
 import { toast } from 'sonner'
 import { Progress } from '@/components/ui/progress'
+import { startOfWeek, format } from 'date-fns'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 
 export function WeeklyHourGoal({
   currentGoal,
   loggedHoursThisWeek,
+  allLogs = [],
 }: {
   currentGoal: number
   loggedHoursThisWeek: number
+  allLogs?: any[]
 }) {
   const [isEditingGoal, setIsEditingGoal] = useState(false)
   const [goalInput, setGoalInput] = useState(currentGoal.toString())
@@ -24,6 +28,19 @@ export function WeeklyHourGoal({
 
   const [isUpdatingGoal, setIsUpdatingGoal] = useState(false)
   const [isLoggingHours, setIsLoggingHours] = useState(false)
+
+  const groupedLogs = useMemo(() => {
+    const groups: Record<string, number> = {}
+    allLogs.forEach(log => {
+      const weekStart = startOfWeek(new Date(log.date), { weekStartsOn: 1 })
+      const key = format(weekStart, 'MMM d, yyyy')
+      if (!groups[key]) groups[key] = 0
+      groups[key] += log.hours
+    })
+    return Object.entries(groups)
+      .sort((a, b) => new Date(b[0]).getTime() - new Date(a[0]).getTime())
+      .map(([week, hours]) => ({ week, hours }))
+  }, [allLogs])
 
   const executeUpdateGoal = async (input: { goal: number }) => {
     setIsUpdatingGoal(true)
@@ -60,11 +77,49 @@ export function WeeklyHourGoal({
             <ClockIcon className="size-5 text-primary" />
             <span className="font-semibold text-foreground">Weekly Hours Goal</span>
           </CardDescription>
-          {!isEditingGoal && (
-            <Button variant="ghost" size="icon-sm" onClick={() => setIsEditingGoal(true)}>
-              <Edit2Icon className="size-4" />
-            </Button>
-          )}
+          <div className="flex items-center gap-1">
+            <Dialog>
+              <DialogTrigger render={
+                <Button variant="ghost" size="icon-sm" title="View History">
+                  <HistoryIcon className="size-4" />
+                </Button>
+              } />
+              <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                  <DialogTitle>Hours History</DialogTitle>
+                </DialogHeader>
+                <div className="flex flex-col gap-3 max-h-[60vh] overflow-y-auto py-4 px-1">
+                  {groupedLogs.length === 0 ? (
+                    <p className="text-center text-muted-foreground text-sm">No historical logs found.</p>
+                  ) : (
+                    groupedLogs.map(log => (
+                      <div key={log.week} className="flex items-center justify-between p-3 rounded-lg border bg-card shadow-sm">
+                        <div>
+                          <p className="text-sm font-medium">Week of {log.week}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">{log.hours} / {currentGoal} hrs logged</p>
+                        </div>
+                        {log.hours >= currentGoal ? (
+                          <div className="flex items-center gap-1.5 text-green-700 dark:text-green-400 bg-green-100 dark:bg-green-950/50 px-2.5 py-1 rounded-full text-xs font-semibold">
+                            <CheckCircle2Icon className="size-3.5" />
+                            Goal Met
+                          </div>
+                        ) : (
+                          <div className="text-xs font-semibold text-muted-foreground bg-muted px-2.5 py-1 rounded-full">
+                            {Math.round((log.hours / currentGoal) * 100)}%
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </DialogContent>
+            </Dialog>
+            {!isEditingGoal && (
+              <Button variant="ghost" size="icon-sm" onClick={() => setIsEditingGoal(true)} title="Edit Goal">
+                <Edit2Icon className="size-4" />
+              </Button>
+            )}
+          </div>
         </div>
         
         {isEditingGoal ? (

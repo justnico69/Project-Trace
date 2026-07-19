@@ -34,6 +34,7 @@ model User {
   attendances  Attendance[]
   calendarEvents CalendarEvent[]
   hourLogs     HourLog[]
+  gradebookRecords GradebookRecord[]
 }
 
 model Course {
@@ -62,6 +63,8 @@ model Section {
   activities   SectionActivity[]
   sessions     ClassSession[]
   calendarEvents CalendarEvent[]
+  gradebookSettings GradebookSettings?
+  gradebookRecords  GradebookRecord[]
 }
 
 model Roster {
@@ -192,4 +195,51 @@ model HourLog {
   updatedAt    DateTime @updatedAt
 
   instructor   User     @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+}
+
+model GradebookSettings {
+  id                         String   @id @default(uuid())
+  sectionId                  String   @unique
+  // Midterm Weighting (out of 100%)
+  midtermQuizzesWeight       Float    @default(20.0)
+  midtermAttendanceWeight    Float    @default(10.0)
+  midtermPerformanceWeight   Float    @default(20.0)
+  midtermPitWeight           Float    @default(20.0)
+  midtermPrelimExamWeight    Float    @default(15.0)
+  midtermExamWeight          Float    @default(15.0)
+
+  // Final Period Weighting (out of 100%)
+  finalQuizzesWeight         Float    @default(20.0)
+  finalAttendanceWeight      Float    @default(10.0)
+  finalPerformanceWeight     Float    @default(20.0)
+  finalPitWeight             Float    @default(20.0)
+  finalExamWeight            Float    @default(30.0)
+
+  // Overall Calculation
+  midtermContributionWeight  Float    @default(33.33)
+  finalContributionWeight    Float    @default(66.67)
+
+  section                    Section  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+}
+
+model GradebookRecord {
+  id                   String   @id @default(uuid())
+  sectionId            String
+  studentId            String
+  attendanceScore      Float?   // Manual override percentage
+  quizzesScore         Float?   // Manual override percentage
+  performanceScore     Float?   // Manual grade
+  pitScore             Float?   // Manual grade
+  prelimExam           Float?   // Manual grade
+  midtermLabExam       Float?   // Manual grade
+  midtermWrittenExam   Float?   // Manual grade
+  finalLabExam         Float?   // Manual grade
+  finalWrittenExam     Float?   // Manual grade
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  section              Section  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  student              User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([sectionId, studentId])
 }

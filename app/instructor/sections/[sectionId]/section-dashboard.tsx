@@ -22,14 +22,79 @@ import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { AttendanceManager } from '@/components/attendance-manager'
+import { GradebookManager } from '@/components/gradebook-manager'
+
+function DateTimeInput({ value, onChange }: { value: string, onChange: (val: string) => void }) {
+  const datePart = value ? value.split('T')[0] : ''
+  const timePart = value ? value.split('T')[1] : ''
+
+  const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newDate = e.target.value
+    if (!newDate) {
+      onChange('')
+      return
+    }
+    onChange(`${newDate}T${timePart || '00:00'}`)
+  }
+
+  const handleTimeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newTime = e.target.value
+    if (!datePart) return
+    onChange(`${datePart}T${newTime || '00:00'}`)
+  }
+
+  return (
+    <div className="flex items-center gap-2">
+      <Input 
+        type="date" 
+        value={datePart} 
+        onChange={handleDateChange} 
+        className="flex-1 cursor-pointer"
+      />
+      <Input 
+        type="time" 
+        value={timePart} 
+        onChange={handleTimeChange} 
+        className="w-[140px] cursor-pointer"
+        disabled={!datePart}
+      />
+      {value && (
+        <Button 
+          variant="ghost" 
+          size="sm" 
+          className="px-2 text-muted-foreground hover:text-red-500 hover:bg-red-50"
+          onClick={() => onChange('')}
+          title="Clear Date & Time"
+          type="button"
+        >
+          <XIcon className="size-4" />
+        </Button>
+      )}
+    </div>
+  )
+}
+
 interface SectionDashboardProps {
   section: any
   pendingRegistrations: any[]
   availableTemplates: any[]
   deployedActivities: any[]
+  gradebookSettings: any
+  gradebookRecords: any[]
+  sessions: any[]
+  submissions: any[]
 }
 
-export function SectionDashboard({ section, pendingRegistrations, availableTemplates, deployedActivities }: SectionDashboardProps) {
+export function SectionDashboard({ 
+  section, 
+  pendingRegistrations, 
+  availableTemplates, 
+  deployedActivities,
+  gradebookSettings,
+  gradebookRecords,
+  sessions,
+  submissions
+}: SectionDashboardProps) {
   const router = useRouter()
   const [isProcessing, setIsProcessing] = React.useState(false)
   const [deletingActivityId, setDeletingActivityId] = React.useState<string | null>(null)
@@ -102,7 +167,7 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
     const res = await updateSectionActivityScheduleAction({
       activityId: scheduleActivityId,
       isActive: scheduleIsActive,
-      openMode: scheduleOpenMode,
+      openMode: (scheduledOpenAt || scheduledCloseAt) ? 'auto' : 'manual',
       scheduledOpenAt: scheduledOpenAt || null,
       scheduledCloseAt: scheduledCloseAt || null,
       latePenalty: latePenalty
@@ -213,6 +278,12 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
               className="data-active:bg-background data-active:text-foreground data-active:shadow-xs rounded-lg px-4 py-1 text-sm font-medium transition-all"
             >
               Attendance / Live Session
+            </TabsTrigger>
+            <TabsTrigger 
+              value="gradebook" 
+              className="data-active:bg-background data-active:text-foreground data-active:shadow-xs rounded-lg px-4 py-1 text-sm font-medium transition-all"
+            >
+              Gradebook
             </TabsTrigger>
           </TabsList>
 
@@ -437,6 +508,17 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
           />
         </TabsContent>
 
+        <TabsContent value="gradebook" className="space-y-6">
+          <GradebookManager
+            sectionId={section.id}
+            students={section.registeredStudents}
+            initialSettings={gradebookSettings}
+            initialRecords={gradebookRecords}
+            sessions={sessions}
+            submissions={submissions}
+          />
+        </TabsContent>
+
       </Tabs>
 
       {/* Schedule Activity Dialog */}
@@ -476,35 +558,21 @@ export function SectionDashboard({ section, pendingRegistrations, availableTempl
             </div>
             
             <div className="space-y-1.5">
-              <label className="text-sm font-medium">Open Mode</label>
-              <select 
-                className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
-                value={scheduleOpenMode}
-                onChange={e => setScheduleOpenMode(e.target.value)}
-              >
-                <option value="manual">Manual Open</option>
-                <option value="auto">Auto Open</option>
-              </select>
+              <label className="text-sm font-medium">Scheduled Open At (Optional)</label>
+              <DateTimeInput 
+                value={scheduledOpenAt}
+                onChange={setScheduledOpenAt}
+              />
+              <p className="text-[10px] text-muted-foreground">Students will see when it opens, but won't be able to start until this time.</p>
             </div>
 
-            {scheduleOpenMode === 'auto' && (
-              <div className="space-y-1.5">
-                <label className="text-sm font-medium">Auto Open At</label>
-                <Input 
-                  type="datetime-local" 
-                  value={scheduledOpenAt}
-                  onChange={e => setScheduledOpenAt(e.target.value)}
-                />
-              </div>
-            )}
-
             <div className="space-y-1.5">
-              <label className="text-sm font-medium">Auto Close At (Optional)</label>
-              <Input 
-                type="datetime-local" 
+              <label className="text-sm font-medium">Scheduled Close At (Optional)</label>
+              <DateTimeInput 
                 value={scheduledCloseAt}
-                onChange={e => setScheduledCloseAt(e.target.value)}
+                onChange={setScheduledCloseAt}
               />
+              <p className="text-[10px] text-muted-foreground">Students will be locked out after this time passes.</p>
             </div>
 
             <div className="space-y-1.5">

@@ -4,7 +4,8 @@ import * as React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
-import { CheckCircleIcon, ClockIcon, AlertTriangleIcon, BookOpenIcon, ArrowRightIcon } from 'lucide-react'
+import { CheckCircleIcon, ClockIcon, AlertTriangleIcon, BookOpenIcon, ArrowRightIcon, CalendarIcon } from 'lucide-react'
+import { format, isBefore, isAfter } from 'date-fns'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 interface StudentActivitiesGridProps {
@@ -15,12 +16,53 @@ export function StudentActivitiesGrid({ activities }: StudentActivitiesGridProps
   const router = useRouter()
   const [selectedActivity, setSelectedActivity] = React.useState<any | null>(null)
 
+  const sortedActivities = [...activities].sort((a, b) => {
+    // Sort logic: latest to oldest by scheduledOpenAt or createdAt
+    const dateA = a.scheduledOpenAt ? new Date(a.scheduledOpenAt).getTime() : new Date(a.createdAt).getTime();
+    const dateB = b.scheduledOpenAt ? new Date(b.scheduledOpenAt).getTime() : new Date(b.createdAt).getTime();
+    return dateB - dateA;
+  });
+
   return (
     <>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {activities.map(activity => {
+        {sortedActivities.map(activity => {
           const hasSubmitted = activity.submissions && activity.submissions.length > 0;
           const score = hasSubmitted ? activity.submissions[0].score : null;
+
+          const now = new Date();
+          const openAt = activity.scheduledOpenAt ? new Date(activity.scheduledOpenAt) : null;
+          const closeAt = activity.scheduledCloseAt ? new Date(activity.scheduledCloseAt) : null;
+          
+          let isLocked = false;
+          let statusText = '';
+          
+          if (activity.openMode === 'auto' || openAt || closeAt) {
+            if (openAt && isBefore(now, openAt)) {
+              isLocked = true;
+              statusText = 'Opens ' + format(openAt, 'MMM d, yyyy h:mm a');
+            } else if (closeAt && isAfter(now, closeAt)) {
+              isLocked = true;
+              statusText = 'Closed ' + format(closeAt, 'MMM d, yyyy h:mm a');
+            } else if (closeAt && openAt) {
+              statusText = 'Closes ' + format(closeAt, 'MMM d, yyyy h:mm a');
+            } else if (closeAt) {
+              statusText = 'Closes ' + format(closeAt, 'MMM d, yyyy h:mm a');
+            } else if (openAt) {
+              statusText = 'Opened ' + format(openAt, 'MMM d, yyyy h:mm a');
+            } else {
+              statusText = 'Available Now';
+            }
+          } else {
+            // No schedule defined at all
+            statusText = 'Available Now';
+          }
+          
+          // Also enforce strict manual "Closed" status if the instructor manually closed it
+          if (!activity.isActive) {
+            isLocked = true;
+            statusText = 'Currently Closed by Instructor';
+          }
 
           return (
             <div key={activity.id} className="border rounded-xl p-5 shadow-sm bg-card flex flex-col hover:shadow-md transition-shadow">
@@ -41,17 +83,19 @@ export function StudentActivitiesGrid({ activities }: StudentActivitiesGridProps
                     Score: {Math.round(score)}%
                   </div>
                 ) : (
-                  <div className="flex items-center text-amber-600 text-sm font-medium">
-                    <ClockIcon className="size-4 mr-1" /> Pending
+                  <div className={`flex items-center text-sm font-medium ${isLocked ? 'text-muted-foreground' : 'text-blue-600 dark:text-blue-400'}`}>
+                    <CalendarIcon className="size-4 mr-1.5" /> 
+                    {statusText}
                   </div>
                 )}
                 
                 {!hasSubmitted && (
                   <Button 
                     size="sm"
+                    disabled={isLocked}
                     onClick={() => setSelectedActivity(activity)}
                   >
-                    Start
+                    {isLocked ? 'Locked' : 'Start'}
                   </Button>
                 )}
               </div>
