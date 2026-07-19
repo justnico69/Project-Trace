@@ -44,8 +44,16 @@ export async function InstructorOverview() {
   const rosterCount = sections.reduce((acc, s) => acc + s._count.rosters, 0)
 
   return (
-    <div className="flex flex-col gap-4">
-      <Card>
+    <div className="flex flex-col gap-6">
+      <div className="w-full">
+        <WeeklyHourGoal 
+          currentGoal={dbUser?.weeklyHoursGoal || 20} 
+          loggedHoursThisWeek={loggedHoursThisWeek} 
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 items-start">
+        <Card>
         <CardHeader>
           <CardDescription className="flex items-center gap-2">
             <UsersIcon className="size-4" />
@@ -94,11 +102,6 @@ export async function InstructorOverview() {
         </CardContent>
       </Card>
 
-      <div className="h-full">
-        <WeeklyHourGoal 
-          currentGoal={dbUser?.weeklyHoursGoal || 20} 
-          loggedHoursThisWeek={loggedHoursThisWeek} 
-        />
       </div>
     </div>
   )

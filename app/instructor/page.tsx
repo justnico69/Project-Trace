@@ -4,6 +4,8 @@ import { verifyToken } from '../../lib/auth/jwt'
 import { prisma } from '../../lib/prisma'
 import { InstructorOverview } from '../../components/overview-stats'
 import { TeachingCalendar } from '../../components/teaching-calendar'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+
 export default async function InstructorDashboardPage() {
   const cookieStore = await cookies()
   const token = cookieStore.get('access_token')?.value
@@ -48,14 +50,25 @@ export default async function InstructorDashboardPage() {
         <div className="absolute top-0 right-0 -mt-6 size-32 rounded-full bg-green-200/20 blur-2xl dark:bg-green-800/10 -z-10 pointer-events-none" />
       </div>
       
-      <div className="grid grid-cols-1 gap-6 px-4 lg:grid-cols-12 lg:px-6">
-        <div className="flex flex-col gap-6 lg:col-span-4 xl:col-span-3 lg:border-r lg:border-border/60 lg:pr-6">
-          <InstructorOverview />
-        </div>
+      <div className="px-4 lg:px-6">
+        <Tabs defaultValue="schedule" className="w-full">
+          <TabsList className="mb-6 h-10 border border-border/40 shadow-sm bg-muted/60 p-1">
+            <TabsTrigger value="schedule" className="px-4 py-1.5 text-sm">Schedule & Events</TabsTrigger>
+            <TabsTrigger value="metrics" className="px-4 py-1.5 text-sm">Metrics & Goals</TabsTrigger>
+          </TabsList>
 
-        <div className="flex flex-col gap-6 lg:col-span-8 xl:col-span-9">
-          <TeachingCalendar events={events} sections={sections} />
-        </div>
+          <TabsContent value="schedule" className="mt-0">
+            <div className="flex flex-col gap-6">
+              <TeachingCalendar events={events} sections={sections} />
+            </div>
+          </TabsContent>
+
+          <TabsContent value="metrics" className="mt-0">
+            <div className="flex flex-col gap-6">
+              <InstructorOverview />
+            </div>
+          </TabsContent>
+        </Tabs>
       </div>
     </div>
   )

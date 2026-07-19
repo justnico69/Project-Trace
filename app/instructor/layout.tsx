@@ -37,7 +37,7 @@ export default async function InstructorLayout({ children }: { children: React.R
       } as React.CSSProperties}
     >
       <TraceSidebar
-        variant="inset"
+        variant="sidebar"
         user={{ name: dbUser.name, universityId: dbUser.universityId, role: dbUser.role }}
         sections={sections}
       />

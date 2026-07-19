@@ -121,7 +121,7 @@ export function WeeklyHourGoal({
             </Button>
           </div>
         ) : (
-          <Button className="w-full gap-2 rounded-full" onClick={() => setIsLogging(true)}>
+          <Button className="w-fit px-8 gap-2 rounded-full" onClick={() => setIsLogging(true)}>
             <PlusIcon className="size-4" />
             Log Hours Today
           </Button>
