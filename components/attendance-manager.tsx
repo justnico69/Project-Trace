@@ -55,6 +55,7 @@ export interface ClassSession {
   isActive: boolean
   duration: number | null
   expiresAt: string | null
+  endedAt?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -75,6 +76,7 @@ interface HistoryEntry {
   id: string
   createdAt: Date | string
   updatedAt: Date | string
+  endedAt?: Date | string | null
   attendanceMode: string
   isActive: boolean
   duration: number | null
@@ -252,10 +254,17 @@ export function AttendanceManager({ sectionId, sectionName, courseTitle }: Atten
   }
 
   function formatDuration(mins: number) {
-    if (mins < 60) return `${mins}m`
+    if (mins <= 0) return '0 mins'
     const h = Math.floor(mins / 60)
     const m = mins % 60
-    return m > 0 ? `${h}h ${m}m` : `${h}h`
+    if (h === 0) return `${m} min${m === 1 ? '' : 's'}`
+    if (m === 0) return `${h} hr${h === 1 ? '' : 's'}`
+    return `${h} hr${h === 1 ? '' : 's'} ${m} min${m === 1 ? '' : 's'}`
+  }
+
+  function formatTime(dateStr: Date | string | null | undefined) {
+    if (!dateStr) return ''
+    return new Date(dateStr).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   }
 
   function formatModeLabel(modeStr: string) {
@@ -511,15 +520,20 @@ export function AttendanceManager({ sectionId, sectionName, courseTitle }: Atten
               >
                 <div className="flex items-center justify-between">
                   <div className="space-y-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-semibold">
                         {new Date(entry.createdAt).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
                       </span>
-                      <span className="text-sm text-muted-foreground">
-                        {new Date(entry.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      <span className="text-sm text-muted-foreground font-medium">
+                        {formatTime(entry.createdAt)}
+                        {!entry.isActive && (entry.endedAt || entry.updatedAt) && (
+                          <> – {formatTime(entry.endedAt || entry.updatedAt)}</>
+                        )}
                       </span>
-                      {entry.isActive && (
+                      {entry.isActive ? (
                         <Badge className="bg-green-600 text-xs">Live</Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-xs text-muted-foreground bg-muted/40">Ended</Badge>
                       )}
                     </div>
                     <div className="flex items-center gap-3 text-xs text-muted-foreground">
@@ -604,13 +618,26 @@ export function AttendanceManager({ sectionId, sectionName, courseTitle }: Atten
           <p className="text-muted-foreground text-sm mb-3">{courseTitle}</p>
           <div className="flex flex-wrap gap-4 text-sm font-medium">
             <span className="flex items-center gap-1.5 text-muted-foreground">
-              <CalendarIcon className="size-4" /> {new Date(session.createdAt).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+              <CalendarIcon className="size-4 text-primary/70" /> {new Date(session.createdAt).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
             </span>
             <span className="flex items-center gap-1.5 text-muted-foreground">
-              <ClockIcon className="size-4" /> {new Date(session.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              <ClockIcon className="size-4 text-primary/70" /> 
+              {session.isActive ? (
+                <>Started: {formatTime(session.createdAt)} (Live)</>
+              ) : (
+                <>
+                  {formatTime(session.createdAt)} – {formatTime(session.endedAt || session.updatedAt)}
+                </>
+              )}
             </span>
+            {!session.isActive && (
+              <span className="flex items-center gap-1.5 text-muted-foreground">
+                <ClockIcon className="size-4 text-primary/70" />
+                Duration: <strong className="font-semibold text-foreground">{formatDuration(Math.max(1, Math.round((new Date(session.endedAt || session.updatedAt).getTime() - new Date(session.createdAt).getTime()) / 60000)))}</strong>
+              </span>
+            )}
             <span className="flex items-center gap-1.5 text-muted-foreground">
-              <LayersIcon className="size-4" /> {formatModeLabel(session.attendanceMode)}
+              <LayersIcon className="size-4 text-primary/70" /> {formatModeLabel(session.attendanceMode)}
             </span>
           </div>
         </div>

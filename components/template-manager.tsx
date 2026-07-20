@@ -50,7 +50,7 @@ export interface Template {
   week?: number | null
   timingMode?: 'none' | 'per_type' | 'per_question'
   typeTimers?: Record<string, number>
-  questions: Question[]
+  questions?: Question[]
 }
 
 const PART_LABELS: Record<QuestionType, string> = {
@@ -755,7 +755,7 @@ export function TemplateManager({ templates, currentPage = 1, totalPages = 1 }: 
           <h3 className="font-semibold text-lg mb-1">{t.title}</h3>
           <p className="text-sm text-muted-foreground line-clamp-2">{t.description || 'No description provided.'}</p>
           <div className="mt-4 inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold bg-muted/30">
-            {t.questions.length} Questions
+            {t.questions?.length ?? 0} Questions
           </div>
         </div>
         <div className="p-4 border-t bg-muted/10 flex justify-end gap-2">

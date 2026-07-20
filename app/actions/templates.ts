@@ -65,6 +65,7 @@ async function getQuizTemplates(
       week: true,
       timingMode: true,
       typeTimers: true,
+      questions: true,
       createdAt: true,
       updatedAt: true,
     }

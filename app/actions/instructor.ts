@@ -710,14 +710,16 @@ async function endClassSession(
 
   await requireSectionOwnership(sessionToUpdate.sectionId, _user);
 
-  const elapsed = Math.round((Date.now() - new Date(sessionToUpdate.createdAt).getTime()) / 60000);
+  const now = new Date();
+  const elapsed = Math.round((now.getTime() - new Date(sessionToUpdate.createdAt).getTime()) / 60000);
   const finalDuration = sessionToUpdate.duration ? Math.min(sessionToUpdate.duration, elapsed) : elapsed;
 
   const session = await prisma.classSession.update({
     where: { id: input.sessionId },
     data: { 
       isActive: false,
-      duration: finalDuration 
+      duration: finalDuration,
+      endedAt: now,
     },
   });
 
@@ -904,7 +906,10 @@ async function getSessionData(
     if (session.expiresAt && new Date() > new Date(session.expiresAt)) {
       session = await prisma.classSession.update({
         where: { id: session.id },
-        data: { isActive: false },
+        data: { 
+          isActive: false,
+          endedAt: session.expiresAt,
+        },
       });
       isHistory = true;
     }
@@ -991,13 +996,15 @@ async function getSessionHistory(
     const lateCount = attendanceGroups.find((g) => g.sessionId === s.id && g.status === 'LATE')?._count._all || 0;
     const absentCount = attendanceGroups.find((g) => g.sessionId === s.id && g.status === 'ABSENT')?._count._all || 0;
 
+    const endedAt = s.endedAt || (s.isActive ? null : s.updatedAt);
+
     // Compute actual duration in minutes
     let durationMins = 0;
     if (s.isActive) {
       const elapsed = Math.round((Date.now() - new Date(s.createdAt).getTime()) / 60000);
       durationMins = s.duration ? Math.min(s.duration, elapsed) : elapsed;
     } else {
-      durationMins = s.duration ?? Math.round((new Date(s.updatedAt).getTime() - new Date(s.createdAt).getTime()) / 60000);
+      durationMins = s.duration ?? Math.round((new Date(endedAt || s.updatedAt).getTime() - new Date(s.createdAt).getTime()) / 60000);
     }
     durationMins = Math.max(0, durationMins);
 
@@ -1005,6 +1012,7 @@ async function getSessionHistory(
       id: s.id,
       createdAt: s.createdAt,
       updatedAt: s.updatedAt,
+      endedAt,
       attendanceMode: s.attendanceMode,
       isActive: s.isActive,
       duration: s.duration,
