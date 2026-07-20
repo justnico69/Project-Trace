@@ -9,6 +9,7 @@ import {
   ClipboardListIcon,
   ShieldCheckIcon,
   GraduationCapIcon,
+  UsersIcon,
 } from 'lucide-react'
 import {
   Sidebar,
@@ -60,10 +61,10 @@ const adminNav = [
     tooltip: 'Create and manage courses',
   },
   {
-    title: 'Manage Instructors',
-    url: '/admin/instructors',
-    icon: ShieldCheckIcon,
-    tooltip: 'View and manage instructor accounts',
+    title: 'Manage Users',
+    url: '/admin/users',
+    icon: UsersIcon,
+    tooltip: 'View and manage student and instructor accounts',
   },
 ]
 

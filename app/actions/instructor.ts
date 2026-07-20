@@ -349,35 +349,7 @@ export const deleteSectionAction = createSafeAction(
 );
 
 
-// ---------------------------------------------------------------------------
-// 5.5. createCourseAction
-// ---------------------------------------------------------------------------
-const createCourseSchema = z.object({
-  code: z.string().min(1, 'Course ID/Code is required'),
-  title: z.string().min(1, 'Title is required'),
-  description: z.string().optional(),
-});
 
-async function createCourse(
-  input: z.infer<typeof createCourseSchema>,
-  _user: any,
-) {
-  const course = await prisma.course.create({
-    data: {
-      code: input.code,
-      title: input.title,
-      description: input.description,
-    },
-  });
-
-  return course;
-}
-
-export const createCourseAction = createSafeAction(
-  createCourseSchema,
-  ['SUPER_ADMIN'],
-  createCourse,
-);
 
 // ---------------------------------------------------------------------------
 // 6. getCoursesAction
