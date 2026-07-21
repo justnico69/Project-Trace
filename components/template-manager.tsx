@@ -90,6 +90,7 @@ export function TemplateManager({ templates, currentPage = 1, totalPages = 1 }: 
     DEBUG: 600,
     ESSAY: 600,
   })
+  const [category, setCategory] = React.useState('')
   const [questions, setQuestions] = React.useState<Question[]>([])
 
   // Enabled parts — MCQ is always enabled by default
@@ -190,6 +191,7 @@ export function TemplateManager({ templates, currentPage = 1, totalPages = 1 }: 
     setWeek('')
     setTimingMode('none')
     setTypeTimers({ MCQ: 180, PARSON: 300, DEBUG: 600, ESSAY: 600 })
+    setCategory('')
     setQuestions([])
     setEnabledParts(['MCQ'])
     setActiveTab('MCQ')
@@ -216,6 +218,7 @@ export function TemplateManager({ templates, currentPage = 1, totalPages = 1 }: 
       setWeek(fullTemplate.week ?? '')
       setTimingMode((fullTemplate.timingMode || 'none') as any)
       setTypeTimers((fullTemplate.typeTimers || { MCQ: 180, PARSON: 300, DEBUG: 600, ESSAY: 600 }) as any)
+      setCategory((fullTemplate as any).category || '')
       setQuestions((fullTemplate.questions as any) || [])
 
       // Figure out which parts to enable
@@ -262,9 +265,9 @@ export function TemplateManager({ templates, currentPage = 1, totalPages = 1 }: 
     let res;
     const weekValue = week === '' ? null : week
     if (editId) {
-      res = await updateQuizTemplateAction({ templateId: editId, title, description, flashcard, week: weekValue, timingMode, typeTimers, questions })
+      res = await updateQuizTemplateAction({ templateId: editId, title, description, flashcard, week: weekValue, timingMode, typeTimers, category: category || null, questions })
     } else {
-      res = await createQuizTemplateAction({ title, description, flashcard, week: weekValue, timingMode, typeTimers, questions })
+      res = await createQuizTemplateAction({ title, description, flashcard, week: weekValue, timingMode, typeTimers, category: category || null, questions })
     }
 
     if (res.success) {
@@ -370,6 +373,23 @@ export function TemplateManager({ templates, currentPage = 1, totalPages = 1 }: 
                       onChange={e => setWeek(e.target.value ? parseInt(e.target.value) : '')} 
                     />
                     <p className="text-xs text-muted-foreground mt-1">Helps group templates on the dashboard</p>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium mb-1.5 block">Gradebook Category (Optional)</label>
+                    <select
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      value={category}
+                      onChange={e => setCategory(e.target.value)}
+                    >
+                      <option value="">Choose category...</option>
+                      <option value="QUIZ">Normal Quiz</option>
+                      <option value="PRELIM">Prelim Exam</option>
+                      <option value="MIDTERM">Midterm Exam</option>
+                      <option value="FINAL">Final Exam</option>
+                      <option value="PERFORMANCE">Performance Task</option>
+                      <option value="PIT">Performance Improvement Task (PIT)</option>
+                    </select>
+                    <p className="text-xs text-muted-foreground mt-1">Helps map quiz results to the correct gradebook column</p>
                   </div>
                   <div>
                     <label className="text-sm font-medium mb-1.5 block">Description (Optional)</label>

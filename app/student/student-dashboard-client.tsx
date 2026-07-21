@@ -19,6 +19,8 @@ interface StudentDashboardClientProps {
   sessions: any[]
   submissions: any[]
   sections: any[]
+  gradebookColumns: any[]
+  gradebookScores: any[]
 }
 
 export function StudentDashboardClient({
@@ -31,6 +33,8 @@ export function StudentDashboardClient({
   sessions,
   submissions,
   sections,
+  gradebookColumns,
+  gradebookScores,
 }: StudentDashboardClientProps) {
   const [activeTab, setActiveTab] = React.useState('quizzes')
 
@@ -93,6 +97,8 @@ export function StudentDashboardClient({
               gradebookRecords={gradebookRecords}
               sessions={sessions}
               submissions={submissions}
+              gradebookColumns={gradebookColumns}
+              gradebookScores={gradebookScores}
             />
           )}
         </div>

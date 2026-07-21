@@ -16,36 +16,37 @@ enum Role {
 }
 
 model User {
-  id           String       @id @default(uuid())
-  universityId String       @unique
-  name         String
-  email        String?
-  pin          String
-  role         Role         @default(STUDENT)
-  failedAttempts Int        @default(0)
-  lockedUntil    DateTime?
+  id              String    @id @default(uuid())
+  universityId    String    @unique
+  name            String
+  email           String?
+  pin             String
+  role            Role      @default(STUDENT)
+  failedAttempts  Int       @default(0)
+  lockedUntil     DateTime?
   weeklyHoursGoal Float     @default(20) // Instructor's weekly teaching hours target
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
-  submissions  Submission[]
-  sections     Section[]    @relation("InstructorSections")
-  templates    QuizTemplate[]
-  attendances  Attendance[]
-  calendarEvents CalendarEvent[]
-  hourLogs     HourLog[]
+  submissions      Submission[]
+  sections         Section[]         @relation("InstructorSections")
+  templates        QuizTemplate[]
+  attendances      Attendance[]
+  calendarEvents   CalendarEvent[]
+  hourLogs         HourLog[]
   gradebookRecords GradebookRecord[]
+  gradebookScores  GradebookScore[]
 }
 
 model Course {
-  id          String    @id @default(uuid())
-  code        String    @unique
+  id          String   @id @default(uuid())
+  code        String   @unique
   title       String
   description String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  sections    Section[]
+  sections Section[]
 }
 
 model Section {
@@ -57,14 +58,15 @@ model Section {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  instructor   User     @relation("InstructorSections", fields: [instructorId], references: [id], onDelete: Restrict)
-  rosters      Roster[]
-  activities   SectionActivity[]
-  sessions     ClassSession[]
-  calendarEvents CalendarEvent[]
+  course            Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  instructor        User               @relation("InstructorSections", fields: [instructorId], references: [id], onDelete: Restrict)
+  rosters           Roster[]
+  activities        SectionActivity[]
+  sessions          ClassSession[]
+  calendarEvents    CalendarEvent[]
   gradebookSettings GradebookSettings?
   gradebookRecords  GradebookRecord[]
+  gradebookColumns  GradebookColumn[]
 }
 
 model Roster {
@@ -74,56 +76,59 @@ model Roster {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  section   Section  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
 
   @@unique([sectionId, studentId])
 }
 
 model QuizTemplate {
-  id           String       @id @default(uuid())
+  id           String   @id @default(uuid())
   title        String
   description  String?
-  flashcard    String?      // Custom study instructions / pre-quiz preparation flashcard notes
-  week         Int?         // Grouping field
-  timingMode   String       @default("none") // "none" | "per_type" | "per_question"
-  typeTimers   Json?        // Stores timer pool for per_type e.g. { "MCQ": 180, "PARSON": 300 }
+  flashcard    String? // Custom study instructions / pre-quiz preparation flashcard notes
+  week         Int? // Grouping field
+  timingMode   String   @default("none") // "none" | "per_type" | "per_question"
+  typeTimers   Json? // Stores timer pool for per_type e.g. { "MCQ": 180, "PARSON": 300 }
   instructorId String
   questions    Json
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  category     String? // e.g. "QUIZ" | "PRELIM" | "MIDTERM" | "FINAL"
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  instructor   User         @relation(fields: [instructorId], references: [id], onDelete: Cascade)
-  activities   SectionActivity[]
+  instructor User              @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+  activities SectionActivity[]
 }
 
 model SectionActivity {
-  id               String       @id @default(uuid())
-  sectionId        String
-  templateId       String
-  isActive         Boolean      @default(false)
-  openMode         String       @default("manual") // "manual" | "auto"
-  scheduledOpenAt  DateTime?
-  scheduledCloseAt DateTime?
-  latePenalty      Float        @default(0) // Percentage penalty (e.g. 10.5 for 10.5%)
-  dueDate          DateTime?
-  createdAt        DateTime     @default(now())
+  id                String    @id @default(uuid())
+  sectionId         String
+  templateId        String
+  isActive          Boolean   @default(false)
+  openMode          String    @default("manual") // "manual" | "auto"
+  scheduledOpenAt   DateTime?
+  scheduledCloseAt  DateTime?
+  latePenalty       Float     @default(0) // Percentage penalty (e.g. 10.5 for 10.5%)
+  dueDate           DateTime?
+  gradebookColumnId String?
+  createdAt         DateTime  @default(now())
 
-  section    Section      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  template   QuizTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
-  submissions Submission[]
+  section         Section          @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  template        QuizTemplate     @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  gradebookColumn GradebookColumn? @relation(fields: [gradebookColumnId], references: [id], onDelete: SetNull)
+  submissions     Submission[]
 }
 
 model Submission {
-  id           String   @id @default(uuid())
-  userId       String
-  activityId   String
-  score        Float
-  focusLost    Boolean  @default(false)
-  answers      Json?    
-  createdAt    DateTime @default(now())
+  id         String   @id @default(uuid())
+  userId     String
+  activityId String
+  score      Float
+  focusLost  Boolean  @default(false)
+  answers    Json?
+  createdAt  DateTime @default(now())
 
-  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  activity     SectionActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activity SectionActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
 
   @@unique([userId, activityId])
 }
@@ -133,41 +138,41 @@ model PendingRegistration {
   universityId String   @unique
   name         String
   email        String?
-  pin          String   
-  sectionId    String?  // Optional for backward compatibility, will be used moving forward
+  pin          String
+  sectionId    String? // Optional for backward compatibility, will be used moving forward
   status       String   @default("PENDING")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
 
 model ClassSession {
-  id              String       @id @default(uuid())
-  sectionId       String
-  code            String       // 4-digit verification code for attendance
-  attendanceMode  String       @default("ROLL_CALL_AND_QUIZ") // "ROLL_CALL_AND_QUIZ" | "ROLL_CALL_ONLY" | "QUIZ_ONLY"
-  isActive        Boolean      @default(true)
-  duration        Int?         // in minutes (null = open-ended)
-  expiresAt       DateTime?    // computed from duration
-  endedAt         DateTime?
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
+  id             String    @id @default(uuid())
+  sectionId      String
+  code           String // 4-digit verification code for attendance
+  attendanceMode String    @default("ROLL_CALL_AND_QUIZ") // "ROLL_CALL_AND_QUIZ" | "ROLL_CALL_ONLY" | "QUIZ_ONLY"
+  isActive       Boolean   @default(true)
+  duration       Int? // in minutes (null = open-ended)
+  expiresAt      DateTime? // computed from duration
+  endedAt        DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
-  section         Section      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  attendances     Attendance[]
+  section     Section      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  attendances Attendance[]
 }
 
 model Attendance {
-  id          String       @id @default(uuid())
-  sessionId   String
-  userId      String
-  rollCall    Boolean      @default(false)  // Was checked off during roll call?
-  quizSubmit  Boolean      @default(false)  // Did they submit a quiz during the session?
-  status      String       @default("ABSENT") // "PRESENT" | "LATE" | "ABSENT"
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  id         String   @id @default(uuid())
+  sessionId  String
+  userId     String
+  rollCall   Boolean  @default(false) // Was checked off during roll call?
+  quizSubmit Boolean  @default(false) // Did they submit a quiz during the session?
+  status     String   @default("ABSENT") // "PRESENT" | "LATE" | "ABSENT"
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
-  session     ClassSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session ClassSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([sessionId, userId])
 }
@@ -183,8 +188,8 @@ model CalendarEvent {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  section      Section? @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  instructor   User     @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+  section    Section? @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  instructor User     @relation(fields: [instructorId], references: [id], onDelete: Cascade)
 }
 
 model HourLog {
@@ -195,52 +200,67 @@ model HourLog {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  instructor   User     @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+  instructor User @relation(fields: [instructorId], references: [id], onDelete: Cascade)
 }
 
 model GradebookSettings {
-  id                         String   @id @default(uuid())
-  sectionId                  String   @unique
+  id                      String @id @default(uuid())
+  sectionId               String @unique
   // Midterm Weighting (out of 100%)
-  midtermQuizzesWeight       Float    @default(20.0)
-  midtermAttendanceWeight    Float    @default(10.0)
-  midtermPerformanceWeight   Float    @default(20.0)
-  midtermPitWeight           Float    @default(20.0)
-  midtermPrelimExamWeight    Float    @default(15.0)
-  midtermExamWeight          Float    @default(15.0)
+  midtermQuizzesWeight    Float  @default(20.0)
+  midtermAttendanceWeight Float  @default(10.0)
 
   // Final Period Weighting (out of 100%)
-  finalQuizzesWeight         Float    @default(20.0)
-  finalAttendanceWeight      Float    @default(10.0)
-  finalPerformanceWeight     Float    @default(20.0)
-  finalPitWeight             Float    @default(20.0)
-  finalExamWeight            Float    @default(30.0)
+  finalQuizzesWeight    Float @default(20.0)
+  finalAttendanceWeight Float @default(10.0)
 
   // Overall Calculation
-  midtermContributionWeight  Float    @default(33.33)
-  finalContributionWeight    Float    @default(66.67)
+  midtermContributionWeight Float @default(33.33)
+  finalContributionWeight   Float @default(66.67)
 
-  section                    Section  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
 }
 
 model GradebookRecord {
-  id                   String   @id @default(uuid())
-  sectionId            String
-  studentId            String
-  attendanceScore      Float?   // Manual override percentage
-  quizzesScore         Float?   // Manual override percentage
-  performanceScore     Float?   // Manual grade
-  pitScore             Float?   // Manual grade
-  prelimExam           Float?   // Manual grade
-  midtermLabExam       Float?   // Manual grade
-  midtermWrittenExam   Float?   // Manual grade
-  finalLabExam         Float?   // Manual grade
-  finalWrittenExam     Float?   // Manual grade
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
+  id              String   @id @default(uuid())
+  sectionId       String
+  studentId       String
+  attendanceScore Float? // Manual override percentage
+  quizzesScore    Float? // Manual override percentage
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
-  section              Section  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  student              User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  student User    @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([sectionId, studentId])
+}
+
+model GradebookColumn {
+  id        String   @id @default(uuid())
+  sectionId String
+  name      String
+  maxScore  Float
+  weight    Float // Weight contribution in %
+  period    String // "MIDTERM" | "FINAL"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  section    Section           @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  scores     GradebookScore[]
+  activities SectionActivity[]
+}
+
+model GradebookScore {
+  id        String   @id @default(uuid())
+  columnId  String
+  studentId String
+  score     Float
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  column  GradebookColumn @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  student User            @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([columnId, studentId])
 }

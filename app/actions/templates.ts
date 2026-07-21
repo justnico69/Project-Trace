@@ -13,6 +13,7 @@ const createQuizTemplateSchema = z.object({
   questions: z.array(z.any()), // Array of question JSON objects
   timingMode: z.string().optional(),
   typeTimers: z.any().optional(),
+  category: z.string().optional().nullable(),
 });
 
 async function createQuizTemplate(
@@ -28,6 +29,7 @@ async function createQuizTemplate(
       timingMode: input.timingMode || 'none',
       typeTimers: input.typeTimers || null,
       questions: input.questions,
+      category: input.category || null,
       instructorId: user.userId,
     },
   });
@@ -141,6 +143,7 @@ export const deleteQuizTemplateAction = createSafeAction(
 const deployTemplateSchema = z.object({
   sectionId: z.string().uuid(),
   templateId: z.string().uuid(),
+  gradebookColumnId: z.string().uuid().optional().nullable(),
 });
 
 async function deployTemplate(
@@ -166,6 +169,7 @@ async function deployTemplate(
       sectionId: input.sectionId,
       templateId: input.templateId,
       isActive: true, // Default to active when deployed
+      gradebookColumnId: input.gradebookColumnId || null,
     },
   });
 
@@ -208,6 +212,7 @@ const updateQuizTemplateSchema = z.object({
   week: z.number().int().optional().nullable(),
   timingMode: z.string().optional(),
   typeTimers: z.any().optional(),
+  category: z.string().optional().nullable(),
   questions: z.array(z.any()), // Array of question JSON objects
 });
 
@@ -226,6 +231,7 @@ async function updateQuizTemplate(
       week: input.week,
       timingMode: input.timingMode || 'none',
       typeTimers: input.typeTimers || null,
+      category: input.category || null,
       questions: input.questions,
     },
   });

@@ -92,6 +92,8 @@ interface SectionDashboardProps {
   gradebookRecords: any[]
   sessions: any[]
   submissions: any[]
+  gradebookColumns: any[]
+  gradebookScores: any[]
 }
 
 export function SectionDashboard({ 
@@ -102,7 +104,9 @@ export function SectionDashboard({
   gradebookSettings,
   gradebookRecords,
   sessions,
-  submissions
+  submissions,
+  gradebookColumns,
+  gradebookScores
 }: SectionDashboardProps) {
   const router = useRouter()
   const [isProcessing, setIsProcessing] = React.useState(false)
@@ -473,15 +477,30 @@ export function SectionDashboard({
                   <option key={t.id} value={t.id}>{t.title}</option>
                 ))}
               </select>
+              <select 
+                id="column-select"
+                className="flex-1 min-w-[200px] h-10 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <option value="">Map to Gradebook Column (Optional)...</option>
+                {gradebookColumns.map(col => (
+                  <option key={col.id} value={col.id}>{col.name} ({col.period})</option>
+                ))}
+              </select>
               <Button 
                 onClick={async () => {
                   const select = document.getElementById('template-select') as HTMLSelectElement;
+                  const colSelect = document.getElementById('column-select') as HTMLSelectElement;
                   if (!select.value) return;
                   setIsProcessing(true);
-                  const res = await deployTemplateAction({ sectionId: section.id, templateId: select.value });
+                  const res = await deployTemplateAction({ 
+                    sectionId: section.id, 
+                    templateId: select.value, 
+                    gradebookColumnId: colSelect.value || null 
+                  });
                   if (res.success) {
                     toast.success('Template deployed!');
                     select.value = '';
+                    colSelect.value = '';
                     router.refresh();
                   } else {
                     toast.error(res.error || 'Failed to deploy');
@@ -558,6 +577,8 @@ export function SectionDashboard({
             sessions={sessions}
             submissions={submissions}
             deployedActivities={deployedActivities}
+            initialColumns={gradebookColumns}
+            initialScores={gradebookScores}
           />
         </TabsContent>
 

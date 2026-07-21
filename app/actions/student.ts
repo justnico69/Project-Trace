@@ -35,7 +35,7 @@ async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSch
   
   const sectionIds = rosters.map(r => r.sectionId);
 
-  const [activities, events, gradebookSettings, gradebookRecords, sessions, submissions, sections] = await Promise.all([
+  const [activities, events, gradebookSettings, gradebookRecords, sessions, submissions, sections, gradebookColumns, gradebookScores] = await Promise.all([
     prisma.sectionActivity.findMany({
       where: { sectionId: { in: sectionIds } },
       select: {
@@ -117,6 +117,12 @@ async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSch
         course: { select: { title: true } },
         instructor: { select: { name: true } }
       }
+    }),
+    prisma.gradebookColumn.findMany({
+      where: { sectionId: { in: sectionIds } }
+    }),
+    prisma.gradebookScore.findMany({
+      where: { studentId: user.userId, column: { sectionId: { in: sectionIds } } }
     })
   ]);
 
@@ -127,7 +133,9 @@ async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSch
     gradebookRecords,
     sessions,
     submissions,
-    sections
+    sections,
+    gradebookColumns,
+    gradebookScores
   };
 }
 

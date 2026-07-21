@@ -17,7 +17,10 @@ export function calculateStudentGrade(
   settings: any,
   record: any,
   sessions: any[],
-  submissions: any[]
+  submissions: any[],
+  columns: any[] = [],
+  scores: any[] = [],
+  deployedActivities: any[] = []
 ) {
   record = record || {}
 
@@ -38,50 +41,97 @@ export function calculateStudentGrade(
   }
 
   // 2. Quizzes Calculation (Auto or Override)
+  // Filter out submissions for quizzes mapped to a dynamic column
+  const customColumnActivityIds = new Set(
+    deployedActivities
+      .filter(act => act.gradebookColumnId !== null && act.gradebookColumnId !== undefined)
+      .map(act => act.id)
+  )
+
   let quizzesVal = 100
   if (record.quizzesScore !== undefined && record.quizzesScore !== null) {
     quizzesVal = record.quizzesScore
   } else {
-    const studentSubs = submissions?.filter((sub) => sub.userId === student.id) || []
+    const studentSubs = submissions?.filter(
+      (sub) => sub.userId === student.id && !customColumnActivityIds.has(sub.activityId)
+    ) || []
     if (studentSubs.length > 0) {
       const totalScore = studentSubs.reduce((acc, sub) => acc + sub.score, 0)
       quizzesVal = totalScore / studentSubs.length
     }
   }
 
-  // 3. Manual components
-  const performanceVal = record.performanceScore ?? 0
-  const pitVal = record.pitScore ?? 0
-  const prelimVal = record.prelimExam ?? 0
-  const midLabVal = record.midtermLabExam ?? 0
-  const midWrittenVal = record.midtermWrittenExam ?? 0
-  const finalLabVal = record.finalLabExam ?? 0
-  const finalWrittenVal = record.finalWrittenExam ?? 0
+  // 3. Dynamic Custom Columns Calculation
+  const midtermColumns = columns.filter(c => c.period === 'MIDTERM')
+  const finalColumns = columns.filter(c => c.period === 'FINAL')
 
-  // Midterm Exam combined (50% Lab / 50% Written)
-  const midtermExamVal = (midLabVal + midWrittenVal) / 2
+  const getColumnScore = (column: any) => {
+    // Check for manual score override/entry first
+    const scoreObj = scores.find(s => s.columnId === column.id && s.studentId === student.id)
+    if (scoreObj !== undefined && scoreObj !== null && scoreObj.score !== null) {
+      return scoreObj.score
+    }
 
-  // Final Exam combined (50% Lab / 50% Written)
-  const finalExamVal = (finalLabVal + finalWrittenVal) / 2
+    // Otherwise, check if there are quiz activities mapped to this column
+    const mappedActivities = deployedActivities.filter(act => act.gradebookColumnId === column.id)
+    if (mappedActivities.length > 0) {
+      let totalPoints = 0
+      let totalMax = 0
+      let hasSubmissions = false
 
-  // Calculate Midterm Grade
-  const calculatedMidterm =
-    (quizzesVal * (settings?.midtermQuizzesWeight ?? 20) +
-      attendanceVal * (settings?.midtermAttendanceWeight ?? 10) +
-      performanceVal * (settings?.midtermPerformanceWeight ?? 20) +
-      pitVal * (settings?.midtermPitWeight ?? 20) +
-      prelimVal * (settings?.midtermPrelimExamWeight ?? 15) +
-      midtermExamVal * (settings?.midtermExamWeight ?? 15)) /
-    100
+      mappedActivities.forEach(act => {
+        const sub = submissions.find(s => s.activityId === act.id && s.userId === student.id)
+        if (sub) {
+          hasSubmissions = true
+          let totalQ = 10
+          if (act.template?.questions) {
+            try {
+              const q = typeof act.template.questions === 'string'
+                ? JSON.parse(act.template.questions)
+                : act.template.questions
+              if (Array.isArray(q)) {
+                totalQ = q.length
+              }
+            } catch (e) {}
+          }
+          const rawScore = Math.round((sub.score / 100) * totalQ)
+          totalPoints += rawScore
+          totalMax += totalQ
+        }
+      })
 
-  // Calculate Final Period Grade
-  const calculatedFinalPeriod =
-    (quizzesVal * (settings?.finalQuizzesWeight ?? 20) +
-      attendanceVal * (settings?.finalAttendanceWeight ?? 10) +
-      performanceVal * (settings?.finalPerformanceWeight ?? 20) +
-      pitVal * (settings?.finalPitWeight ?? 20) +
-      finalExamVal * (settings?.finalExamWeight ?? 30)) /
-    100
+      if (hasSubmissions && totalMax > 0) {
+        const pct = totalPoints / totalMax
+        return pct * column.maxScore
+      }
+    }
+
+    return null // Return null if no score/submission exists
+  }
+
+  // Calculate Midterm Custom Columns Contributions
+  let midtermSum = quizzesVal * (settings?.midtermQuizzesWeight ?? 20) +
+                   attendanceVal * (settings?.midtermAttendanceWeight ?? 10)
+  
+  midtermColumns.forEach(col => {
+    const raw = getColumnScore(col) ?? 0
+    const pct = (raw / col.maxScore) * 100
+    midtermSum += pct * col.weight
+  })
+
+  const calculatedMidterm = midtermSum / 100
+
+  // Calculate Final Custom Columns Contributions
+  let finalSum = quizzesVal * (settings?.finalQuizzesWeight ?? 20) +
+                 attendanceVal * (settings?.finalAttendanceWeight ?? 10)
+
+  finalColumns.forEach(col => {
+    const raw = getColumnScore(col) ?? 0
+    const pct = (raw / col.maxScore) * 100
+    finalSum += pct * col.weight
+  })
+
+  const calculatedFinalPeriod = finalSum / 100
 
   // Calculate Overall Final Grade
   const calculatedOverallFinal =
@@ -89,20 +139,18 @@ export function calculateStudentGrade(
       calculatedFinalPeriod * (settings?.finalContributionWeight ?? 66.67)) /
     100
 
+  // Build key-value map of column scores to return
+  const columnScores: Record<string, number | null> = {}
+  columns.forEach(col => {
+    columnScores[col.id] = getColumnScore(col)
+  })
+
   return {
     student,
     attendanceVal,
     quizzesVal,
-    performanceVal,
-    pitVal,
-    prelimVal,
-    midLabVal,
-    midWrittenVal,
-    midtermExamVal,
+    columnScores,
     calculatedMidterm,
-    finalLabVal,
-    finalWrittenVal,
-    finalExamVal,
     calculatedFinalPeriod,
     calculatedOverallFinal,
   }
