@@ -56,6 +56,19 @@ export function StudentActivitiesGrid({ activities }: StudentActivitiesGridProps
                 const hasSubmitted = activity.submissions && activity.submissions.length > 0;
                 const score = hasSubmitted ? activity.submissions[0].score : null;
 
+                let totalQ = 10;
+                if (activity.template?.questions) {
+                  try {
+                    const q = typeof activity.template.questions === 'string' 
+                      ? JSON.parse(activity.template.questions) 
+                      : activity.template.questions;
+                    if (Array.isArray(q)) {
+                      totalQ = q.length;
+                    }
+                  } catch (e) {}
+                }
+                const rawScore = hasSubmitted ? Math.round((score / 100) * totalQ) : 0;
+
                 const now = new Date();
                 const openAt = activity.scheduledOpenAt ? new Date(activity.scheduledOpenAt) : null;
                 const closeAt = activity.scheduledCloseAt ? new Date(activity.scheduledCloseAt) : null;
@@ -106,7 +119,7 @@ export function StudentActivitiesGrid({ activities }: StudentActivitiesGridProps
                     <div className="mt-auto pt-4 border-t flex justify-between items-center">
                       {hasSubmitted ? (
                         <div className="font-medium text-green-600">
-                          Score: {Math.round(score)}%
+                          Score: {rawScore} / {totalQ}
                         </div>
                       ) : (
                         <div className={`flex items-center text-sm font-medium ${isLocked ? 'text-muted-foreground' : 'text-blue-600 dark:text-blue-400'}`}>

@@ -52,6 +52,7 @@ async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSch
             title: true,
             description: true,
             week: true,
+            questions: true,
           }
         },
         section: {
