@@ -7,7 +7,15 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { saveGradebookRecordAction, updateGradebookSettingsAction } from '@/app/actions/gradebook'
 import { toast } from 'sonner'
-import { Settings2Icon, SaveIcon, CalculatorIcon, AlertTriangleIcon, CheckCircle2Icon } from 'lucide-react'
+import { Settings2Icon, SaveIcon, CalculatorIcon, AlertTriangleIcon, CheckCircle2Icon, XCircleIcon } from 'lucide-react'
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from '@/components/ui/sheet'
+import { format } from 'date-fns'
 
 import { getUSTPGrade, calculateStudentGrade } from '@/lib/grade-calculator'
 
@@ -18,6 +26,7 @@ interface GradebookManagerProps {
   initialRecords: any[]
   sessions: any[]
   submissions: any[]
+  deployedActivities?: any[]
 }
 
 const DEFAULT_SETTINGS = {
@@ -45,6 +54,7 @@ export function GradebookManager({
   initialRecords,
   sessions,
   submissions,
+  deployedActivities,
 }: GradebookManagerProps) {
   const [showSettings, setShowSettings] = useState(false)
   const [settings, setSettings] = useState(initialSettings || DEFAULT_SETTINGS)
@@ -58,6 +68,12 @@ export function GradebookManager({
 
   const [savingStudents, setSavingStudents] = useState<Record<string, boolean>>({})
   const [isSavingSettings, setIsSavingSettings] = useState(false)
+  const [selectedDetails, setSelectedDetails] = useState<{ studentId: string; type: 'attendance' | 'quizzes' } | null>(null)
+
+  const selectedStudent = useMemo(() => {
+    if (!selectedDetails) return null
+    return students.find(s => s.id === selectedDetails.studentId)
+  }, [selectedDetails, students])
 
   // Calculate sums for validation
   const midtermSum = useMemo(() => {
@@ -406,9 +422,17 @@ export function GradebookManager({
                           onChange={e => handleGradeChange(g.student.id, 'attendanceScore', e.target.value)}
                           onBlur={e => saveStudentGrade(g.student.id, 'attendanceScore', e.target.value)}
                         />
-                        <span className="text-[10px] text-muted-foreground font-mono">
-                          {rec.attendanceScore !== null && rec.attendanceScore !== undefined ? 'Override' : 'Calculated'}
-                        </span>
+                        {rec.attendanceScore !== null && rec.attendanceScore !== undefined ? (
+                          <span className="text-[10px] text-muted-foreground font-mono">Override</span>
+                        ) : (
+                          <Badge 
+                            variant="secondary" 
+                            className="text-[10px] font-mono cursor-pointer hover:bg-muted-foreground/20 px-1.5 py-0"
+                            onClick={() => setSelectedDetails({ studentId: g.student.id, type: 'attendance' })}
+                          >
+                            Calculated
+                          </Badge>
+                        )}
                       </div>
                     </td>
 
@@ -423,9 +447,17 @@ export function GradebookManager({
                           onChange={e => handleGradeChange(g.student.id, 'quizzesScore', e.target.value)}
                           onBlur={e => saveStudentGrade(g.student.id, 'quizzesScore', e.target.value)}
                         />
-                        <span className="text-[10px] text-muted-foreground font-mono">
-                          {rec.quizzesScore !== null && rec.quizzesScore !== undefined ? 'Override' : 'Calculated'}
-                        </span>
+                        {rec.quizzesScore !== null && rec.quizzesScore !== undefined ? (
+                          <span className="text-[10px] text-muted-foreground font-mono">Override</span>
+                        ) : (
+                          <Badge 
+                            variant="secondary" 
+                            className="text-[10px] font-mono cursor-pointer hover:bg-muted-foreground/20 px-1.5 py-0"
+                            onClick={() => setSelectedDetails({ studentId: g.student.id, type: 'quizzes' })}
+                          >
+                            Calculated
+                          </Badge>
+                        )}
                       </div>
                     </td>
 
@@ -548,6 +580,96 @@ export function GradebookManager({
           </table>
         </div>
       </Card>
+
+      {/* Grade Details Sheet (Drawer) */}
+      <Sheet open={selectedDetails !== null} onOpenChange={(open) => {
+        if (!open) setSelectedDetails(null)
+      }}>
+        <SheetContent side="right" className="w-[400px] sm:w-[540px] overflow-y-auto">
+          <SheetHeader className="mb-6">
+            <SheetTitle>
+              {selectedDetails?.type === 'quizzes' ? 'Quiz Breakdown' : 'Attendance Breakdown'}
+            </SheetTitle>
+            <SheetDescription>
+              {selectedStudent ? `Student: ${selectedStudent.name} (${selectedStudent.universityId})` : ''}
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="flex flex-col gap-4">
+            {selectedDetails?.type === 'quizzes' && (
+              <>
+                {!deployedActivities || deployedActivities.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-8">No quizzes have been deployed yet.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {deployedActivities.map(activity => {
+                      const submission = submissions.find(s => s.activityId === activity.id && s.userId === selectedDetails.studentId)
+                      return (
+                        <div key={activity.id} className="flex justify-between items-center p-3 border rounded-lg bg-card">
+                          <div>
+                            <p className="font-medium text-sm">{activity.template?.title || 'Unknown Quiz'}</p>
+                            <p className="text-xs text-muted-foreground">
+                              Deployed: {format(new Date(activity.createdAt || new Date()), 'MMM d, yyyy')}
+                            </p>
+                          </div>
+                          <div>
+                            {submission ? (
+                              <Badge className="bg-green-600 hover:bg-green-700 font-mono">
+                                {submission.score}%
+                              </Badge>
+                            ) : (
+                              <Badge variant="destructive" className="font-mono">
+                                Missing (0%)
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </>
+            )}
+
+            {selectedDetails?.type === 'attendance' && (
+              <>
+                {!sessions || sessions.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-8">No class sessions recorded yet.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {sessions.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).map(session => {
+                      const attendance = session.attendances?.find((a: any) => a.userId === selectedDetails.studentId)
+                      const status = attendance?.status || 'ABSENT'
+                      return (
+                        <div key={session.id} className="flex justify-between items-center p-3 border rounded-lg bg-card">
+                          <div>
+                            <p className="font-medium text-sm">Class Session</p>
+                            <p className="text-xs text-muted-foreground">
+                              {format(new Date(session.createdAt), 'MMM d, yyyy - h:mm a')}
+                            </p>
+                          </div>
+                          <div>
+                            <Badge 
+                              variant="outline"
+                              className={`font-semibold ${
+                                status === 'PRESENT' ? 'border-green-500 text-green-600 dark:text-green-400' :
+                                status === 'LATE' ? 'border-yellow-500 text-yellow-600 dark:text-yellow-400' :
+                                'border-red-500 text-red-600 dark:text-red-400'
+                              }`}
+                            >
+                              {status}
+                            </Badge>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }

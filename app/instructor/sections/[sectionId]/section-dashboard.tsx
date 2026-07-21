@@ -557,6 +557,7 @@ export function SectionDashboard({
             initialRecords={gradebookRecords}
             sessions={sessions}
             submissions={submissions}
+            deployedActivities={deployedActivities}
           />
         </TabsContent>
 
