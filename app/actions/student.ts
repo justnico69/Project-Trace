@@ -180,41 +180,44 @@ async function submitActivity(input: z.infer<typeof submitActivitySchema>, user:
   }
 
   const questions = activity.template.questions as any[];
-  let correctCount = 0;
-  let totalAutoGraded = 0;
+  let earnedScore = 0;
+  let totalMaxScore = 0;
+  let hasManualGrading = false;
 
   for (const q of questions) {
+    const qMax = typeof q.maxScore === 'number' ? q.maxScore : 1;
+    totalMaxScore += qMax;
+
     if (q.type === 'MCQ') {
-      totalAutoGraded++;
       const studentAnswer = input.answers[q.id];
       if (studentAnswer !== undefined && studentAnswer === q.correctIndex) {
-        correctCount++;
+        earnedScore += qMax;
       }
     } else if (q.type === 'PARSON') {
-      totalAutoGraded++;
-      const studentAnswer = input.answers[q.id]; // Expected array of lines
+      const studentAnswer = input.answers[q.id]; 
       if (Array.isArray(studentAnswer)) {
         const studentCode = studentAnswer.join('').replace(/\s+/g, '');
         const expectedCode = (q.correctCode || '').replace(/\s+/g, '');
         if (studentCode === expectedCode && expectedCode.length > 0) {
-          correctCount++;
+          earnedScore += qMax;
         }
       }
     } else if (q.type === 'DEBUG') {
-      totalAutoGraded++;
-      const studentAnswer = input.answers[q.id]; // Expected string code
+      const studentAnswer = input.answers[q.id];
       if (typeof studentAnswer === 'string') {
-        const studentClean = studentAnswer.replace(/\\s+/g, '');
-        const expectedClean = (q.correctedCode || '').replace(/\\s+/g, '');
+        const studentClean = studentAnswer.replace(/\s+/g, '');
+        const expectedClean = (q.correctedCode || '').replace(/\s+/g, '');
         if (studentClean === expectedClean && expectedClean.length > 0) {
-          correctCount++;
+          earnedScore += qMax;
         }
       }
+    } else if (q.type === 'ESSAY') {
+      hasManualGrading = true;
+      // Essay contributes to totalMaxScore, but yields 0 earnedScore initially until manually graded.
     }
-    // ESSAY questions are manually graded, they do not contribute to auto-grade total
   }
 
-  const score = totalAutoGraded > 0 ? (correctCount / totalAutoGraded) * 100 : 0;
+  const score = totalMaxScore > 0 ? (earnedScore / totalMaxScore) * 100 : 0;
 
   const submission = await prisma.submission.create({
     data: {
@@ -268,7 +271,10 @@ async function submitActivity(input: z.infer<typeof submitActivitySchema>, user:
     console.error('Error auto-marking quiz attendance:', err);
   }
 
-  return { score, submissionId: submission.id };
+  return { 
+    score: hasManualGrading ? null : score, 
+    submissionId: submission.id 
+  };
 }
 
 export const submitActivityAction = createSafeAction(

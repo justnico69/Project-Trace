@@ -606,6 +606,37 @@ async function startClassSession(
 ) {
   await requireSectionOwnership(input.sectionId, _user);
 
+  if (input.attendanceMode === 'ROLL_CALL_AND_QUIZ' || input.attendanceMode === 'QUIZ_ONLY') {
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+
+    const deployedQuizToday = await prisma.sectionActivity.findFirst({
+      where: {
+        sectionId: input.sectionId,
+        OR: [
+          {
+            createdAt: {
+              gte: todayStart,
+              lte: todayEnd,
+            }
+          },
+          {
+            scheduledOpenAt: {
+              gte: todayStart,
+              lte: todayEnd,
+            }
+          }
+        ]
+      }
+    });
+
+    if (!deployedQuizToday) {
+      throw new ActionError('You must deploy an active quiz for today before starting a session with this attendance mode.');
+    }
+  }
+
   // First, deactivate any currently active sessions for this section
   await prisma.classSession.updateMany({
     where: { sectionId: input.sectionId, isActive: true },

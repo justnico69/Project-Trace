@@ -114,7 +114,13 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
   const [currentQuestionIndex, setCurrentQuestionIndex] = React.useState(0)
   const timingMode = template.timingMode || 'none'
   const [typeTimeRemaining, setTypeTimeRemaining] = React.useState<Record<string, number>>(template.typeTimers || {})
-  const [questionTimeRemaining, setQuestionTimeRemaining] = React.useState<number>(0)
+  const [questionTimeRemaining, setQuestionTimeRemaining] = React.useState<Record<string, number>>(() => {
+    const qMap: Record<string, number> = {}
+    questions.forEach(q => {
+      qMap[q.id] = q.duration || 60
+    })
+    return qMap
+  })
   
   const typeTimeRemainingRef = React.useRef(typeTimeRemaining)
   const questionTimeRemainingRef = React.useRef(questionTimeRemaining)
@@ -174,13 +180,6 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
     }
   }, [startConfirmed])
 
-  // Timer Initialization for per_question
-  React.useEffect(() => {
-    if (timingMode === 'per_question' && currentQuestion) {
-      setQuestionTimeRemaining(currentQuestion.duration || 60)
-    }
-  }, [currentQuestionIndex, timingMode, currentQuestion])
-
   // Timer Countdown Effect
   const handleNextOrSubmitRef = React.useRef<() => void>(() => {})
   React.useEffect(() => {
@@ -200,12 +199,12 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
           setTypeTimeRemaining(prev => ({ ...prev, [currentQuestion.type]: currentLeft - 1 }))
         }
       } else if (timingMode === 'per_question') {
-        const currentLeft = questionTimeRemainingRef.current
+        const currentLeft = questionTimeRemainingRef.current[currentQuestion.id] ?? (currentQuestion.duration || 60)
         if (currentLeft <= 1) {
           handleNextOrSubmitRef.current()
-          setQuestionTimeRemaining(0)
+          setQuestionTimeRemaining(prev => ({ ...prev, [currentQuestion.id]: 0 }))
         } else {
-          setQuestionTimeRemaining(prev => prev - 1)
+          setQuestionTimeRemaining(prev => ({ ...prev, [currentQuestion.id]: currentLeft - 1 }))
         }
       }
     }, 1000)
@@ -339,6 +338,22 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
     }
   }
 
+  function handlePreviousQuestion() {
+    if (currentQuestionIndex > 0) {
+      setCurrentQuestionIndex(prev => prev - 1)
+    }
+  }
+
+  function isQuestionAnswered(q: Question): boolean {
+    const ans = answers[q.id]
+    if (ans === undefined || ans === null || ans === '') return false
+    if (q.type === 'MCQ') return typeof ans === 'number'
+    if (q.type === 'ESSAY') return typeof ans === 'string' && ans.trim().length > 0
+    if (q.type === 'DEBUG') return typeof ans === 'string' && ans !== q.buggyCode
+    if (q.type === 'PARSON') return Array.isArray(ans) && ans.length > 0
+    return true
+  }
+
   if (!startConfirmed) {
     return (
       <div className="max-w-xl mx-auto my-12 border rounded-2xl bg-card shadow-lg overflow-hidden select-none">
@@ -417,16 +432,43 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
         <p className="text-muted-foreground">{template.description}</p>
       </div>
 
-      <div className="mb-6 flex justify-between items-center bg-card p-4 rounded-xl shadow-sm border">
-        <div>
-          <h2 className="text-lg font-semibold">Question {currentQuestionIndex + 1} of {questions.length}</h2>
-          <p className="text-sm text-muted-foreground">{PART_LABELS[currentQuestion.type]}</p>
+      <div className="mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-card p-4 rounded-xl shadow-sm border">
+        <div className="space-y-2.5 w-full sm:w-auto">
+          <div className="flex items-center gap-3">
+            <h2 className="text-lg font-semibold">Question {currentQuestionIndex + 1} of {questions.length}</h2>
+            <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-muted text-muted-foreground">{PART_LABELS[currentQuestion.type]}</span>
+          </div>
+
+          {/* Question Navigator Pills */}
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {questions.map((q, idx) => {
+              const answered = isQuestionAnswered(q)
+              const isCurrent = idx === currentQuestionIndex
+              return (
+                <button
+                  key={q.id}
+                  type="button"
+                  onClick={() => setCurrentQuestionIndex(idx)}
+                  className={`size-7 rounded-md text-xs font-semibold transition-all flex items-center justify-center ${
+                    isCurrent
+                      ? 'bg-primary text-primary-foreground ring-2 ring-primary ring-offset-2'
+                      : answered
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25'
+                      : 'bg-muted/60 text-muted-foreground border hover:bg-muted'
+                  }`}
+                  title={`Question ${idx + 1} (${answered ? 'Answered' : 'Unanswered'})`}
+                >
+                  {idx + 1}
+                </button>
+              )
+            })}
+          </div>
         </div>
         
         {timingMode !== 'none' && (
-          <div className="flex items-center gap-2 bg-red-50 text-red-600 px-4 py-2 rounded-lg font-mono font-bold text-xl border border-red-100">
+          <div className="flex items-center gap-2 bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400 px-4 py-2 rounded-lg font-mono font-bold text-xl border border-red-100 dark:border-red-900/30 shrink-0">
             <ClockIcon className="size-5" />
-            {timingMode === 'per_type' ? formatTime(typeTimeRemaining[currentQuestion.type] || 0) : formatTime(questionTimeRemaining)}
+            {timingMode === 'per_type' ? formatTime(typeTimeRemaining[currentQuestion.type] || 0) : formatTime(questionTimeRemaining[currentQuestion.id] ?? (currentQuestion.duration || 60))}
           </div>
         )}
       </div>
@@ -516,10 +558,33 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
         </div>
       </div>
 
-      <div className="pt-4 flex justify-end sticky bottom-8">
-        <Button onClick={handleNextOrSubmit} disabled={isSubmitting} size="lg" className="shadow-lg min-w-32">
-          {currentQuestionIndex < questions.length - 1 ? 'Next Question' : (isSubmitting ? 'Submitting...' : 'Submit Quiz')}
+      <div className="pt-4 flex justify-between items-center sticky bottom-8">
+        <Button 
+          variant="outline" 
+          onClick={handlePreviousQuestion} 
+          disabled={currentQuestionIndex === 0 || isSubmitting} 
+          size="lg"
+          className="shadow-md bg-background"
+        >
+          Previous Question
         </Button>
+
+        <div className="flex items-center gap-2">
+          {currentQuestionIndex < questions.length - 1 && (
+            <Button
+              variant="outline"
+              onClick={handleSubmit}
+              disabled={isSubmitting}
+              size="lg"
+              className="shadow-md text-muted-foreground hover:text-foreground bg-background"
+            >
+              Finish & Submit
+            </Button>
+          )}
+          <Button onClick={handleNextOrSubmit} disabled={isSubmitting} size="lg" className="shadow-lg min-w-32">
+            {currentQuestionIndex < questions.length - 1 ? 'Next Question' : (isSubmitting ? 'Submitting...' : 'Submit Quiz')}
+          </Button>
+        </div>
       </div>
 
       <Dialog open={focusLost && !showResultModal}>

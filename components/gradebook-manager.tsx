@@ -495,8 +495,8 @@ export function GradebookManager({
             <thead className="border-b bg-muted/40 text-xs font-semibold text-foreground uppercase tracking-wider">
               <tr>
                 <th className="p-4 min-w-[200px] border-r">Student</th>
-                <th className="p-4 text-center border-r min-w-[100px]">Attendance %</th>
-                <th className="p-4 text-center border-r min-w-[100px]">Quizzes %</th>
+                <th className="p-4 text-center border-r min-w-[120px]">Overall Attendance</th>
+                <th className="p-4 text-center border-r min-w-[120px]">Overall Quizzes</th>
                 
                 {/* Midterm custom columns */}
                 {midtermColumns.map(col => (
@@ -557,10 +557,10 @@ export function GradebookManager({
                     >
                       <TooltipProvider>
                         <Tooltip>
-                          <TooltipTrigger asChild>
+                          <TooltipTrigger>
                             <div className="flex flex-col items-center gap-1">
                               <div className="w-16 h-8 text-center text-xs font-mono font-medium rounded-md border border-input bg-background flex items-center justify-center shadow-2xs group-hover:border-primary/60 group-hover:text-primary transition-colors">
-                                {rec.attendanceScore !== null && rec.attendanceScore !== undefined ? rec.attendanceScore : Math.round(g.attendanceVal)}
+                                {rec.attendanceScore !== null && rec.attendanceScore !== undefined ? `${rec.attendanceScore}%` : `${Math.round(g.attendanceVal)}%`}
                               </div>
                               {rec.attendanceScore !== null && rec.attendanceScore !== undefined && (
                                 <span className="text-[10px] text-amber-600 dark:text-amber-400 font-mono font-medium">Override</span>
@@ -581,10 +581,10 @@ export function GradebookManager({
                     >
                       <TooltipProvider>
                         <Tooltip>
-                          <TooltipTrigger asChild>
+                          <TooltipTrigger>
                             <div className="flex flex-col items-center gap-1">
                               <div className="w-16 h-8 text-center text-xs font-mono font-medium rounded-md border border-input bg-background flex items-center justify-center shadow-2xs group-hover:border-primary/60 group-hover:text-primary transition-colors">
-                                {rec.quizzesScore !== null && rec.quizzesScore !== undefined ? rec.quizzesScore : Math.round(g.quizzesVal)}
+                                {rec.quizzesScore !== null && rec.quizzesScore !== undefined ? `${rec.quizzesScore}%` : `${Math.round(g.quizzesVal)}%`}
                               </div>
                               {rec.quizzesScore !== null && rec.quizzesScore !== undefined && (
                                 <span className="text-[10px] text-amber-600 dark:text-amber-400 font-mono font-medium">Override</span>
