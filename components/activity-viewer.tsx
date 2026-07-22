@@ -570,7 +570,7 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
         </Button>
 
         <div className="flex items-center gap-2">
-          {currentQuestionIndex < questions.length - 1 && (
+          {currentQuestionIndex < questions.length - 1 && questions.every(isQuestionAnswered) && (
             <Button
               variant="outline"
               onClick={handleSubmit}

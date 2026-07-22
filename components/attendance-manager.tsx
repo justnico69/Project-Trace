@@ -708,13 +708,20 @@ export function AttendanceManager({ sectionId, sectionName, courseTitle }: Atten
                         </td>
                       )}
                       <td className="px-6 py-3.5 text-center">
-                        <Badge variant="secondary" className={`text-xs ${
-                          a.status === 'PRESENT' ? 'bg-green-100 text-green-800' :
-                          a.status === 'LATE' ? 'bg-amber-100 text-amber-800' :
-                          'bg-red-100 text-red-800'
-                        }`}>
-                          {a.status}
-                        </Badge>
+                        <div className="flex flex-col items-center gap-1">
+                          <Badge variant="secondary" className={`text-xs ${
+                            a.status === 'PRESENT' ? 'bg-green-100 text-green-800' :
+                            a.status === 'LATE' ? 'bg-amber-100 text-amber-800' :
+                            'bg-red-100 text-red-800'
+                          }`}>
+                            {a.status}
+                          </Badge>
+                          {a.status === 'PRESENT' && session.attendanceMode === 'ROLL_CALL_AND_QUIZ' && !a.quizSubmit && (
+                            <span className="text-[10px] flex items-center gap-1 text-amber-600 font-medium">
+                              <AlertTriangleIcon className="size-3" /> Missing Quiz
+                            </span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -894,7 +901,7 @@ export function AttendanceManager({ sectionId, sectionName, courseTitle }: Atten
                         )}
 
                         <td className="px-6 py-3.5 text-center">
-                          <div className="flex items-center justify-center">
+                          <div className="flex flex-col items-center gap-1">
                             <select
                               className={`h-8 w-28 rounded-md border bg-transparent px-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50 ${
                                 a.status === 'PRESENT' ? 'border-green-300 text-green-700 bg-green-50/10' :
@@ -909,6 +916,11 @@ export function AttendanceManager({ sectionId, sectionName, courseTitle }: Atten
                               <option value="LATE">LATE</option>
                               <option value="ABSENT">ABSENT</option>
                             </select>
+                            {a.status === 'PRESENT' && session.attendanceMode === 'ROLL_CALL_AND_QUIZ' && !a.quizSubmit && (
+                              <span className="text-[10px] flex items-center gap-1 text-amber-600 font-medium">
+                                <AlertTriangleIcon className="size-3" /> Missing Quiz
+                              </span>
+                            )}
                           </div>
                         </td>
                       </tr>
