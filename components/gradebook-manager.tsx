@@ -13,7 +13,7 @@ import {
   saveGradebookScoreAction 
 } from '@/app/actions/gradebook'
 import { toast } from 'sonner'
-import { Settings2Icon, SaveIcon, CalculatorIcon, AlertTriangleIcon, PlusIcon, XIcon } from 'lucide-react'
+import { Settings2Icon, SaveIcon, CalculatorIcon, AlertTriangleIcon, PlusIcon, XIcon, UserCheckIcon, BookOpenIcon } from 'lucide-react'
 import {
   Sheet,
   SheetContent,
@@ -29,6 +29,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
 import { format } from 'date-fns'
 import { useRouter } from 'next/navigation'
 
@@ -545,68 +551,77 @@ export function GradebookManager({
                     </td>
 
                     {/* Attendance (Manual Override / Calculated) */}
-                    <td className="p-3 border-r text-center align-middle">
-                      <div className="flex flex-col items-center gap-1.5">
-                        <Input
-                          type="number"
-                          placeholder={Math.round(g.attendanceVal).toString()}
-                          value={rec.attendanceScore ?? ''}
-                          className="w-16 h-8 text-center text-xs p-1"
-                          onChange={e => handleRecordChange(g.student.id, 'attendanceScore', e.target.value)}
-                          onBlur={e => saveRecordOnBlur(g.student.id, 'attendanceScore', e.target.value)}
-                        />
-                        {rec.attendanceScore !== null && rec.attendanceScore !== undefined ? (
-                          <span className="text-[10px] text-muted-foreground font-mono">Override</span>
-                        ) : (
-                          <Badge 
-                            variant="secondary" 
-                            className="text-[10px] font-mono cursor-pointer hover:bg-muted-foreground/20 px-1.5 py-0"
-                            onClick={() => setSelectedDetails({ studentId: g.student.id, type: 'attendance' })}
-                          >
-                            Calculated
-                          </Badge>
-                        )}
-                      </div>
+                    <td 
+                      className="p-3 border-r text-center align-middle cursor-pointer hover:bg-muted/30 transition-colors group"
+                      onClick={() => setSelectedDetails({ studentId: g.student.id, type: 'attendance' })}
+                    >
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <div className="flex flex-col items-center gap-1">
+                              <div className="w-16 h-8 text-center text-xs font-mono font-medium rounded-md border border-input bg-background flex items-center justify-center shadow-2xs group-hover:border-primary/60 group-hover:text-primary transition-colors">
+                                {rec.attendanceScore !== null && rec.attendanceScore !== undefined ? rec.attendanceScore : Math.round(g.attendanceVal)}
+                              </div>
+                              {rec.attendanceScore !== null && rec.attendanceScore !== undefined && (
+                                <span className="text-[10px] text-amber-600 dark:text-amber-400 font-mono font-medium">Override</span>
+                              )}
+                            </div>
+                          </TooltipTrigger>
+                          <TooltipContent side="top">
+                            History of Attendance
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
                     </td>
 
                     {/* Quizzes (Manual Override / Calculated) */}
-                    <td className="p-3 border-r text-center align-middle">
-                      <div className="flex flex-col items-center gap-1.5">
-                        <Input
-                          type="number"
-                          placeholder={Math.round(g.quizzesVal).toString()}
-                          value={rec.quizzesScore ?? ''}
-                          className="w-16 h-8 text-center text-xs p-1"
-                          onChange={e => handleRecordChange(g.student.id, 'quizzesScore', e.target.value)}
-                          onBlur={e => saveRecordOnBlur(g.student.id, 'quizzesScore', e.target.value)}
-                        />
-                        {rec.quizzesScore !== null && rec.quizzesScore !== undefined ? (
-                          <span className="text-[10px] text-muted-foreground font-mono">Override</span>
-                        ) : (
-                          <Badge 
-                            variant="secondary" 
-                            className="text-[10px] font-mono cursor-pointer hover:bg-muted-foreground/20 px-1.5 py-0"
-                            onClick={() => setSelectedDetails({ studentId: g.student.id, type: 'quizzes' })}
-                          >
-                            Calculated
-                          </Badge>
-                        )}
-                      </div>
+                    <td 
+                      className="p-3 border-r text-center align-middle cursor-pointer hover:bg-muted/30 transition-colors group"
+                      onClick={() => setSelectedDetails({ studentId: g.student.id, type: 'quizzes' })}
+                    >
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <div className="flex flex-col items-center gap-1">
+                              <div className="w-16 h-8 text-center text-xs font-mono font-medium rounded-md border border-input bg-background flex items-center justify-center shadow-2xs group-hover:border-primary/60 group-hover:text-primary transition-colors">
+                                {rec.quizzesScore !== null && rec.quizzesScore !== undefined ? rec.quizzesScore : Math.round(g.quizzesVal)}
+                              </div>
+                              {rec.quizzesScore !== null && rec.quizzesScore !== undefined && (
+                                <span className="text-[10px] text-amber-600 dark:text-amber-400 font-mono font-medium">Override</span>
+                              )}
+                            </div>
+                          </TooltipTrigger>
+                          <TooltipContent side="top">
+                            History of Quizzes
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
                     </td>
 
                     {/* Midterm Custom Columns Cells */}
                     {midtermColumns.map(col => {
                       const scoreVal = g.columnScores[col.id];
+                      const isMappedToQuiz = deployedActivities.some(act => act.gradebookColumnId === col.id)
+
                       return (
                         <td key={col.id} className="p-3 border-r text-center bg-muted/5 align-middle">
-                          <Input
-                            type="number"
-                            placeholder={`/${col.maxScore}`}
-                            value={scoreVal ?? ''}
-                            className={`w-16 h-8 text-center text-xs mx-auto ${getDynamicScoreStyle(scoreVal, col.maxScore)}`}
-                            onChange={e => handleScoreChangeLocal(g.student.id, col.id, e.target.value)}
-                            onBlur={e => saveScoreOnBlur(g.student.id, col.id, e.target.value)}
-                          />
+                          {isMappedToQuiz ? (
+                            <div 
+                              className={`w-16 h-8 text-center text-xs font-mono font-semibold mx-auto flex items-center justify-center rounded-md border bg-muted/30 cursor-not-allowed ${getDynamicScoreStyle(scoreVal, col.maxScore)}`}
+                              title="Score calculated automatically from quiz answers (Read-only)"
+                            >
+                              {scoreVal !== null && scoreVal !== undefined ? scoreVal : `/${col.maxScore}`}
+                            </div>
+                          ) : (
+                            <Input
+                              type="number"
+                              placeholder={`/${col.maxScore}`}
+                              value={scoreVal ?? ''}
+                              className={`w-16 h-8 text-center text-xs mx-auto ${getDynamicScoreStyle(scoreVal, col.maxScore)}`}
+                              onChange={e => handleScoreChangeLocal(g.student.id, col.id, e.target.value)}
+                              onBlur={e => saveScoreOnBlur(g.student.id, col.id, e.target.value)}
+                            />
+                          )}
                         </td>
                       )
                     })}
@@ -627,16 +642,27 @@ export function GradebookManager({
                     {/* Final Custom Columns Cells */}
                     {finalColumns.map(col => {
                       const scoreVal = g.columnScores[col.id];
+                      const isMappedToQuiz = deployedActivities.some(act => act.gradebookColumnId === col.id)
+
                       return (
                         <td key={col.id} className="p-3 border-r text-center bg-blue-500/5 align-middle">
-                          <Input
-                            type="number"
-                            placeholder={`/${col.maxScore}`}
-                            value={scoreVal ?? ''}
-                            className={`w-16 h-8 text-center text-xs mx-auto ${getDynamicScoreStyle(scoreVal, col.maxScore)}`}
-                            onChange={e => handleScoreChangeLocal(g.student.id, col.id, e.target.value)}
-                            onBlur={e => saveScoreOnBlur(g.student.id, col.id, e.target.value)}
-                          />
+                          {isMappedToQuiz ? (
+                            <div 
+                              className={`w-16 h-8 text-center text-xs font-mono font-semibold mx-auto flex items-center justify-center rounded-md border bg-muted/30 cursor-not-allowed ${getDynamicScoreStyle(scoreVal, col.maxScore)}`}
+                              title="Score calculated automatically from quiz answers (Read-only)"
+                            >
+                              {scoreVal !== null && scoreVal !== undefined ? scoreVal : `/${col.maxScore}`}
+                            </div>
+                          ) : (
+                            <Input
+                              type="number"
+                              placeholder={`/${col.maxScore}`}
+                              value={scoreVal ?? ''}
+                              className={`w-16 h-8 text-center text-xs mx-auto ${getDynamicScoreStyle(scoreVal, col.maxScore)}`}
+                              onChange={e => handleScoreChangeLocal(g.student.id, col.id, e.target.value)}
+                              onBlur={e => saveScoreOnBlur(g.student.id, col.id, e.target.value)}
+                            />
+                          )}
                         </td>
                       )
                     })}
@@ -671,7 +697,7 @@ export function GradebookManager({
         <SheetContent side="right" className="w-[400px] sm:w-[540px] overflow-y-auto">
           <SheetHeader className="mb-6">
             <SheetTitle>
-              {selectedDetails?.type === 'quizzes' ? 'Quiz Breakdown' : 'Attendance Breakdown'}
+              {selectedDetails?.type === 'quizzes' ? 'History of Quizzes' : 'History of Attendance'}
             </SheetTitle>
             <SheetDescription>
               {selectedStudent ? `Student: ${selectedStudent.name} (${selectedStudent.universityId})` : ''}

@@ -41,7 +41,6 @@ export function calculateStudentGrade(
   }
 
   // 2. Quizzes Calculation (Auto or Override)
-  // Filter out submissions for quizzes mapped to a dynamic column
   const customColumnActivityIds = new Set(
     deployedActivities
       .filter(act => act.gradebookColumnId !== null && act.gradebookColumnId !== undefined)
@@ -52,12 +51,31 @@ export function calculateStudentGrade(
   if (record.quizzesScore !== undefined && record.quizzesScore !== null) {
     quizzesVal = record.quizzesScore
   } else {
-    const studentSubs = submissions?.filter(
-      (sub) => sub.userId === student.id && !customColumnActivityIds.has(sub.activityId)
-    ) || []
-    if (studentSubs.length > 0) {
-      const totalScore = studentSubs.reduce((acc, sub) => acc + sub.score, 0)
-      quizzesVal = totalScore / studentSubs.length
+    // Get all general (unmapped) deployed activities for this section
+    const unmappedActivities = deployedActivities.filter(
+      act => act.gradebookColumnId === null || act.gradebookColumnId === undefined
+    )
+
+    if (unmappedActivities.length > 0) {
+      let totalPctSum = 0
+      unmappedActivities.forEach((act) => {
+        const sub = submissions?.find((s) => s.activityId === act.id && s.userId === student.id)
+        if (sub) {
+          totalPctSum += sub.score
+        } else {
+          totalPctSum += 0 // Missing quiz counts as 0
+        }
+      })
+      quizzesVal = totalPctSum / unmappedActivities.length
+    } else {
+      // Fallback if deployedActivities is not provided
+      const studentSubs = submissions?.filter(
+        (sub) => sub.userId === student.id && !customColumnActivityIds.has(sub.activityId)
+      ) || []
+      if (studentSubs.length > 0) {
+        const totalScore = studentSubs.reduce((acc, sub) => acc + sub.score, 0)
+        quizzesVal = totalScore / studentSubs.length
+      }
     }
   }
 

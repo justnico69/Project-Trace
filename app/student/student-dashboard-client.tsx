@@ -53,6 +53,11 @@ export function StudentDashboardClient({
         {/* Dynamic Header Banner */}
         <div className="relative overflow-hidden border-b border-border/50 bg-gradient-to-r from-blue-50/50 via-white to-transparent px-4 py-6 lg:px-6 dark:from-blue-950/10 dark:via-zinc-900/50 dark:to-transparent">
           <div className="relative z-10 flex flex-col gap-1.5">
+            <span className="text-xs font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+              {activeTab === 'quizzes' && "Quizzes"}
+              {activeTab === 'calendar' && "Calendar"}
+              {activeTab === 'grades' && "Grades"}
+            </span>
             <h1 className="text-3xl font-extrabold tracking-tight text-foreground">
               Hello, {user.name.split(' ')[0]}
             </h1>
