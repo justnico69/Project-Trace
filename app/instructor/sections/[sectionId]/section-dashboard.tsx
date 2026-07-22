@@ -478,6 +478,13 @@ export function SectionDashboard({
                 ))}
               </select>
               <select 
+                id="period-select"
+                className="w-32 h-10 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <option value="MIDTERM">Midterm</option>
+                <option value="FINAL">Final</option>
+              </select>
+              <select 
                 id="column-select"
                 className="flex-1 min-w-[200px] h-10 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
@@ -490,12 +497,14 @@ export function SectionDashboard({
                 onClick={async () => {
                   const select = document.getElementById('template-select') as HTMLSelectElement;
                   const colSelect = document.getElementById('column-select') as HTMLSelectElement;
+                  const periodSelect = document.getElementById('period-select') as HTMLSelectElement;
                   if (!select.value) return;
                   setIsProcessing(true);
                   const res = await deployTemplateAction({ 
                     sectionId: section.id, 
                     templateId: select.value, 
-                    gradebookColumnId: colSelect.value || null 
+                    gradebookColumnId: colSelect.value || null,
+                    period: (periodSelect.value as 'MIDTERM' | 'FINAL') || 'MIDTERM'
                   });
                   if (res.success) {
                     toast.success('Template deployed!');

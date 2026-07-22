@@ -144,6 +144,7 @@ const deployTemplateSchema = z.object({
   sectionId: z.string().uuid(),
   templateId: z.string().uuid(),
   gradebookColumnId: z.string().uuid().optional().nullable(),
+  period: z.enum(['MIDTERM', 'FINAL']).default('MIDTERM'),
 });
 
 async function deployTemplate(
@@ -170,6 +171,7 @@ async function deployTemplate(
       templateId: input.templateId,
       isActive: true, // Default to active when deployed
       gradebookColumnId: input.gradebookColumnId || null,
+      period: input.period,
     },
   });
 

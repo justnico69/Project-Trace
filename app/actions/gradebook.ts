@@ -12,8 +12,11 @@ import { requireSectionOwnership } from '@/lib/auth/ownership';
 const saveGradebookRecordSchema = z.object({
   sectionId: z.string(),
   studentId: z.string(),
-  attendanceScore: z.number().min(0).max(100).nullable().optional(),
-  quizzesScore: z.number().min(0).max(100).nullable().optional(),
+  midtermAttendanceScore: z.number().min(0).max(100).nullable().optional(),
+  midtermQuizzesScore: z.number().min(0).max(100).nullable().optional(),
+  finalAttendanceScore: z.number().min(0).max(100).nullable().optional(),
+  finalQuizzesScore: z.number().min(0).max(100).nullable().optional(),
+  finalGradeOverride: z.string().nullable().optional(),
 });
 
 async function saveGradebookRecord(input: z.infer<typeof saveGradebookRecordSchema>, _user: any) {
@@ -69,6 +72,7 @@ const updateGradebookSettingsSchema = z.object({
   finalAttendanceWeight: z.number().min(0).max(100),
   midtermContributionWeight: z.number().min(0).max(100),
   finalContributionWeight: z.number().min(0).max(100),
+  finalExamType: z.enum(['COMPREHENSIVE', 'NON_COMPREHENSIVE']).optional(),
 });
 
 async function updateGradebookSettings(input: z.infer<typeof updateGradebookSettingsSchema>, _user: any) {

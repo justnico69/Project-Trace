@@ -105,6 +105,7 @@ model SectionActivity {
   templateId        String
   isActive          Boolean   @default(false)
   openMode          String    @default("manual") // "manual" | "auto"
+  period            String    @default("MIDTERM") // "MIDTERM" | "FINAL"
   scheduledOpenAt   DateTime?
   scheduledCloseAt  DateTime?
   latePenalty       Float     @default(0) // Percentage penalty (e.g. 10.5 for 10.5%)
@@ -150,6 +151,7 @@ model ClassSession {
   sectionId      String
   code           String // 4-digit verification code for attendance
   attendanceMode String    @default("ROLL_CALL_AND_QUIZ") // "ROLL_CALL_AND_QUIZ" | "ROLL_CALL_ONLY" | "QUIZ_ONLY"
+  period         String    @default("MIDTERM") // "MIDTERM" | "FINAL"
   isActive       Boolean   @default(true)
   duration       Int? // in minutes (null = open-ended)
   expiresAt      DateTime? // computed from duration
@@ -206,6 +208,8 @@ model HourLog {
 model GradebookSettings {
   id                      String @id @default(uuid())
   sectionId               String @unique
+  finalExamType           String @default("COMPREHENSIVE") // "COMPREHENSIVE" | "NON_COMPREHENSIVE"
+  
   // Midterm Weighting (out of 100%)
   midtermQuizzesWeight    Float  @default(20.0)
   midtermAttendanceWeight Float  @default(10.0)
@@ -222,13 +226,16 @@ model GradebookSettings {
 }
 
 model GradebookRecord {
-  id              String   @id @default(uuid())
-  sectionId       String
-  studentId       String
-  attendanceScore Float? // Manual override percentage
-  quizzesScore    Float? // Manual override percentage
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id                     String   @id @default(uuid())
+  sectionId              String
+  studentId              String
+  midtermAttendanceScore Float? // Manual override percentage
+  midtermQuizzesScore    Float? // Manual override percentage
+  finalAttendanceScore   Float? // Manual override percentage
+  finalQuizzesScore      Float? // Manual override percentage
+  finalGradeOverride     String? // "INC", "5.00", etc.
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
 
   section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
   student User    @relation(fields: [studentId], references: [id], onDelete: Cascade)

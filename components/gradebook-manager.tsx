@@ -92,7 +92,7 @@ export function GradebookManager({
 
   const [savingStudents, setSavingStudents] = useState<Record<string, boolean>>({})
   const [isSavingSettings, setIsSavingSettings] = useState(false)
-  const [selectedDetails, setSelectedDetails] = useState<{ studentId: string; type: 'attendance' | 'quizzes' } | null>(null)
+  const [selectedDetails, setSelectedDetails] = useState<{ studentId: string; type: 'attendance' | 'quizzes'; period: 'MIDTERM' | 'FINAL' } | null>(null)
 
   // Add Column Modal State
   const [addColumnOpen, setAddColumnOpen] = useState(false)
@@ -251,7 +251,7 @@ export function GradebookManager({
   }, [students, records, sessions, submissions, settings, columns, scores, deployedActivities])
 
   // Local record changes (Overrides for default columns)
-  const handleRecordChange = (studentId: string, field: 'attendanceScore' | 'quizzesScore', value: string) => {
+  const handleRecordChange = (studentId: string, field: 'midtermAttendanceScore' | 'midtermQuizzesScore' | 'finalAttendanceScore' | 'finalQuizzesScore', value: string) => {
     const numValue = value === '' ? null : Math.max(0, Math.min(100, parseFloat(value) || 0))
     setRecords((prev) => {
       const studentRec = prev[studentId] || {}
@@ -265,7 +265,7 @@ export function GradebookManager({
     })
   }
 
-  const saveRecordOnBlur = async (studentId: string, field: 'attendanceScore' | 'quizzesScore', value: string) => {
+  const saveRecordOnBlur = async (studentId: string, field: 'midtermAttendanceScore' | 'midtermQuizzesScore' | 'finalAttendanceScore' | 'finalQuizzesScore', value: string) => {
     const numValue = value === '' ? null : Math.max(0, Math.min(100, parseFloat(value) || 0))
     setSavingStudents((prev) => ({ ...prev, [studentId]: true }))
     
@@ -469,6 +469,17 @@ export function GradebookManager({
                         onChange={e => handleSettingsChange('finalContributionWeight', e.target.value)} 
                       />
                     </div>
+                    <div className="col-span-2 mt-1">
+                      <label className="text-muted-foreground block mb-1">Final Exam Type</label>
+                      <select 
+                        className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-xs"
+                        value={settings.finalExamType || 'COMPREHENSIVE'}
+                        onChange={e => setSettings((prev: any) => ({ ...prev, finalExamType: e.target.value }))}
+                      >
+                        <option value="COMPREHENSIVE">Comprehensive (Cumulative)</option>
+                        <option value="NON_COMPREHENSIVE">Non-Comprehensive (Finals Only)</option>
+                      </select>
+                    </div>
                   </div>
                 </div>
 
@@ -495,8 +506,8 @@ export function GradebookManager({
             <thead className="border-b bg-muted/40 text-xs font-semibold text-foreground uppercase tracking-wider">
               <tr>
                 <th className="p-4 min-w-[200px] border-r">Student</th>
-                <th className="p-4 text-center border-r min-w-[120px]">Overall Attendance</th>
-                <th className="p-4 text-center border-r min-w-[120px]">Overall Quizzes</th>
+                <th className="p-4 text-center border-r min-w-[120px]">Midterm Attendance</th>
+                <th className="p-4 text-center border-r min-w-[120px]">Midterm Quizzes</th>
                 
                 {/* Midterm custom columns */}
                 {midtermColumns.map(col => (
@@ -517,6 +528,9 @@ export function GradebookManager({
                 
                 <th className="p-4 text-center border-r min-w-[120px] font-bold bg-green-500/5 text-green-700 dark:text-green-400">Midterm Grade</th>
                 
+                <th className="p-4 text-center border-r min-w-[120px]">Final Attendance</th>
+                <th className="p-4 text-center border-r min-w-[120px]">Final Quizzes</th>
+
                 {/* Final custom columns */}
                 {finalColumns.map(col => (
                   <th key={col.id} className="p-4 text-center border-r min-w-[120px] bg-blue-500/5 relative group">
@@ -553,22 +567,22 @@ export function GradebookManager({
                     {/* Attendance (Manual Override / Calculated) */}
                     <td 
                       className="p-3 border-r text-center align-middle cursor-pointer hover:bg-muted/30 transition-colors group"
-                      onClick={() => setSelectedDetails({ studentId: g.student.id, type: 'attendance' })}
+                      onClick={() => setSelectedDetails({ studentId: g.student.id, type: 'attendance', period: 'MIDTERM' })}
                     >
                       <TooltipProvider>
                         <Tooltip>
                           <TooltipTrigger>
                             <div className="flex flex-col items-center gap-1">
                               <div className="w-16 h-8 text-center text-xs font-mono font-medium rounded-md border border-input bg-background flex items-center justify-center shadow-2xs group-hover:border-primary/60 group-hover:text-primary transition-colors">
-                                {rec.attendanceScore !== null && rec.attendanceScore !== undefined ? `${rec.attendanceScore}%` : `${Math.round(g.attendanceVal)}%`}
+                                {rec.midtermAttendanceScore !== null && rec.midtermAttendanceScore !== undefined ? `${rec.midtermAttendanceScore}%` : `${Math.round(g.midtermAttendanceVal)}%`}
                               </div>
-                              {rec.attendanceScore !== null && rec.attendanceScore !== undefined && (
+                              {rec.midtermAttendanceScore !== null && rec.midtermAttendanceScore !== undefined && (
                                 <span className="text-[10px] text-amber-600 dark:text-amber-400 font-mono font-medium">Override</span>
                               )}
                             </div>
                           </TooltipTrigger>
                           <TooltipContent side="top">
-                            History of Attendance
+                            History of Midterm Attendance
                           </TooltipContent>
                         </Tooltip>
                       </TooltipProvider>
@@ -577,22 +591,22 @@ export function GradebookManager({
                     {/* Quizzes (Manual Override / Calculated) */}
                     <td 
                       className="p-3 border-r text-center align-middle cursor-pointer hover:bg-muted/30 transition-colors group"
-                      onClick={() => setSelectedDetails({ studentId: g.student.id, type: 'quizzes' })}
+                      onClick={() => setSelectedDetails({ studentId: g.student.id, type: 'quizzes', period: 'MIDTERM' })}
                     >
                       <TooltipProvider>
                         <Tooltip>
                           <TooltipTrigger>
                             <div className="flex flex-col items-center gap-1">
                               <div className="w-16 h-8 text-center text-xs font-mono font-medium rounded-md border border-input bg-background flex items-center justify-center shadow-2xs group-hover:border-primary/60 group-hover:text-primary transition-colors">
-                                {rec.quizzesScore !== null && rec.quizzesScore !== undefined ? `${rec.quizzesScore}%` : `${Math.round(g.quizzesVal)}%`}
+                                {rec.midtermQuizzesScore !== null && rec.midtermQuizzesScore !== undefined ? `${rec.midtermQuizzesScore}%` : `${Math.round(g.midtermQuizzesVal)}%`}
                               </div>
-                              {rec.quizzesScore !== null && rec.quizzesScore !== undefined && (
+                              {rec.midtermQuizzesScore !== null && rec.midtermQuizzesScore !== undefined && (
                                 <span className="text-[10px] text-amber-600 dark:text-amber-400 font-mono font-medium">Override</span>
                               )}
                             </div>
                           </TooltipTrigger>
                           <TooltipContent side="top">
-                            History of Quizzes
+                            History of Midterm Quizzes
                           </TooltipContent>
                         </Tooltip>
                       </TooltipProvider>
@@ -629,7 +643,7 @@ export function GradebookManager({
                     {/* Midterm Grade */}
                     <td className="p-4 border-r text-center align-middle bg-green-500/5">
                       {(() => {
-                        const ustp = getUSTPGrade(g.calculatedMidterm)
+                        const ustp = getUSTPGrade(g.calculatedMidterm, 'MIDTERM')
                         return (
                           <div className="flex flex-col items-center justify-center">
                             <span className={`font-mono text-base ${ustp.color}`}>{ustp.grade}</span>
@@ -637,6 +651,54 @@ export function GradebookManager({
                           </div>
                         )
                       })()}
+                    </td>
+
+                    {/* Final Attendance (Manual Override / Calculated) */}
+                    <td 
+                      className="p-3 border-r text-center align-middle cursor-pointer hover:bg-muted/30 transition-colors group"
+                      onClick={() => setSelectedDetails({ studentId: g.student.id, type: 'attendance', period: 'FINAL' })}
+                    >
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger>
+                            <div className="flex flex-col items-center gap-1">
+                              <div className="w-16 h-8 text-center text-xs font-mono font-medium rounded-md border border-input bg-background flex items-center justify-center shadow-2xs group-hover:border-primary/60 group-hover:text-primary transition-colors">
+                                {rec.finalAttendanceScore !== null && rec.finalAttendanceScore !== undefined ? `${rec.finalAttendanceScore}%` : `${Math.round(g.finalAttendanceVal)}%`}
+                              </div>
+                              {rec.finalAttendanceScore !== null && rec.finalAttendanceScore !== undefined && (
+                                <span className="text-[10px] text-amber-600 dark:text-amber-400 font-mono font-medium">Override</span>
+                              )}
+                            </div>
+                          </TooltipTrigger>
+                          <TooltipContent side="top">
+                            History of Final Attendance
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </td>
+
+                    {/* Final Quizzes (Manual Override / Calculated) */}
+                    <td 
+                      className="p-3 border-r text-center align-middle cursor-pointer hover:bg-muted/30 transition-colors group"
+                      onClick={() => setSelectedDetails({ studentId: g.student.id, type: 'quizzes', period: 'FINAL' })}
+                    >
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger>
+                            <div className="flex flex-col items-center gap-1">
+                              <div className="w-16 h-8 text-center text-xs font-mono font-medium rounded-md border border-input bg-background flex items-center justify-center shadow-2xs group-hover:border-primary/60 group-hover:text-primary transition-colors">
+                                {rec.finalQuizzesScore !== null && rec.finalQuizzesScore !== undefined ? `${rec.finalQuizzesScore}%` : `${Math.round(g.finalQuizzesVal)}%`}
+                              </div>
+                              {rec.finalQuizzesScore !== null && rec.finalQuizzesScore !== undefined && (
+                                <span className="text-[10px] text-amber-600 dark:text-amber-400 font-mono font-medium">Override</span>
+                              )}
+                            </div>
+                          </TooltipTrigger>
+                          <TooltipContent side="top">
+                            History of Final Quizzes
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
                     </td>
 
                     {/* Final Custom Columns Cells */}
@@ -670,7 +732,7 @@ export function GradebookManager({
                     {/* Final Grade */}
                     <td className="p-4 text-center align-middle bg-green-500/10 relative">
                       {(() => {
-                        const ustp = getUSTPGrade(g.calculatedOverallFinal)
+                        const ustp = getUSTPGrade(g.calculatedOverallFinal, 'FINAL')
                         return (
                           <div className="flex flex-col items-center justify-center font-mono">
                             <span className={`text-base ${ustp.color}`}>{ustp.grade}</span>
@@ -711,7 +773,9 @@ export function GradebookManager({
                   <p className="text-sm text-muted-foreground text-center py-8">No quizzes have been deployed yet.</p>
                 ) : (
                   <div className="space-y-3">
-                    {deployedActivities.map(activity => {
+                    {deployedActivities
+                      .filter(activity => activity.period === selectedDetails.period)
+                      .map(activity => {
                       const submission = submissions.find(s => s.activityId === activity.id && s.userId === selectedDetails.studentId)
                       
                       let totalQ = 10
@@ -770,7 +834,10 @@ export function GradebookManager({
                   <p className="text-sm text-muted-foreground text-center py-8">No class sessions recorded yet.</p>
                 ) : (
                   <div className="space-y-3">
-                    {sessions.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).map(session => {
+                    {sessions
+                      .filter(session => session.period === selectedDetails.period)
+                      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+                      .map(session => {
                       const attendance = session.attendances?.find((a: any) => a.userId === selectedDetails.studentId)
                       const status = attendance?.status || 'ABSENT'
                       return (

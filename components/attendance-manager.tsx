@@ -113,6 +113,7 @@ export function AttendanceManager({ sectionId, sectionName, courseTitle }: Atten
   // Form states
   const [showStartForm, setShowStartForm] = React.useState(false)
   const [mode, setMode] = React.useState<AttendanceMode>('ROLL_CALL_AND_QUIZ')
+  const [period, setPeriod] = React.useState<'MIDTERM'|'FINAL'>('MIDTERM')
   const [duration, setDuration] = React.useState<string>('30')
   const [customHours, setCustomHours] = React.useState<string>('0')
   const [customMinutes, setCustomMinutes] = React.useState<string>('45')
@@ -289,7 +290,8 @@ export function AttendanceManager({ sectionId, sectionName, courseTitle }: Atten
     const res = await startClassSessionAction({
       sectionId,
       duration: durVal,
-      attendanceMode: mode
+      attendanceMode: mode,
+      period: period
     })
     
     if (res.success) {

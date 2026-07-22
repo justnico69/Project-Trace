@@ -56,7 +56,7 @@ export function StudentGrades({
         sectionActivities
       )
       
-      const finalUSTP = getUSTPGrade(calc.calculatedOverallFinal)
+      const finalUSTP = getUSTPGrade(calc.calculatedOverallFinal, 'FINAL')
       
       // Separate custom columns by period
       const sectionMidtermColumns = sectionColumns.filter(c => c.period === 'MIDTERM')
@@ -106,11 +106,11 @@ export function StudentGrades({
                 <div className="space-y-1.5 text-sm flex-1 flex flex-col">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Attendance</span>
-                    <span className="font-medium">{Math.round(calc.attendanceVal)}%</span>
+                    <span className="font-medium">{Math.round(calc.midtermAttendanceVal)}%</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Quizzes</span>
-                    <span className="font-medium">{Math.round(calc.quizzesVal)}%</span>
+                    <span className="font-medium">{Math.round(calc.midtermQuizzesVal)}%</span>
                   </div>
                   
                   {/* Dynamic Midterm Columns */}
@@ -138,11 +138,11 @@ export function StudentGrades({
                 <div className="space-y-1.5 text-sm flex-1 flex flex-col">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Attendance</span>
-                    <span className="font-medium">{Math.round(calc.attendanceVal)}%</span>
+                    <span className="font-medium">{Math.round(calc.finalAttendanceVal)}%</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Quizzes</span>
-                    <span className="font-medium">{Math.round(calc.quizzesVal)}%</span>
+                    <span className="font-medium">{Math.round(calc.finalQuizzesVal)}%</span>
                   </div>
 
                   {/* Dynamic Final Columns */}

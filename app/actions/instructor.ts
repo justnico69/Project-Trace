@@ -598,6 +598,7 @@ const startClassSessionSchema = z.object({
   sectionId: z.string().uuid(),
   duration: z.number().nullable(), // minutes
   attendanceMode: z.enum(['ROLL_CALL_AND_QUIZ', 'ROLL_CALL_ONLY', 'QUIZ_ONLY']),
+  period: z.enum(['MIDTERM', 'FINAL']).default('MIDTERM'),
 });
 
 async function startClassSession(
@@ -653,6 +654,7 @@ async function startClassSession(
       sectionId: input.sectionId,
       code,
       attendanceMode: input.attendanceMode,
+      period: input.period,
       duration: input.duration,
       expiresAt,
       isActive: true,
