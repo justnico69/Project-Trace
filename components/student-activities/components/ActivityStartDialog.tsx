@@ -1,0 +1,78 @@
+import React from 'react'
+import { useRouter } from 'next/navigation'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { BookOpenIcon, AlertTriangleIcon, ArrowRightIcon } from 'lucide-react'
+
+interface ActivityStartDialogProps {
+  selectedActivity: any | null
+  onClose: () => void
+}
+
+export function ActivityStartDialog({
+  selectedActivity,
+  onClose,
+}: ActivityStartDialogProps) {
+  const router = useRouter()
+
+  if (!selectedActivity) return null
+
+  return (
+    <Dialog open={selectedActivity !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-[500px]">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-xl font-bold">
+            <BookOpenIcon className="size-5 text-indigo-500" />
+            Preparation Flashcard
+          </DialogTitle>
+          <DialogDescription>
+            Review study details and guidelines before launching the session.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="py-4 space-y-4">
+          <div className="bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/50 rounded-lg p-4 space-y-2">
+            <h4 className="font-semibold text-indigo-900 dark:text-indigo-300 text-sm uppercase tracking-wider">
+              Instructor Instructions & Notes
+            </h4>
+            <div className="text-sm text-indigo-950/80 dark:text-indigo-200/90 whitespace-pre-wrap leading-relaxed max-h-[220px] overflow-y-auto pr-1">
+              {selectedActivity.template?.flashcard || 
+                "No specific preparation notes have been provided by the instructor for this quiz. Prepare yourself and click start below when ready!"}
+            </div>
+          </div>
+
+          <div className="bg-amber-50/50 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/50 rounded-lg p-4 flex gap-3 items-start">
+            <AlertTriangleIcon className="size-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <h5 className="font-semibold text-amber-900 dark:text-amber-300 text-sm">
+                Secure Session Warning
+              </h5>
+              <p className="text-xs text-amber-800 dark:text-amber-400 leading-normal">
+                This quiz runs in a secure environment. Clicking start will lock your screen into **Fullscreen Mode**. Exiting fullscreen or swapping tabs will lock your exam and flag your submission for review.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter className="gap-2 sm:gap-0">
+          <Button 
+            variant="outline" 
+            onClick={onClose}
+          >
+            Cancel
+          </Button>
+          <Button 
+            className="bg-indigo-600 hover:bg-indigo-700 text-white"
+            onClick={() => {
+              const id = selectedActivity.id
+              onClose()
+              router.push(`/student/activity/${id}`)
+            }}
+          >
+            I am Ready, Start <ArrowRightIcon className="size-4 ml-1.5" />
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

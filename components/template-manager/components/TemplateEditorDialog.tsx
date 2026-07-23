@@ -1,0 +1,270 @@
+import React from 'react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
+import { PlusIcon, UploadIcon } from 'lucide-react'
+import { QuestionType, Question } from '../../template-manager'
+import { QuestionListEditor } from './QuestionListEditor'
+
+const PART_LABELS: Record<QuestionType, string> = {
+  MCQ: 'Multiple Choice',
+  PARSON: "Parson's Problem",
+  DEBUG: 'Debugging',
+  ESSAY: 'Essay',
+}
+
+interface TemplateEditorDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  editId: string | null
+  title: string
+  setTitle: (t: string) => void
+  week: number | ''
+  setWeek: (w: number | '') => void
+  category: string
+  setCategory: (c: string) => void
+  description: string
+  setDescription: (d: string) => void
+  flashcard: string
+  setFlashcard: (f: string) => void
+  enabledParts: QuestionType[]
+  enablePart: (type: QuestionType) => void
+  disablePart: (type: QuestionType) => void
+  activeTab: QuestionType
+  setActiveTab: (tab: QuestionType) => void
+  questions: Question[]
+  addQuestion: (type: QuestionType) => void
+  removeQuestion: (id: string) => void
+  updateQuestion: (id: string, field: string, value: any) => void
+  updateOption: (id: string, optIndex: number, value: string) => void
+  importOpen: boolean
+  setImportOpen: (open: boolean) => void
+  jsonString: string
+  setJsonString: (str: string) => void
+  onImportJson: () => void
+  timingMode: 'none' | 'per_type' | 'per_question'
+  setTimingMode: (mode: 'none' | 'per_type' | 'per_question') => void
+  typeTimers: Record<string, number>
+  setTypeTimers: React.Dispatch<React.SetStateAction<Record<string, number>>>
+  onSave: () => void
+  isSaving: boolean
+}
+
+export function TemplateEditorDialog({
+  open,
+  onOpenChange,
+  editId,
+  title,
+  setTitle,
+  week,
+  setWeek,
+  category,
+  setCategory,
+  description,
+  setDescription,
+  flashcard,
+  setFlashcard,
+  enabledParts,
+  enablePart,
+  disablePart,
+  activeTab,
+  setActiveTab,
+  questions,
+  addQuestion,
+  removeQuestion,
+  updateQuestion,
+  updateOption,
+  importOpen,
+  setImportOpen,
+  jsonString,
+  setJsonString,
+  onImportJson,
+  timingMode,
+  setTimingMode,
+  typeTimers,
+  setTypeTimers,
+  onSave,
+  isSaving
+}: TemplateEditorDialogProps) {
+  const availablePartsToAdd = (['PARSON', 'DEBUG', 'ESSAY'] as QuestionType[]).filter(p => !enabledParts.includes(p))
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[98vw] lg:max-w-[1600px] w-full h-[95vh] flex flex-col p-0 gap-0 overflow-hidden">
+        {/* Header */}
+        <div className="p-6 pb-4 border-b shrink-0">
+          <DialogTitle className="text-2xl">{editId ? 'Edit Quiz Template' : 'Create Quiz Template'}</DialogTitle>
+          <DialogDescription>Build a master quiz that can be deployed to any section.</DialogDescription>
+        </div>
+        
+        <div className="flex-1 overflow-hidden flex flex-col lg:flex-row bg-muted/10">
+          {/* Left Sidebar: Title, Description, Add Parts, Import JSON */}
+          <div className="w-full lg:w-80 p-6 border-r bg-card flex flex-col gap-6 shrink-0 overflow-y-auto">
+            <div className="space-y-4">
+              <div>
+                <label className="text-sm font-medium mb-1.5 block">Template Title</label>
+                <Input placeholder="e.g., Week 1 Quiz" value={title} onChange={e => setTitle(e.target.value)} />
+              </div>
+              <div>
+                <label className="text-sm font-medium mb-1.5 block">Week Grouping (Optional)</label>
+                <Input 
+                  type="number" 
+                  placeholder="e.g. 1" 
+                  value={week} 
+                  onChange={e => setWeek(e.target.value ? parseInt(e.target.value) : '')} 
+                />
+                <p className="text-xs text-muted-foreground mt-1">Helps group templates on the dashboard</p>
+              </div>
+              <div>
+                <label className="text-sm font-medium mb-1.5 block">Gradebook Category (Optional)</label>
+                <select
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  value={category}
+                  onChange={e => setCategory(e.target.value)}
+                >
+                  <option value="">Choose category...</option>
+                  <option value="QUIZ">Normal Quiz</option>
+                  <option value="PRELIM">Prelim Exam</option>
+                  <option value="MIDTERM">Midterm Exam</option>
+                  <option value="FINAL">Final Exam</option>
+                  <option value="PERFORMANCE">Performance Task</option>
+                  <option value="PIT">Performance Improvement Task (PIT)</option>
+                </select>
+                <p className="text-xs text-muted-foreground mt-1">Helps map quiz results to the correct gradebook column</p>
+              </div>
+              <div>
+                <label className="text-sm font-medium mb-1.5 block">Description (Optional)</label>
+                <Textarea placeholder="Instructions..." value={description} onChange={e => setDescription(e.target.value)} rows={3} />
+              </div>
+              <div>
+                <label className="text-sm font-medium mb-1.5 block">Preparation Flashcard (Optional)</label>
+                <Textarea placeholder="Study notes/instructions shown to students before starting..." value={flashcard} onChange={e => setFlashcard(e.target.value)} rows={4} />
+              </div>
+            </div>
+
+            {/* Add Optional Parts */}
+            {availablePartsToAdd.length > 0 && (
+              <div className="border-t pt-6 space-y-3">
+                <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Add Parts</h3>
+                {availablePartsToAdd.map(type => (
+                  <Button key={type} variant="outline" className="w-full justify-start" onClick={() => enablePart(type)}>
+                    <PlusIcon className="size-4 mr-2" /> {PART_LABELS[type]}
+                  </Button>
+                ))}
+              </div>
+            )}
+
+            {/* Import JSON */}
+            <div className="border-t pt-6">
+              <Dialog open={importOpen} onOpenChange={setImportOpen}>
+                <DialogTrigger render={<Button variant="secondary" className="w-full justify-start" />}>
+                  <UploadIcon className="size-4 mr-2" /> Import JSON
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Import JSON</DialogTitle>
+                    <DialogDescription>Paste a valid JSON array of questions.</DialogDescription>
+                  </DialogHeader>
+                  <Textarea 
+                    className="font-mono text-xs h-64" 
+                    placeholder={'[\n  { "type": "MCQ", "prompt": "..." }\n]'}
+                    value={jsonString}
+                    onChange={e => setJsonString(e.target.value)}
+                  />
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setImportOpen(false)}>Cancel</Button>
+                    <Button onClick={onImportJson}>Import</Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
+          </div>
+
+          {/* Center Content Area */}
+          <QuestionListEditor 
+            questions={questions}
+            enabledParts={enabledParts}
+            activeTab={activeTab}
+            timingMode={timingMode}
+            setActiveTab={setActiveTab}
+            disablePart={disablePart}
+            addQuestion={addQuestion}
+            removeQuestion={removeQuestion}
+            updateQuestion={updateQuestion}
+            updateOption={updateOption}
+          />
+
+          {/* Right Sidebar: Timer Settings */}
+          <div className="w-full lg:w-80 p-6 bg-card flex flex-col gap-6 shrink-0 overflow-y-auto border-l">
+            <div className="space-y-4">
+              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Timer Settings</h3>
+              <div className="space-y-3 bg-muted/30 p-4 rounded-xl border">
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input type="radio" className="size-4" checked={timingMode === 'none'} onChange={() => setTimingMode('none')} />
+                  <span className="font-medium">No Timer</span>
+                </label>
+                <p className="text-xs text-muted-foreground ml-6">Students can take as much time as they need.</p>
+              </div>
+              
+              <div className="space-y-3 bg-muted/30 p-4 rounded-xl border">
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input type="radio" className="size-4" checked={timingMode === 'per_type'} onChange={() => setTimingMode('per_type')} />
+                  <span className="font-medium">Per Question Type</span>
+                </label>
+                <p className="text-xs text-muted-foreground ml-6">Set a shared timer for all questions of a specific type.</p>
+              </div>
+
+              <div className="space-y-3 bg-muted/30 p-4 rounded-xl border">
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input type="radio" className="size-4" checked={timingMode === 'per_question'} onChange={() => setTimingMode('per_question')} />
+                  <span className="font-medium">Custom Per Question</span>
+                </label>
+                <p className="text-xs text-muted-foreground ml-6">Set individual timers on each question directly.</p>
+              </div>
+              
+              {timingMode === 'per_type' && (
+                <div className="space-y-3 pt-4 border-t">
+                  <h4 className="text-xs font-semibold text-muted-foreground uppercase">Type Timers</h4>
+                  {enabledParts.map(type => (
+                    <div key={type} className="flex justify-between items-center text-sm gap-2">
+                      <span className="font-medium">{PART_LABELS[type]}</span>
+                      <div className="flex items-center gap-1 w-24">
+                        <Input 
+                          type="number" 
+                          className="h-8 bg-background" 
+                          value={Math.floor((typeTimers[type] || 0) / 60)} 
+                          onChange={e => {
+                            const val = parseInt(e.target.value) || 0
+                            const remainder = (typeTimers[type] || 0) % 60
+                            setTypeTimers(prev => ({ ...prev, [type]: val * 60 + remainder }))
+                          }}
+                        />
+                        <span className="text-xs text-muted-foreground font-medium">min</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter className="p-6 bg-card border-t shrink-0">
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button onClick={onSave} disabled={isSaving || !title || questions.length === 0}>
+            {isSaving ? 'Saving...' : (editId ? 'Update Template' : 'Save Template')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
