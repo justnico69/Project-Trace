@@ -51,7 +51,7 @@ export function GradebookTable({
               <th className="p-2 border-r text-center sticky left-0 z-20 bg-muted/95 backdrop-blur-xs w-48">Student Info</th>
               <th colSpan={2 + midtermColumns.length + 1} className="p-2 border-r-2 border-r-border/60 text-center bg-emerald-50/30 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-400">Midterm Period ({settings.midtermContributionWeight}%)</th>
               <th colSpan={2 + finalColumns.length + 1} className="p-2 border-r text-center bg-blue-50/30 dark:bg-blue-950/20 text-blue-800 dark:text-blue-400">Final Period ({settings.finalContributionWeight}%)</th>
-              <th colSpan={2} className="p-2 text-center text-primary">Final Override & Status</th>
+              <th colSpan={1} className="p-2 text-center text-primary">Final Override</th>
             </tr>
             {/* Sub Header (Actual Columns) */}
             <tr className="bg-muted/20 border-b text-xs font-semibold text-muted-foreground whitespace-nowrap">
@@ -93,8 +93,7 @@ export function GradebookTable({
                 Final Grade
               </th>
 
-              <th className="p-3 border-r font-medium text-center min-w-[100px]">USTP Rating</th>
-              <th className="p-3 text-center min-w-[60px]">Status</th>
+              <th className="p-3 text-center min-w-[100px]">Rating</th>
             </tr>
           </thead>
           <tbody>

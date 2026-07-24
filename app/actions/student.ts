@@ -51,6 +51,7 @@ async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSch
             id: true,
             title: true,
             description: true,
+            flashcard: true,
             week: true,
             questions: true,
           }

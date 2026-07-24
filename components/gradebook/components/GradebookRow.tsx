@@ -1,8 +1,5 @@
 import { useMemo } from 'react'
 import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { UserCheckIcon, SaveIcon } from 'lucide-react'
 import { getUSTPGrade } from '@/lib/grade-calculator'
 
 interface GradebookRowProps {
@@ -44,42 +41,46 @@ export function GradebookRow({
       </td>
 
       {/* Midterm Attendance */}
-      <td className="p-3 border-b text-center align-middle relative">
+      <td 
+        className="p-3 border-b text-center align-middle relative hover:bg-accent/40 cursor-pointer transition-colors"
+        onClick={() => onOpenDetails(student.id, 'attendance', 'MIDTERM')}
+        title="Click to view detailed attendance breakdown"
+      >
         <div className="absolute inset-y-0 right-0 w-px bg-border/50" />
-        <div className="flex items-center justify-center gap-1">
+        <div className="flex items-center justify-center">
           <Input 
-            className="w-16 h-8 text-center bg-transparent border-transparent hover:border-input focus:border-input focus:bg-background transition-colors text-sm"
+            className="w-full max-w-[80px] h-8 text-center bg-transparent border-transparent hover:border-input focus:border-input focus:bg-background transition-colors text-sm font-semibold"
             type="number"
             placeholder={Math.round(calc.midtermAttendanceVal).toString()}
             value={record?.midtermAttendanceScore ?? ''}
+            onClick={(e) => e.stopPropagation()}
             onChange={(e) => {
               const val = e.target.value ? parseFloat(e.target.value) : null
               onUpdateRecord(student.id, 'midtermAttendanceScore', val)
             }}
           />
-          <Button variant="ghost" size="icon-sm" className="h-6 w-6 text-muted-foreground hover:text-primary" onClick={() => onOpenDetails(student.id, 'attendance', 'MIDTERM')}>
-            <UserCheckIcon className="size-3" />
-          </Button>
         </div>
       </td>
 
       {/* Midterm Quizzes */}
-      <td className="p-3 border-b text-center align-middle relative">
+      <td 
+        className="p-3 border-b text-center align-middle relative hover:bg-accent/40 cursor-pointer transition-colors"
+        onClick={() => onOpenDetails(student.id, 'quizzes', 'MIDTERM')}
+        title="Click to view detailed quizzes breakdown"
+      >
         <div className="absolute inset-y-0 right-0 w-px bg-border/50" />
-        <div className="flex items-center justify-center gap-1">
+        <div className="flex items-center justify-center">
           <Input 
-            className="w-16 h-8 text-center bg-transparent border-transparent hover:border-input focus:border-input focus:bg-background transition-colors text-sm"
+            className="w-full max-w-[80px] h-8 text-center bg-transparent border-transparent hover:border-input focus:border-input focus:bg-background transition-colors text-sm font-semibold"
             type="number"
             placeholder={Math.round(calc.midtermQuizzesVal).toString()}
             value={record?.midtermQuizzesScore ?? ''}
+            onClick={(e) => e.stopPropagation()}
             onChange={(e) => {
               const val = e.target.value ? parseFloat(e.target.value) : null
               onUpdateRecord(student.id, 'midtermQuizzesScore', val)
             }}
           />
-          <Button variant="ghost" size="icon-sm" className="h-6 w-6 text-muted-foreground hover:text-primary" onClick={() => onOpenDetails(student.id, 'quizzes', 'MIDTERM')}>
-             <UserCheckIcon className="size-3" />
-          </Button>
         </div>
       </td>
 
@@ -89,9 +90,9 @@ export function GradebookRow({
         return (
           <td key={col.id} className="p-3 border-b text-center align-middle relative">
             <div className="absolute inset-y-0 right-0 w-px bg-border/50" />
-            <div className="flex items-center justify-center gap-1">
+            <div className="flex items-center justify-center">
               <Input 
-                className={`w-16 h-8 text-center bg-transparent transition-colors text-sm ${getDynamicScoreStyle(score, col.maxScore)}`}
+                className={`w-full max-w-[80px] h-8 text-center bg-transparent transition-colors text-sm font-semibold ${getDynamicScoreStyle(score, col.maxScore)}`}
                 type="number"
                 placeholder={score !== null && score !== undefined ? Math.round(score).toString() : '-'}
                 value={score ?? ''}
@@ -114,42 +115,46 @@ export function GradebookRow({
       </td>
 
       {/* Final Attendance */}
-      <td className="p-3 border-b text-center align-middle relative">
+      <td 
+        className="p-3 border-b text-center align-middle relative hover:bg-accent/40 cursor-pointer transition-colors"
+        onClick={() => onOpenDetails(student.id, 'attendance', 'FINAL')}
+        title="Click to view detailed attendance breakdown"
+      >
         <div className="absolute inset-y-0 right-0 w-px bg-border/50" />
-        <div className="flex items-center justify-center gap-1">
+        <div className="flex items-center justify-center">
           <Input 
-            className="w-16 h-8 text-center bg-transparent border-transparent hover:border-input focus:border-input focus:bg-background transition-colors text-sm"
+            className="w-full max-w-[80px] h-8 text-center bg-transparent border-transparent hover:border-input focus:border-input focus:bg-background transition-colors text-sm font-semibold"
             type="number"
             placeholder={Math.round(calc.finalAttendanceVal).toString()}
             value={record?.finalAttendanceScore ?? ''}
+            onClick={(e) => e.stopPropagation()}
             onChange={(e) => {
               const val = e.target.value ? parseFloat(e.target.value) : null
               onUpdateRecord(student.id, 'finalAttendanceScore', val)
             }}
           />
-          <Button variant="ghost" size="icon-sm" className="h-6 w-6 text-muted-foreground hover:text-primary" onClick={() => onOpenDetails(student.id, 'attendance', 'FINAL')}>
-            <UserCheckIcon className="size-3" />
-          </Button>
         </div>
       </td>
 
       {/* Final Quizzes */}
-      <td className="p-3 border-b text-center align-middle relative">
+      <td 
+        className="p-3 border-b text-center align-middle relative hover:bg-accent/40 cursor-pointer transition-colors"
+        onClick={() => onOpenDetails(student.id, 'quizzes', 'FINAL')}
+        title="Click to view detailed quizzes breakdown"
+      >
         <div className="absolute inset-y-0 right-0 w-px bg-border/50" />
-        <div className="flex items-center justify-center gap-1">
+        <div className="flex items-center justify-center">
           <Input 
-            className="w-16 h-8 text-center bg-transparent border-transparent hover:border-input focus:border-input focus:bg-background transition-colors text-sm"
+            className="w-full max-w-[80px] h-8 text-center bg-transparent border-transparent hover:border-input focus:border-input focus:bg-background transition-colors text-sm font-semibold"
             type="number"
             placeholder={Math.round(calc.finalQuizzesVal).toString()}
             value={record?.finalQuizzesScore ?? ''}
+            onClick={(e) => e.stopPropagation()}
             onChange={(e) => {
               const val = e.target.value ? parseFloat(e.target.value) : null
               onUpdateRecord(student.id, 'finalQuizzesScore', val)
             }}
           />
-          <Button variant="ghost" size="icon-sm" className="h-6 w-6 text-muted-foreground hover:text-primary" onClick={() => onOpenDetails(student.id, 'quizzes', 'FINAL')}>
-            <UserCheckIcon className="size-3" />
-          </Button>
         </div>
       </td>
 
@@ -159,9 +164,9 @@ export function GradebookRow({
         return (
           <td key={col.id} className="p-3 border-b text-center align-middle relative">
             <div className="absolute inset-y-0 right-0 w-px bg-border/50" />
-            <div className="flex items-center justify-center gap-1">
+            <div className="flex items-center justify-center">
               <Input 
-                className={`w-16 h-8 text-center bg-transparent transition-colors text-sm ${getDynamicScoreStyle(score, col.maxScore)}`}
+                className={`w-full max-w-[80px] h-8 text-center bg-transparent transition-colors text-sm font-semibold ${getDynamicScoreStyle(score, col.maxScore)}`}
                 type="number"
                 placeholder={score !== null && score !== undefined ? Math.round(score).toString() : '-'}
                 value={score ?? ''}
@@ -194,15 +199,6 @@ export function GradebookRow({
           <option value="INC">INC</option>
           <option value="5.00">5.00 (Drop)</option>
         </select>
-      </td>
-
-      {/* Action / Saving State */}
-      <td className="p-3 border-b text-center align-middle">
-        {isSaving ? (
-           <SaveIcon className="size-4 animate-pulse text-muted-foreground mx-auto" />
-        ) : (
-           <span className="text-xs text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">Saved</span>
-        )}
       </td>
     </tr>
   )
