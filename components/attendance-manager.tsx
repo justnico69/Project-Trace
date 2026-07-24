@@ -44,7 +44,8 @@ export function AttendanceManager({ sectionId, sectionName, courseTitle }: Atten
     handleEndSession,
     handleToggleRollCall,
     handleChangeStatus,
-    handleExportCsv
+    handleExportCsv,
+    handleBackToHistory
   } = useAttendanceSession(sectionId, sectionName, fetchHistoryData)
 
   if (loading) {
@@ -105,6 +106,7 @@ export function AttendanceManager({ sectionId, sectionName, courseTitle }: Atten
             onExportCsv={handleExportCsv}
             onToggleRollCall={handleToggleRollCall}
             onChangeStatus={handleChangeStatus}
+            onBackToHistory={handleBackToHistory}
           />
 
           <EndSessionDialog 

@@ -123,10 +123,16 @@ export function useAttendanceSession(sectionId: string, sectionName: string, fet
       setSession(data.session)
       setAttendances(data.attendances)
       setIsHistory(data.isHistory)
-      setViewMode('detail')
+      setViewMode(data.session?.isActive ? 'live' : 'detail')
     }
     setLoading(false)
   }, [sectionId])
+
+  const handleBackToHistory = React.useCallback(() => {
+    setViewMode('history')
+    setSession(null)
+    fetchHistoryData()
+  }, [fetchHistoryData])
 
   React.useEffect(() => {
     fetchInitialData()
@@ -308,6 +314,7 @@ export function useAttendanceSession(sectionId: string, sectionName: string, fet
     handleEndSession,
     handleToggleRollCall,
     handleChangeStatus,
-    handleExportCsv
+    handleExportCsv,
+    handleBackToHistory
   }
 }

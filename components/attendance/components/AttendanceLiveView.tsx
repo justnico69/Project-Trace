@@ -9,7 +9,8 @@ import {
   FileDownIcon,
   AlertTriangleIcon,
   FlagIcon,
-  CheckIcon
+  CheckIcon,
+  ArrowLeftIcon
 } from 'lucide-react'
 import { ClassSession, Attendance } from '../hooks/useAttendanceSession'
 
@@ -25,6 +26,7 @@ interface AttendanceLiveViewProps {
   onExportCsv: () => void
   onToggleRollCall: (studentId: string, currentVal: boolean) => void
   onChangeStatus: (studentId: string, newStatus: 'PRESENT' | 'LATE' | 'ABSENT') => void
+  onBackToHistory: () => void
 }
 
 export function AttendanceLiveView({
@@ -38,7 +40,8 @@ export function AttendanceLiveView({
   onOpenConfirmEnd,
   onExportCsv,
   onToggleRollCall,
-  onChangeStatus
+  onChangeStatus,
+  onBackToHistory
 }: AttendanceLiveViewProps) {
   const [searchQuery, setSearchQuery] = React.useState('')
 
@@ -75,10 +78,21 @@ export function AttendanceLiveView({
         
         <div className="space-y-4">
           <div className="flex items-center gap-2">
-            <span className="flex h-2.5 w-2.5 rounded-full bg-green-600 animate-pulse" />
-            <span className="text-sm font-semibold tracking-wide uppercase text-muted-foreground">
-              Live Session Active
-            </span>
+            {session.isActive ? (
+              <>
+                <span className="flex h-2.5 w-2.5 rounded-full bg-green-600 animate-pulse" />
+                <span className="text-sm font-semibold tracking-wide uppercase text-muted-foreground">
+                  Live Session Active
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="flex h-2.5 w-2.5 rounded-full bg-muted-foreground/40" />
+                <span className="text-sm font-semibold tracking-wide uppercase text-muted-foreground">
+                  Session Details (Ended)
+                </span>
+              </>
+            )}
           </div>
 
           <div>
@@ -93,10 +107,15 @@ export function AttendanceLiveView({
             <span className="flex items-center gap-1.5 text-muted-foreground">
               <CalendarIcon className="size-4" /> Started: {new Date(session.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </span>
+            {session.endedAt && (
+              <span className="flex items-center gap-1.5 text-muted-foreground">
+                <ClockIcon className="size-4" /> Ended: {new Date(session.endedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              </span>
+            )}
           </div>
         </div>
 
-        {timeLeft !== null && (
+        {session.isActive && timeLeft !== null && (
           <div className="mt-6 p-4 rounded-xl bg-primary/5 border border-primary/10 flex items-center justify-between">
             <span className="text-sm font-medium text-muted-foreground">Time Remaining:</span>
             <span className="text-3xl font-mono font-bold tracking-tight text-primary">
@@ -110,14 +129,25 @@ export function AttendanceLiveView({
       <div className="flex flex-wrap gap-3 items-center justify-between">
         <div className="flex gap-2">
           <Button 
-            variant="destructive" 
+            variant="outline" 
             size="sm" 
-            onClick={onOpenConfirmEnd}
-            disabled={isEnding}
+            onClick={onBackToHistory}
           >
-            <StopCircleIcon className="size-4 mr-2" /> 
-            {isEnding ? 'Ending...' : 'End Session'}
+            <ArrowLeftIcon className="size-4 mr-2" /> 
+            Back to History
           </Button>
+
+          {session.isActive && (
+            <Button 
+              variant="destructive" 
+              size="sm" 
+              onClick={onOpenConfirmEnd}
+              disabled={isEnding}
+            >
+              <StopCircleIcon className="size-4 mr-2" /> 
+              {isEnding ? 'Ending...' : 'End Session'}
+            </Button>
+          )}
         </div>
 
         <Button 
@@ -202,9 +232,9 @@ export function AttendanceLiveView({
                         <td className="px-6 py-3.5 text-center">
                           <input
                             type="checkbox"
-                            className="size-4 rounded accent-primary disabled:opacity-50 cursor-pointer"
+                            className="size-4 rounded accent-primary disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
                             checked={a.rollCall}
-                            disabled={isUpdating}
+                            disabled={isUpdating || !session.isActive}
                             onChange={() => onToggleRollCall(a.userId, a.rollCall)}
                           />
                         </td>
@@ -225,13 +255,13 @@ export function AttendanceLiveView({
                       <td className="px-6 py-3.5 text-center">
                         <div className="flex flex-col items-center gap-1">
                           <select
-                            className={`h-8 w-28 rounded-md border bg-transparent px-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50 ${
+                            className={`h-8 w-28 rounded-md border bg-transparent px-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50 disabled:cursor-not-allowed ${
                               a.status === 'PRESENT' ? 'border-green-300 text-green-700 bg-green-50/10' :
                               a.status === 'LATE' ? 'border-amber-300 text-amber-700 bg-amber-50/10' :
                               'border-red-300 text-red-700 bg-red-50/10'
                             }`}
                             value={a.status}
-                            disabled={isUpdating}
+                            disabled={isUpdating || !session.isActive}
                             onChange={(e) => onChangeStatus(a.userId, e.target.value as any)}
                           >
                             <option value="PRESENT">PRESENT</option>
