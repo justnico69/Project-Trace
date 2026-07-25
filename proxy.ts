@@ -39,6 +39,7 @@ export async function proxy(request: NextRequest) {
   }
 
   const isAuthRoute = pathname === '/login' || pathname === '/signup';
+  const isRootRoute = pathname === '/';
   const isStudentRoute = pathname.startsWith('/student');
   const isInstructorRoute = pathname.startsWith('/instructor');
   const isAdminRoute = pathname.startsWith('/admin');
@@ -46,7 +47,7 @@ export async function proxy(request: NextRequest) {
   let response: NextResponse | null = null;
 
   if (payload) {
-    if (isAuthRoute) {
+    if (isAuthRoute || isRootRoute) {
       // Redirect already-logged-in users to their correct dashboard
       if (payload.role === 'STUDENT') {
         response = NextResponse.redirect(new URL('/student', request.url));
@@ -75,7 +76,7 @@ export async function proxy(request: NextRequest) {
       ));
     }
   } else {
-    if (isStudentRoute || isInstructorRoute || isAdminRoute) {
+    if (isStudentRoute || isInstructorRoute || isAdminRoute || isRootRoute) {
       response = NextResponse.redirect(new URL('/login', request.url));
     }
   }
