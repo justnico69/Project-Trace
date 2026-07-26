@@ -160,10 +160,17 @@ async function rejectStudent(
   input: z.infer<typeof rejectStudentSchema>,
   _user: any,
 ) {
-  await prisma.pendingRegistration.update({
+  const pending = await prisma.pendingRegistration.findUnique({
     where: { id: input.pendingId },
-    data: { status: 'REJECTED' },
   });
+
+  if (!pending) {
+    throw new ActionError('Pending registration not found.');
+  }
+
+  if (pending.sectionId) {
+    await requireSectionOwnership(pending.sectionId, _user);
+  }
 
   await prisma.pendingRegistration.delete({
     where: { id: input.pendingId },

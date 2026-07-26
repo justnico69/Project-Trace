@@ -68,6 +68,9 @@ model Section {
   gradebookRecords  GradebookRecord[]
   gradebookColumns  GradebookColumn[]
   resources         SectionResource[]
+
+  @@index([instructorId])
+  @@index([courseId])
 }
 
 model SectionResource {
@@ -79,6 +82,8 @@ model SectionResource {
   createdAt   DateTime @default(now())
 
   section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  @@index([sectionId])
 }
 
 model Roster {
@@ -91,6 +96,7 @@ model Roster {
   section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
 
   @@unique([sectionId, studentId])
+  @@index([studentId])
 }
 
 model QuizTemplate {
@@ -109,6 +115,8 @@ model QuizTemplate {
 
   instructor User              @relation(fields: [instructorId], references: [id], onDelete: Cascade)
   activities SectionActivity[]
+
+  @@index([instructorId])
 }
 
 model SectionActivity {
@@ -129,6 +137,9 @@ model SectionActivity {
   template        QuizTemplate     @relation(fields: [templateId], references: [id], onDelete: Cascade)
   gradebookColumn GradebookColumn? @relation(fields: [gradebookColumnId], references: [id], onDelete: SetNull)
   submissions     Submission[]
+
+  @@index([sectionId])
+  @@index([templateId])
 }
 
 model Submission {
@@ -144,6 +155,7 @@ model Submission {
   activity SectionActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
 
   @@unique([userId, activityId])
+  @@index([activityId])
 }
 
 model PendingRegistration {
@@ -156,6 +168,8 @@ model PendingRegistration {
   status       String   @default("PENDING")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  @@index([sectionId, status])
 }
 
 model ClassSession {
@@ -173,6 +187,8 @@ model ClassSession {
 
   section     Section      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
   attendances Attendance[]
+
+  @@index([sectionId])
 }
 
 model Attendance {
@@ -189,6 +205,7 @@ model Attendance {
   user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([sessionId, userId])
+  @@index([userId])
 }
 
 model CalendarEvent {
@@ -204,6 +221,9 @@ model CalendarEvent {
 
   section    Section? @relation(fields: [sectionId], references: [id], onDelete: Cascade)
   instructor User     @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+
+  @@index([sectionId])
+  @@index([instructorId])
 }
 
 model HourLog {
@@ -215,6 +235,8 @@ model HourLog {
   updatedAt    DateTime @updatedAt
 
   instructor User @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+
+  @@index([instructorId])
 }
 
 model GradebookSettings {
@@ -253,6 +275,7 @@ model GradebookRecord {
   student User    @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([sectionId, studentId])
+  @@index([studentId])
 }
 
 model GradebookColumn {
@@ -268,6 +291,8 @@ model GradebookColumn {
   section    Section           @relation(fields: [sectionId], references: [id], onDelete: Cascade)
   scores     GradebookScore[]
   activities SectionActivity[]
+
+  @@index([sectionId])
 }
 
 model GradebookScore {
@@ -282,4 +307,5 @@ model GradebookScore {
   student User            @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([columnId, studentId])
+  @@index([studentId])
 }

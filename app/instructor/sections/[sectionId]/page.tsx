@@ -53,9 +53,13 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
     registeredStudents: registeredUsers,
   }
 
-  // Fetch pending registrations. 
+  // Fetch pending registrations for this specific section. 
   const pendingRegistrations = await prisma.pendingRegistration.findMany({
-    where: { status: 'PENDING' },
+    where: {
+      status: 'PENDING',
+      sectionId: sectionId,
+    },
+    orderBy: { createdAt: 'desc' },
   })
 
   // Fetch templates for deploying
