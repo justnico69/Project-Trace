@@ -25,6 +25,7 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  SidebarMenuAction,
 } from '@/components/ui/sidebar'
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@/components/ui/collapsible'
 import { NavUser } from '@/components/nav-user'
@@ -127,30 +128,26 @@ export function TraceSidebar({ user, ...props }: TraceSidebarProps) {
               })}
 
               {!isAdmin && (
-                <Collapsible defaultOpen className="group/collapsible">
+                <Collapsible className="group/collapsible">
                   <SidebarMenuItem>
-                    <CollapsibleTrigger className="w-full">
-                      <SidebarMenuButton render={<div />} tooltip="Manage your class sections">
-                        <div className="flex w-full items-center">
-                          <ClipboardListIcon className="size-4 mr-2" />
-                          <span>Classes</span>
-                          <ChevronRightIcon className="ml-auto size-4 transition-transform group-data-[state=open]/collapsible:rotate-90" />
-                        </div>
-                      </SidebarMenuButton>
+                    <SidebarMenuButton 
+                      render={<Link href="/instructor/sections" />} 
+                      tooltip="Manage your class sections"
+                      isActive={pathname === '/instructor/sections'}
+                      className={cn(
+                        pathname === '/instructor/sections' && 'bg-green-100/60 dark:bg-green-950/40 text-foreground font-bold'
+                      )}
+                    >
+                      <ClipboardListIcon className="size-4" />
+                      <span>Classes</span>
+                    </SidebarMenuButton>
+                    <CollapsibleTrigger 
+                      render={<SidebarMenuAction showOnHover={false} />}
+                    >
+                      <ChevronRightIcon className="size-4 transition-transform group-data-[state=open]/collapsible:rotate-90" />
                     </CollapsibleTrigger>
                     <CollapsibleContent>
                       <SidebarMenuSub className="space-y-1 mt-1">
-                        <SidebarMenuSubItem>
-                          <SidebarMenuSubButton 
-                            render={<Link href="/instructor/sections" />} 
-                            isActive={pathname === '/instructor/sections'}
-                            className={cn(
-                              pathname === '/instructor/sections' && 'bg-green-100/60 dark:bg-green-950/40 text-foreground font-bold'
-                            )}
-                          >
-                            <span>All Classes</span>
-                          </SidebarMenuSubButton>
-                        </SidebarMenuSubItem>
                         {props.sections?.map((section) => {
                           const isSubActive = pathname === `/instructor/sections/${section.id}`
                           return (

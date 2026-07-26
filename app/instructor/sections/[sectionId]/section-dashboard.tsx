@@ -16,7 +16,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import Papa from 'papaparse'
 import { UploadIcon, TrashIcon, CheckIcon, XIcon, FileTextIcon, ClockIcon, AlertTriangleIcon } from 'lucide-react'
-import { uploadRosterAction, removeStudentFromSectionAction, approveStudentAction, rejectStudentAction } from '@/app/actions/instructor'
+import { uploadRosterAction, removeStudentFromSectionAction, approveStudentAction, rejectStudentAction, createResourceAction, deleteResourceAction } from '@/app/actions/instructor'
 import { deployTemplateAction, removeDeployedTemplateAction, updateSectionActivityScheduleAction } from '@/app/actions/templates'
 import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
@@ -94,6 +94,7 @@ interface SectionDashboardProps {
   submissions: any[]
   gradebookColumns: any[]
   gradebookScores: any[]
+  resources: any[]
 }
 
 export function SectionDashboard({ 
@@ -106,7 +107,8 @@ export function SectionDashboard({
   sessions,
   submissions,
   gradebookColumns,
-  gradebookScores
+  gradebookScores,
+  resources
 }: SectionDashboardProps) {
   const router = useRouter()
   const [isProcessing, setIsProcessing] = React.useState(false)
@@ -120,6 +122,11 @@ export function SectionDashboard({
   const [latePenalty, setLatePenalty] = React.useState(0)
   
   const [viewSubmissionsActivityId, setViewSubmissionsActivityId] = React.useState<string | null>(null)
+  
+  // Resource state
+  const [resourceTitle, setResourceTitle] = React.useState('')
+  const [resourceDesc, setResourceDesc] = React.useState('')
+  const [resourceUrl, setResourceUrl] = React.useState('')
   
   // Submissions state
   const [submissionsData, setSubmissionsData] = React.useState<any[]>([])
@@ -277,6 +284,40 @@ export function SectionDashboard({
     setIsProcessing(false)
   }
 
+  async function handleAddResource(e: React.FormEvent) {
+    e.preventDefault()
+    setIsProcessing(true)
+    const res = await createResourceAction({
+      sectionId: section.id,
+      title: resourceTitle,
+      description: resourceDesc,
+      url: resourceUrl
+    })
+    if (res.success) {
+      toast.success('Resource added!')
+      setResourceTitle('')
+      setResourceDesc('')
+      setResourceUrl('')
+      router.refresh()
+    } else {
+      toast.error(res.error || 'Failed to add resource')
+    }
+    setIsProcessing(false)
+  }
+
+  async function handleDeleteResource(resourceId: string) {
+    if (!window.confirm('Delete this resource?')) return
+    setIsProcessing(true)
+    const res = await deleteResourceAction({ resourceId })
+    if (res.success) {
+      toast.success('Resource deleted')
+      router.refresh()
+    } else {
+      toast.error(res.error || 'Failed to delete')
+    }
+    setIsProcessing(false)
+  }
+
   return (
     <div className="flex flex-col gap-6 -mx-6 -mt-6">
       {/* Bleeding Header Banner */}
@@ -291,9 +332,15 @@ export function SectionDashboard({
       </div>
 
       <div className="px-6 flex flex-col gap-6">
-        <Tabs defaultValue="overview" className="w-full">
+        <Tabs defaultValue="resources" className="w-full">
           {/* Segmented Tabs List with Semantic Divider */}
           <TabsList className="mb-6 inline-flex w-fit items-center justify-center rounded-xl p-[4px] bg-muted/60 border border-border/40 gap-1">
+            <TabsTrigger 
+              value="resources" 
+              className="data-active:bg-background data-active:text-foreground data-active:shadow-xs rounded-lg px-4 py-1 text-sm font-medium transition-all"
+            >
+              Resources
+            </TabsTrigger>
             <TabsTrigger 
               value="overview" 
               className="data-active:bg-background data-active:text-foreground data-active:shadow-xs rounded-lg px-4 py-1 text-sm font-medium transition-all"
@@ -332,7 +379,95 @@ export function SectionDashboard({
             </TabsTrigger>
           </TabsList>
 
-        <TabsContent value="overview" className="space-y-6">
+          <TabsContent value="resources" className="mt-0 outline-none">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="lg:col-span-2 space-y-4">
+                <div className="flex justify-between items-center mb-2">
+                  <h3 className="text-xl font-semibold tracking-tight">Class Resources</h3>
+                </div>
+                {resources.length === 0 ? (
+                  <div className="border border-dashed rounded-xl p-12 text-center text-muted-foreground bg-muted/20">
+                    No resources or announcements posted yet.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {resources.map(resource => (
+                      <div key={resource.id} className="border bg-card rounded-xl p-4 flex gap-4 hover:shadow-sm transition-all group">
+                        <div className="mt-1 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 p-2 rounded-lg h-fit">
+                          <FileTextIcon className="size-5" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex justify-between items-start gap-4">
+                            <div>
+                              <h4 className="font-semibold text-base break-words"><a href={resource.url} target="_blank" rel="noreferrer" className="hover:underline">{resource.title}</a></h4>
+                              {resource.description && (
+                                <p className="text-sm text-muted-foreground mt-1 whitespace-pre-wrap">{resource.description}</p>
+                              )}
+                              <a href={resource.url} target="_blank" rel="noreferrer" className="text-sm text-blue-600 dark:text-blue-400 hover:underline mt-2 inline-block truncate max-w-[300px] sm:max-w-[400px]">
+                                {resource.url}
+                              </a>
+                            </div>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="text-muted-foreground hover:text-red-600 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
+                              onClick={() => handleDeleteResource(resource.id)}
+                            >
+                              <TrashIcon className="size-4" />
+                            </Button>
+                          </div>
+                          <div className="text-xs text-muted-foreground mt-3 pt-3 border-t">
+                            Posted on {new Date(resource.createdAt).toLocaleDateString()}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              
+              <div className="lg:col-span-1">
+                <div className="border bg-muted/10 rounded-xl p-5 sticky top-24">
+                  <h4 className="font-semibold mb-4">Post New Resource</h4>
+                  <form onSubmit={handleAddResource} className="space-y-4">
+                    <div>
+                      <label className="text-sm font-medium mb-1 block">Title</label>
+                      <Input 
+                        placeholder="e.g. Syllabus, Reading Material..." 
+                        value={resourceTitle} 
+                        onChange={e => setResourceTitle(e.target.value)} 
+                        required 
+                      />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium mb-1 block">Link URL</label>
+                      <Input 
+                        type="url"
+                        placeholder="https://docs.google.com/..." 
+                        value={resourceUrl} 
+                        onChange={e => setResourceUrl(e.target.value)} 
+                        required 
+                      />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium mb-1 block">Description (Optional)</label>
+                      <textarea 
+                        className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 min-h-[80px]"
+                        placeholder="Add some context..."
+                        value={resourceDesc}
+                        onChange={e => setResourceDesc(e.target.value)}
+                      />
+                    </div>
+                    <Button type="submit" className="w-full" disabled={isProcessing}>
+                      {isProcessing ? 'Posting...' : 'Post Resource'}
+                    </Button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="overview" className="mt-0 outline-none">
           <div className="flex justify-between items-center">
             <div>
               <h3 className="text-lg font-semibold leading-none tracking-tight">Registered Students</h3>

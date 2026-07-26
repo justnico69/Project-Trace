@@ -13,7 +13,7 @@ import {
   SidebarGroupContent,
 } from '@/components/ui/sidebar'
 import { NavUser } from '@/components/nav-user'
-import { GraduationCapIcon, BookOpenIcon, CalendarIcon, AwardIcon } from 'lucide-react'
+import { GraduationCapIcon, BookOpenIcon, CalendarIcon, AwardIcon, LayoutDashboardIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface StudentSidebarProps extends React.ComponentProps<typeof Sidebar> {
@@ -24,6 +24,11 @@ interface StudentSidebarProps extends React.ComponentProps<typeof Sidebar> {
 
 export function StudentSidebar({ user, activeTab, setActiveTab, ...props }: StudentSidebarProps) {
   const navItems = [
+    {
+      title: 'Overview',
+      id: 'overview',
+      icon: LayoutDashboardIcon,
+    },
     {
       title: 'Quizzes',
       id: 'quizzes',
@@ -48,7 +53,7 @@ export function StudentSidebar({ user, activeTab, setActiveTab, ...props }: Stud
           <SidebarMenuItem>
             <SidebarMenuButton
               className="data-[slot=sidebar-menu-button]:p-1.5!"
-              onClick={() => setActiveTab('quizzes')}
+              onClick={() => setActiveTab('overview')}
             >
               <GraduationCapIcon className="size-5! text-primary" />
               <div className="flex flex-col leading-tight">

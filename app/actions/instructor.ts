@@ -1150,3 +1150,64 @@ export const updateWeeklyGoalAction = createSafeAction(
   ['INSTRUCTOR', 'SUPER_ADMIN'],
   updateWeeklyGoal,
 );
+
+// ---------------------------------------------------------------------------
+// 19. createResourceAction
+// ---------------------------------------------------------------------------
+const createResourceSchema = z.object({
+  sectionId: z.string().uuid(),
+  title: z.string().min(1, 'Title is required'),
+  description: z.string().optional(),
+  url: z.string().url('Must be a valid URL'),
+});
+
+async function createResource(input: z.infer<typeof createResourceSchema>, _user: any) {
+  await requireSectionOwnership(input.sectionId, _user);
+  const resource = await prisma.sectionResource.create({
+    data: {
+      sectionId: input.sectionId,
+      title: input.title,
+      description: input.description,
+      url: input.url,
+    },
+  });
+  return resource;
+}
+
+export const createResourceAction = createSafeAction(
+  createResourceSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  createResource,
+);
+
+// ---------------------------------------------------------------------------
+// 20. deleteResourceAction
+// ---------------------------------------------------------------------------
+const deleteResourceSchema = z.object({
+  resourceId: z.string().uuid(),
+});
+
+async function deleteResource(input: z.infer<typeof deleteResourceSchema>, _user: any) {
+  const resource = await prisma.sectionResource.findUnique({
+    where: { id: input.resourceId },
+    select: { sectionId: true },
+  });
+
+  if (!resource) {
+    throw new ActionError('Resource not found');
+  }
+
+  await requireSectionOwnership(resource.sectionId, _user);
+
+  await prisma.sectionResource.delete({
+    where: { id: input.resourceId },
+  });
+
+  return { success: true };
+}
+
+export const deleteResourceAction = createSafeAction(
+  deleteResourceSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  deleteResource,
+);

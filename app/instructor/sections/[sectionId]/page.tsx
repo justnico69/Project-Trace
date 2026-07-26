@@ -76,8 +76,8 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
     orderBy: { createdAt: 'desc' },
   })
 
-  // Fetch Gradebook settings, records, sessions, student submissions, columns, and scores
-  const [gradebookSettings, gradebookRecords, sessions, studentSubmissions, gradebookColumns, gradebookScores] = await Promise.all([
+  // Fetch Gradebook settings, records, sessions, student submissions, columns, scores, and resources
+  const [gradebookSettings, gradebookRecords, sessions, studentSubmissions, gradebookColumns, gradebookScores, sectionResources] = await Promise.all([
     prisma.gradebookSettings.findUnique({
       where: { sectionId }
     }),
@@ -107,6 +107,10 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
     }),
     prisma.gradebookScore.findMany({
       where: { column: { sectionId } }
+    }),
+    prisma.sectionResource.findMany({
+      where: { sectionId },
+      orderBy: { createdAt: 'desc' }
     })
   ])
 
@@ -123,6 +127,7 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
         submissions={studentSubmissions}
         gradebookColumns={gradebookColumns}
         gradebookScores={gradebookScores}
+        resources={sectionResources}
       />
     </div>
   )
