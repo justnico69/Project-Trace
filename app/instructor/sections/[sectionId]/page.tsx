@@ -62,17 +62,43 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
     orderBy: { createdAt: 'desc' },
   })
 
-  // Fetch templates for deploying
+  // Fetch templates for deploying (minimal select to avoid overfetching question JSON)
   const availableTemplates = await prisma.quizTemplate.findMany({
     where: { instructorId: section.instructorId },
     orderBy: { createdAt: 'desc' },
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      category: true,
+      week: true,
+    }
   })
 
-  // Fetch deployed activities
+  // Fetch deployed activities (minimal select for template to avoid questions payload bloat)
   const deployedActivities = await prisma.sectionActivity.findMany({
     where: { sectionId },
-    include: {
-      template: true,
+    select: {
+      id: true,
+      sectionId: true,
+      templateId: true,
+      isActive: true,
+      openMode: true,
+      period: true,
+      scheduledOpenAt: true,
+      scheduledCloseAt: true,
+      latePenalty: true,
+      dueDate: true,
+      createdAt: true,
+      template: {
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          week: true,
+          category: true,
+        }
+      },
       _count: {
         select: { submissions: true }
       }
@@ -90,8 +116,29 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
     }),
     prisma.classSession.findMany({
       where: { sectionId },
-      include: {
-        attendances: true
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        sectionId: true,
+        code: true,
+        attendanceMode: true,
+        period: true,
+        isActive: true,
+        duration: true,
+        expiresAt: true,
+        endedAt: true,
+        createdAt: true,
+        updatedAt: true,
+        attendances: {
+          select: {
+            id: true,
+            sessionId: true,
+            userId: true,
+            rollCall: true,
+            quizSubmit: true,
+            status: true,
+          }
+        }
       }
     }),
     prisma.submission.findMany({

@@ -30,14 +30,31 @@ async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSch
 
   // Get sections the student is in
   const rosters = await prisma.roster.findMany({
-    where: { studentId: universityId }
+    where: { studentId: universityId },
+    select: { sectionId: true },
   });
   
   const sectionIds = rosters.map(r => r.sectionId);
 
+  if (sectionIds.length === 0) {
+    return {
+      activities: [],
+      events: [],
+      gradebookSettings: [],
+      gradebookRecords: [],
+      sessions: [],
+      submissions: [],
+      sections: [],
+      gradebookColumns: [],
+      gradebookScores: [],
+      resources: [],
+    };
+  }
+
   const [activities, events, gradebookSettings, gradebookRecords, sessions, submissions, sections, gradebookColumns, gradebookScores, resources] = await Promise.all([
     prisma.sectionActivity.findMany({
       where: { sectionId: { in: sectionIds } },
+      take: 50,
       select: {
         id: true,
         openMode: true,
@@ -71,6 +88,7 @@ async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSch
     }),
     prisma.calendarEvent.findMany({
       where: { sectionId: { in: sectionIds } },
+      take: 30,
       select: {
         id: true,
         title: true,
@@ -95,6 +113,7 @@ async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSch
     }),
     prisma.classSession.findMany({
       where: { sectionId: { in: sectionIds } },
+      take: 50,
       select: {
         id: true,
         createdAt: true,
@@ -105,10 +124,12 @@ async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSch
           where: { userId: user.userId },
           select: { status: true }
         }
-      }
+      },
+      orderBy: { createdAt: 'desc' }
     }),
     prisma.submission.findMany({
       where: { userId: user.userId, activity: { sectionId: { in: sectionIds } } },
+      take: 50,
       select: { score: true, activityId: true, activity: { select: { sectionId: true } } }
     }),
     prisma.section.findMany({
@@ -128,15 +149,34 @@ async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSch
     }),
     prisma.sectionResource.findMany({
       where: { sectionId: { in: sectionIds } },
+      take: 50,
       orderBy: { createdAt: 'desc' },
-      include: {
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        url: true,
+        createdAt: true,
         section: { select: { name: true } }
       }
     })
   ]);
 
+  // Strip question details from template objects on dashboard list payload to minimize network serialization size
+  const optimizedActivities = activities.map((act) => {
+    if (!act.template?.questions) return act;
+    const questionsCount = Array.isArray(act.template.questions) ? act.template.questions.length : 0;
+    return {
+      ...act,
+      template: {
+        ...act.template,
+        questions: new Array(questionsCount).fill(null),
+      },
+    };
+  });
+
   return {
-    activities,
+    activities: optimizedActivities,
     events,
     gradebookSettings,
     gradebookRecords,
@@ -304,38 +344,59 @@ async function getActiveStudentSessions(
   const universityId = await resolveStudentUniversityId(user);
 
   const rosters = await prisma.roster.findMany({
-    where: { studentId: universityId }
+    where: { studentId: universityId },
+    select: { sectionId: true }
   });
 
   const sectionIds = rosters.map(r => r.sectionId);
+
+  if (sectionIds.length === 0) {
+    return [];
+  }
 
   const activeSessions = await prisma.classSession.findMany({
     where: {
       sectionId: { in: sectionIds },
       isActive: true
     },
-    include: {
+    select: {
+      id: true,
+      sectionId: true,
+      code: true,
+      attendanceMode: true,
+      period: true,
+      isActive: true,
+      duration: true,
+      expiresAt: true,
+      endedAt: true,
+      createdAt: true,
       section: {
-        include: {
-          course: true
+        select: {
+          id: true,
+          name: true,
+          course: {
+            select: {
+              title: true
+            }
+          }
         }
       }
     }
   });
 
-  const validSessions = [];
-  for (const s of activeSessions) {
-    if (s.expiresAt && new Date() > new Date(s.expiresAt)) {
-      await prisma.classSession.update({
-        where: { id: s.id },
-        data: { isActive: false }
-      });
-    } else {
-      validSessions.push(s);
-    }
+  const now = new Date();
+  const expiredIds = activeSessions
+    .filter(s => s.expiresAt && now > new Date(s.expiresAt))
+    .map(s => s.id);
+
+  if (expiredIds.length > 0) {
+    await prisma.classSession.updateMany({
+      where: { id: { in: expiredIds } },
+      data: { isActive: false }
+    });
   }
 
-  return validSessions;
+  return activeSessions.filter(s => !s.expiresAt || now <= new Date(s.expiresAt));
 }
 
 export const getActiveStudentSessionsAction = createSafeAction(
