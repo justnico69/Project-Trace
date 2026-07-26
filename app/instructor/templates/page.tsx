@@ -7,9 +7,10 @@ export const dynamic = 'force-dynamic'
 export default async function TemplatesPage({
   searchParams,
 }: {
-  searchParams: { page?: string }
+  searchParams: Promise<{ page?: string }>
 }) {
-  const page = Number(searchParams.page) || 1
+  const resolvedSearchParams = await searchParams
+  const page = Number(resolvedSearchParams.page) || 1
   const res = await getQuizTemplatesAction({ page, pageSize: 20 })
   
   if (!res.success) {

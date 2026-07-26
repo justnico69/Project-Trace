@@ -67,6 +67,18 @@ model Section {
   gradebookSettings GradebookSettings?
   gradebookRecords  GradebookRecord[]
   gradebookColumns  GradebookColumn[]
+  resources         SectionResource[]
+}
+
+model SectionResource {
+  id          String   @id @default(uuid())
+  sectionId   String
+  title       String
+  description String?
+  url         String
+  createdAt   DateTime @default(now())
+
+  section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
 }
 
 model Roster {
