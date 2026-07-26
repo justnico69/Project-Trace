@@ -27,14 +27,14 @@ export async function proxy(request: NextRequest) {
   }
 
   if (!payload && refreshToken) {
-    const refreshPayload = await verifyToken(refreshToken);
+    const refreshPayload = await verifyToken(refreshToken, 'refresh');
     if (refreshPayload && refreshPayload.userId) {
       payload = refreshPayload;
       newAccessToken = await signToken({
         userId: refreshPayload.userId,
         role: refreshPayload.role,
         universityId: refreshPayload.universityId,
-      }, '15m');
+      }, '15m', 'access');
     }
   }
 

@@ -1,3 +1,7 @@
+if (!process.env.JWT_SECRET) {
+  process.env.JWT_SECRET = 'test_jwt_secret_key_for_unit_tests_12345';
+}
+
 import './rate-limit.test';
 import './jwt.test';
 import './observability.test';
