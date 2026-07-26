@@ -5,7 +5,7 @@ import { useStudentGrades } from './student-grades/hooks/useStudentGrades'
 import { SectionGradeCard } from './student-grades/components/SectionGradeCard'
 
 interface StudentGradesProps {
-  user: { id: string; universityId: string; name: string }
+  user: { id?: string; universityId: string; name: string }
   sections: any[]
   gradebookSettings: any[]
   gradebookRecords: any[]

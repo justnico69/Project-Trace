@@ -2,10 +2,12 @@
 
 import { createSafeAction, ActionError } from '@/lib/safe-action';
 import { prisma } from '@/lib/prisma';
+import { Prisma } from '@prisma/client';
+import { TokenPayload } from '@/lib/auth/jwt';
 import { z } from 'zod';
 import { requireSectionOwnership } from '@/lib/auth/ownership';
 
-async function getAccessibleSectionIds(user: any) {
+async function getAccessibleSectionIds(user: TokenPayload) {
   if (user.role === 'SUPER_ADMIN') {
     return null;
   }
@@ -552,7 +554,7 @@ async function getSubmissions(
     },
   };
 
-  const baseWhere: any = {};
+  const baseWhere: Prisma.SubmissionWhereInput = {};
   if (activityId) {
     baseWhere.activityId = activityId;
   }
@@ -1064,10 +1066,9 @@ const getWeeklyHoursSchema = z.object({});
 
 async function getWeeklyHours(
   _input: z.infer<typeof getWeeklyHoursSchema>,
-  user: any,
+  user: TokenPayload,
 ) {
   try {
-    console.log('getWeeklyHours starting for user:', user.userId);
     // Get the current week's Monday and Sunday
     const now = new Date();
     const dayOfWeek = now.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
@@ -1087,7 +1088,6 @@ async function getWeeklyHours(
     });
 
     const sectionIds = sections.map((s) => s.id);
-    console.log('getWeeklyHours sections found:', sectionIds);
 
     // Get all sessions this week across all sections
     const sessions = await prisma.classSession.findMany({
@@ -1096,7 +1096,6 @@ async function getWeeklyHours(
         createdAt: { gte: monday, lte: sunday },
       },
     });
-    console.log('getWeeklyHours sessions found:', sessions.length);
 
     // Compute total hours
     let totalMinutes = 0;
@@ -1112,14 +1111,12 @@ async function getWeeklyHours(
     }
 
     const totalHours = Math.round((totalMinutes / 60) * 10) / 10; // 1 decimal
-    console.log('getWeeklyHours computed hours:', totalHours);
 
     // Get the instructor's goal
     const instructor = await prisma.user.findUnique({
       where: { id: user.userId },
       select: { weeklyHoursGoal: true },
     });
-    console.log('getWeeklyHours goal retrieved:', instructor?.weeklyHoursGoal);
 
     return {
       totalHours,

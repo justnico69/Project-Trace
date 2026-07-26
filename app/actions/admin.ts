@@ -2,6 +2,7 @@
 
 import { createSafeAction, ActionError } from '@/lib/safe-action';
 import { prisma } from '@/lib/prisma';
+import { Prisma } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
@@ -163,7 +164,7 @@ async function updateUser(input: z.infer<typeof updateUserSchema>) {
     throw new ActionError(`University ID "${input.universityId}" is already taken by another user.`);
   }
 
-  const dataToUpdate: any = {
+  const dataToUpdate: Prisma.UserUpdateInput = {
     universityId: input.universityId,
     name: input.name,
     email: input.email || null,

@@ -11,18 +11,19 @@ import { StudentActiveSessions } from '@/components/student-active-sessions'
 import { FileTextIcon, ActivityIcon, FileCheckIcon } from 'lucide-react'
 
 interface StudentDashboardClientProps {
-  user: any
-  activeSessions: any[]
-  activities: any[]
-  events: any[]
-  gradebookSettings: any[]
-  gradebookRecords: any[]
-  sessions: any[]
-  submissions: any[]
-  sections: any[]
-  gradebookColumns: any[]
-  gradebookScores: any[]
-  resources: any[]
+  user: { id?: string; name: string; universityId: string; role: string; email?: string | null };
+  // TODO: Replace generic array types with explicit Prisma return payload interfaces
+  activeSessions: any[];
+  activities: any[];
+  events: any[];
+  gradebookSettings: any[];
+  gradebookRecords: any[];
+  sessions: any[];
+  submissions: any[];
+  sections: any[];
+  gradebookColumns: any[];
+  gradebookScores: any[];
+  resources: any[];
 }
 
 export function StudentDashboardClient({

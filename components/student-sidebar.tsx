@@ -17,7 +17,7 @@ import { GraduationCapIcon, BookOpenIcon, CalendarIcon, AwardIcon, LayoutDashboa
 import { cn } from '@/lib/utils'
 
 interface StudentSidebarProps extends React.ComponentProps<typeof Sidebar> {
-  user: { name: string; universityId: string; role: string; email: string }
+  user: { name: string; universityId: string; role: string; email?: string | null }
   activeTab: string
   setActiveTab: (tab: string) => void
 }

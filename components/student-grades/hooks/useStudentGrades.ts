@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { calculateStudentGrade, getUSTPGrade } from '@/lib/grade-calculator'
 
 interface StudentGradesInput {
-  user: { id: string; universityId: string; name: string }
+  user: { id?: string; universityId: string; name: string }
   sections: any[]
   gradebookSettings: any[]
   gradebookRecords: any[]
