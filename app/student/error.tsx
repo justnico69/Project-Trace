@@ -1,0 +1,28 @@
+'use client'
+
+import { useEffect } from 'react'
+import { Button } from '@/components/ui/button'
+
+export default function StudentError({
+  error,
+  reset,
+}: {
+  error: Error & { digest?: string }
+  reset: () => void
+}) {
+  useEffect(() => {
+    console.error('Student Portal Error:', error)
+  }, [error])
+
+  return (
+    <div className="flex h-full flex-col items-center justify-center p-6 space-y-4">
+      <h2 className="text-2xl font-bold">Something went wrong!</h2>
+      <p className="text-red-500 font-mono text-sm max-w-2xl text-center bg-red-50 dark:bg-red-950/30 p-4 rounded-md border border-red-200 dark:border-red-900">
+        {error.message || 'An unexpected error occurred while loading the student portal.'}
+      </p>
+      <Button onClick={() => reset()}>
+        Try again
+      </Button>
+    </div>
+  )
+}

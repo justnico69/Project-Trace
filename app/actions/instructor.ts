@@ -446,7 +446,7 @@ async function uploadRoster(
     }),
   );
 
-  const results = await Promise.all(upsertOps);
+  const results = await prisma.$transaction(upsertOps);
 
   return { inserted: results.length };
 }
@@ -645,29 +645,6 @@ async function startClassSession(
     }
   }
 
-  // First, deactivate any currently active sessions for this section
-  await prisma.classSession.updateMany({
-    where: { sectionId: input.sectionId, isActive: true },
-    data: { isActive: false },
-  });
-
-  const code = Math.floor(1000 + Math.random() * 9000).toString();
-  const expiresAt = input.duration
-    ? new Date(Date.now() + input.duration * 60 * 1000)
-    : null;
-
-  const session = await prisma.classSession.create({
-    data: {
-      sectionId: input.sectionId,
-      code,
-      attendanceMode: input.attendanceMode,
-      period: input.period,
-      duration: input.duration,
-      expiresAt,
-      isActive: true,
-    },
-  });
-
   // Fetch all rostered students for this section
   const sectionWithRosters = await prisma.section.findUnique({
     where: { id: input.sectionId },
@@ -681,19 +658,47 @@ async function startClassSession(
   const rosterStudentIds = sectionWithRosters.rosters.map((r) => r.studentId);
   const users = await prisma.user.findMany({
     where: { universityId: { in: rosterStudentIds }, role: 'STUDENT' },
+    select: { id: true }
   });
 
-  if (users.length > 0) {
-    await prisma.attendance.createMany({
-      data: users.map((u) => ({
-        sessionId: session.id,
-        userId: u.id,
-        rollCall: false,
-        quizSubmit: false,
-        status: 'ABSENT',
-      })),
+  const code = Math.floor(1000 + Math.random() * 9000).toString();
+  const expiresAt = input.duration
+    ? new Date(Date.now() + input.duration * 60 * 1000)
+    : null;
+
+  // Execute active session deactivation, session creation, and attendance seeding atomically
+  const session = await prisma.$transaction(async (tx) => {
+    await tx.classSession.updateMany({
+      where: { sectionId: input.sectionId, isActive: true },
+      data: { isActive: false },
     });
-  }
+
+    const newSession = await tx.classSession.create({
+      data: {
+        sectionId: input.sectionId,
+        code,
+        attendanceMode: input.attendanceMode,
+        period: input.period,
+        duration: input.duration,
+        expiresAt,
+        isActive: true,
+      },
+    });
+
+    if (users.length > 0) {
+      await tx.attendance.createMany({
+        data: users.map((u) => ({
+          sessionId: newSession.id,
+          userId: u.id,
+          rollCall: false,
+          quizSubmit: false,
+          status: 'ABSENT',
+        })),
+      });
+    }
+
+    return newSession;
+  });
 
   return session;
 }

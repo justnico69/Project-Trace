@@ -268,57 +268,61 @@ async function submitActivity(input: z.infer<typeof submitActivitySchema>, user:
 
   const score = totalMaxScore > 0 ? (earnedScore / totalMaxScore) * 100 : 0;
 
-  const submission = await prisma.submission.create({
-    data: {
-      userId: user.userId,
-      activityId: input.activityId,
-      score,
-      focusLost: input.focusLost,
-      answers: input.answers,
-    }
-  });
-
-  // Check for active session and mark quiz attendance
-  try {
-    const activeSession = await prisma.classSession.findFirst({
-      where: {
-        sectionId: activity.sectionId,
-        isActive: true
+  const submission = await prisma.$transaction(async (tx) => {
+    const newSubmission = await tx.submission.create({
+      data: {
+        userId: user.userId,
+        activityId: input.activityId,
+        score,
+        focusLost: input.focusLost,
+        answers: input.answers,
       }
     });
 
-    if (activeSession) {
-      const isExpired = activeSession.expiresAt && new Date() > new Date(activeSession.expiresAt);
-      if (isExpired) {
-        await prisma.classSession.update({
-          where: { id: activeSession.id },
-          data: { isActive: false }
-        });
-      } else {
-        const attendance = await prisma.attendance.findUnique({
-          where: {
-            sessionId_userId: {
-              sessionId: activeSession.id,
-              userId: user.userId
-            }
-          }
-        });
+    // Check for active session and mark quiz attendance
+    try {
+      const activeSession = await tx.classSession.findFirst({
+        where: {
+          sectionId: activity.sectionId,
+          isActive: true
+        }
+      });
 
-        if (attendance) {
-          const autoPresent = activeSession.attendanceMode === 'QUIZ_ONLY';
-          await prisma.attendance.update({
-            where: { id: attendance.id },
-            data: {
-              quizSubmit: true,
-              status: autoPresent ? 'PRESENT' : attendance.status
+      if (activeSession) {
+        const isExpired = activeSession.expiresAt && new Date() > new Date(activeSession.expiresAt);
+        if (isExpired) {
+          await tx.classSession.update({
+            where: { id: activeSession.id },
+            data: { isActive: false }
+          });
+        } else {
+          const attendance = await tx.attendance.findUnique({
+            where: {
+              sessionId_userId: {
+                sessionId: activeSession.id,
+                userId: user.userId
+              }
             }
           });
+
+          if (attendance) {
+            const autoPresent = activeSession.attendanceMode === 'QUIZ_ONLY';
+            await tx.attendance.update({
+              where: { id: attendance.id },
+              data: {
+                quizSubmit: true,
+                status: autoPresent ? 'PRESENT' : attendance.status
+              }
+            });
+          }
         }
       }
+    } catch (err) {
+      console.error('Error auto-marking quiz attendance:', err);
     }
-  } catch (err) {
-    console.error('Error auto-marking quiz attendance:', err);
-  }
+
+    return newSubmission;
+  });
 
   return { 
     score: hasManualGrading ? null : score, 
