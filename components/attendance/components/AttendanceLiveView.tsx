@@ -161,7 +161,7 @@ export function AttendanceLiveView({
         </Button>
       </div>
 
-      {session.agenda && <SessionAgendaView agenda={session.agenda} />}
+      {session.agenda && <SessionAgendaView agenda={session.agenda} startedAt={session.createdAt} />}
 
       {/* Attendances roster table */}
       <div className="rounded-xl border bg-card text-card-foreground shadow-sm overflow-hidden">
