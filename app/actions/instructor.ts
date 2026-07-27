@@ -605,7 +605,9 @@ export const getSubmissionsAction = createSafeAction(
 // ---------------------------------------------------------------------------
 const startClassSessionSchema = z.object({
   sectionId: z.string().uuid(),
-  duration: z.number().nullable(), // minutes
+  title: z.string().min(1, 'Session title is required'),
+  description: z.string().optional(),
+  duration: z.number().max(300).nullable(), // minutes, max 5 hours
   attendanceMode: z.enum(['ROLL_CALL_AND_QUIZ', 'ROLL_CALL_ONLY', 'QUIZ_ONLY']),
   period: z.enum(['MIDTERM', 'FINAL']).default('MIDTERM'),
   agenda: z.array(z.object({
@@ -685,6 +687,8 @@ async function startClassSession(
       data: {
         sectionId: input.sectionId,
         code,
+        title: input.title,
+        description: input.description,
         attendanceMode: input.attendanceMode,
         period: input.period,
         duration: input.duration,

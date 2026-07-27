@@ -1,6 +1,6 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
-import { PlusIcon, TrashIcon, ListTodoIcon, ClockIcon } from 'lucide-react'
+import { PlusIcon, TrashIcon, ListTodoIcon, GripVerticalIcon } from 'lucide-react'
 
 export interface AgendaBlock {
   id: string
@@ -25,178 +25,250 @@ function formatMinsToHHMM(mins: number): string {
 export function SessionAgendaBuilder({
   agendaBlocks,
   setAgendaBlocks,
-  sessionTotalMins,
+  sessionTotalMins: rawTotalMins,
 }: SessionAgendaBuilderProps) {
-  const [blockTitle, setBlockTitle] = useState('')
-  const [blockDuration, setBlockDuration] = useState('30')
-  const [blockNotes, setBlockNotes] = useState('')
+  // Ensure we have a valid total min > 0
+  const sessionTotalMins = Math.max(30, rawTotalMins)
 
-  // Calculate chronological timeline start & end bounds for each block
-  const timelineBlocks = useMemo(() => {
-    let currentStart = 0
-    return agendaBlocks.map((block) => {
-      const start = currentStart
-      const end = currentStart + block.duration
-      currentStart = end
-      return {
-        ...block,
-        startMinutes: start,
-        endMinutes: end,
-        startTimeFormatted: formatMinsToHHMM(start),
-        endTimeFormatted: formatMinsToHHMM(end),
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
+  const [dragState, setDragState] = useState<{ index: number; startX: number; initialDur1: number; initialDur2: number } | null>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+
+  // Auto-initialize or adjust contiguous blocks if total duration changes
+  useEffect(() => {
+    if (agendaBlocks.length === 0) {
+      setAgendaBlocks([
+        {
+          id: crypto.randomUUID(),
+          title: 'Main Session',
+          duration: sessionTotalMins,
+          notes: '',
+        },
+      ])
+      setSelectedIndex(0)
+    } else {
+      const currentSum = agendaBlocks.reduce((sum, b) => sum + b.duration, 0)
+      const diff = sessionTotalMins - currentSum
+      if (diff !== 0) {
+        const newBlocks = [...agendaBlocks]
+        const last = newBlocks[newBlocks.length - 1]
+        const newDur = last.duration + diff
+        if (newDur >= 10) {
+          newBlocks[newBlocks.length - 1] = { ...last, duration: newDur }
+          setAgendaBlocks(newBlocks)
+        } else {
+          // If the difference is too large (e.g. they shrank it massively), reset to 1 block
+          setAgendaBlocks([
+            {
+              id: crypto.randomUUID(),
+              title: 'Main Session',
+              duration: sessionTotalMins,
+              notes: '',
+            },
+          ])
+          setSelectedIndex(0)
+        }
       }
-    })
-  }, [agendaBlocks])
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionTotalMins])
 
-  const totalAgendaMinutes = useMemo(() => {
-    return agendaBlocks.reduce((acc, curr) => acc + (curr.duration || 0), 0)
-  }, [agendaBlocks])
+  // Handle Dragging
+  useEffect(() => {
+    if (!dragState || !containerRef.current) return
+
+    const handlePointerMove = (e: PointerEvent) => {
+      const containerWidth = containerRef.current!.getBoundingClientRect().width
+      const deltaX = e.clientX - dragState.startX
+      const deltaMins = Math.round((deltaX / containerWidth) * sessionTotalMins)
+
+      let newDur1 = dragState.initialDur1 + deltaMins
+      let newDur2 = dragState.initialDur2 - deltaMins
+
+      // Enforce minimum 10 minute boundaries
+      if (newDur1 < 10) {
+        newDur2 -= 10 - newDur1
+        newDur1 = 10
+      }
+      if (newDur2 < 10) {
+        newDur1 -= 10 - newDur2
+        newDur2 = 10
+      }
+
+      setAgendaBlocks((prev) => {
+        const copy = [...prev]
+        copy[dragState.index] = { ...copy[dragState.index], duration: newDur1 }
+        copy[dragState.index + 1] = { ...copy[dragState.index + 1], duration: newDur2 }
+        return copy
+      })
+    }
+
+    const handlePointerUp = () => {
+      setDragState(null)
+      document.body.style.cursor = 'default'
+      document.body.style.userSelect = 'auto'
+    }
+
+    window.addEventListener('pointermove', handlePointerMove)
+    window.addEventListener('pointerup', handlePointerUp)
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove)
+      window.removeEventListener('pointerup', handlePointerUp)
+    }
+  }, [dragState, sessionTotalMins, setAgendaBlocks])
+
+  const handlePointerDown = (e: React.PointerEvent, index: number) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setDragState({
+      index,
+      startX: e.clientX,
+      initialDur1: agendaBlocks[index].duration,
+      initialDur2: agendaBlocks[index + 1].duration,
+    })
+    document.body.style.cursor = 'col-resize'
+    document.body.style.userSelect = 'none'
+  }
 
   const handleAddBlock = () => {
-    const titleTrimmed = blockTitle.trim()
-    if (!titleTrimmed) return
-    const durNum = Math.max(1, parseInt(blockDuration) || 1) // Clamp minimum duration to 1 min
+    const idx = selectedIndex !== null ? selectedIndex : agendaBlocks.length - 1
+    const block = agendaBlocks[idx]
 
-    setAgendaBlocks((prev) => [
-      ...prev,
-      {
-        id: crypto.randomUUID(),
-        title: titleTrimmed,
-        duration: durNum,
-        notes: blockNotes.trim(),
-      },
-    ])
-    setBlockTitle('')
-    setBlockNotes('')
+    // Need at least 20 mins to split into two 10-min blocks
+    if (block.duration < 20) return
+
+    // Create a new block taking up to 30 mins from the selected block
+    const newBlockDur = Math.min(30, block.duration - 10)
+    const remainingDur = block.duration - newBlockDur
+
+    const newBlocks = [...agendaBlocks]
+    newBlocks[idx] = { ...block, duration: newBlockDur }
+    newBlocks.splice(idx + 1, 0, {
+      id: crypto.randomUUID(),
+      title: 'New Timeblock',
+      duration: remainingDur,
+      notes: '',
+    })
+
+    setAgendaBlocks(newBlocks)
+    setSelectedIndex(idx + 1)
   }
 
-  const handleRemoveBlock = (id: string) => {
-    setAgendaBlocks((prev) => prev.filter((b) => b.id !== id))
+  const handleDeleteBlock = (idx: number) => {
+    if (agendaBlocks.length <= 1) return // Cannot delete the only block
+    const blockToDel = agendaBlocks[idx]
+    const newBlocks = [...agendaBlocks]
+    
+    // Absorb duration into the adjacent block (prefer left, otherwise right)
+    const targetIdx = idx > 0 ? idx - 1 : idx + 1
+    newBlocks[targetIdx] = { ...newBlocks[targetIdx], duration: newBlocks[targetIdx].duration + blockToDel.duration }
+    
+    newBlocks.splice(idx, 1)
+    setAgendaBlocks(newBlocks)
+    setSelectedIndex(targetIdx > idx ? targetIdx - 1 : targetIdx)
   }
 
-  const isOverBudget = sessionTotalMins > 0 && totalAgendaMinutes > sessionTotalMins
+  const updateSelected = (field: keyof AgendaBlock, value: string | number) => {
+    if (selectedIndex === null) return
+    setAgendaBlocks((prev) => {
+      const copy = [...prev]
+      copy[selectedIndex] = { ...copy[selectedIndex], [field]: value }
+      return copy
+    })
+  }
+
+  const selectedBlock = selectedIndex !== null && selectedIndex < agendaBlocks.length ? agendaBlocks[selectedIndex] : null
 
   return (
-    <div className="rounded-lg border bg-card text-card-foreground shadow-sm">
+    <div className="rounded-lg border bg-card text-card-foreground shadow-sm flex flex-col h-full">
       <div className="flex items-center justify-between p-6 border-b">
         <div>
           <h4 className="text-lg font-semibold leading-none tracking-tight flex items-center gap-2">
-            <ListTodoIcon className="size-5 text-primary" /> Session Agenda Timeblocks
+            <ListTodoIcon className="size-5 text-primary" /> Interactive Timeline Builder
           </h4>
           <p className="text-xs text-muted-foreground mt-1">
-            Optional: Plan your session outline with chronological time boundaries and notes.
+            Drag the dividers to adjust block times. Click a block to edit its details.
           </p>
         </div>
-        <div
-          className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${
-            isOverBudget
-              ? 'bg-destructive/10 text-destructive border-destructive/20'
-              : 'bg-muted text-muted-foreground border-border'
-          }`}
-        >
-          {totalAgendaMinutes} / {sessionTotalMins > 0 ? `${sessionTotalMins} mins` : 'Open'}
-        </div>
+        <Button variant="secondary" size="sm" onClick={handleAddBlock} disabled={agendaBlocks.some(b => b.duration < 20)}>
+          <PlusIcon className="size-4 mr-1.5" /> Split Block
+        </Button>
       </div>
 
-      <div className="p-6 space-y-6">
-        {/* Timeline Visualization List */}
-        {timelineBlocks.length > 0 && (
-          <div className="relative pl-4 space-y-4 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-border">
-            {timelineBlocks.map((block, index) => (
-              <div key={block.id} className="relative group">
-                {/* Timeline node icon */}
-                <div className="absolute -left-4 top-2.5 size-2.5 rounded-full bg-primary ring-4 ring-background" />
-
-                <div className="flex flex-col gap-2 p-3.5 rounded-xl border bg-muted/20 group-hover:bg-muted/40 transition-colors">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
-                        {block.startTimeFormatted} — {block.endTimeFormatted}
-                      </span>
-                      <span className="font-semibold text-sm">
-                        {index + 1}. {block.title}
-                      </span>
-                      <span className="text-xs text-muted-foreground flex items-center gap-1">
-                        <ClockIcon className="size-3" /> {block.duration}m
-                      </span>
-                    </div>
-
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Remove timeblock ${block.title}`}
-                      className="size-7 text-muted-foreground hover:text-destructive opacity-80 group-hover:opacity-100 transition-opacity"
-                      onClick={() => handleRemoveBlock(block.id)}
-                    >
-                      <TrashIcon className="size-4" />
-                    </Button>
-                  </div>
-
-                  {block.notes && (
-                    <p className="text-xs text-muted-foreground bg-background p-2.5 rounded-lg border whitespace-pre-wrap">
-                      {block.notes}
-                    </p>
-                  )}
-                </div>
+      <div className="p-6 flex-1 flex flex-col">
+        {/* The Horizontal Timeline Track */}
+        <div className="relative w-full h-14 bg-muted rounded-lg border flex overflow-hidden shadow-inner" ref={containerRef}>
+          {agendaBlocks.map((b, i) => (
+            <div
+              key={b.id}
+              onClick={() => setSelectedIndex(i)}
+              style={{ width: `${(b.duration / sessionTotalMins) * 100}%` }}
+              className={`h-full border-r last:border-r-0 relative group transition-colors cursor-pointer flex items-center justify-center ${
+                selectedIndex === i ? 'bg-primary/20 hover:bg-primary/30' : 'bg-background hover:bg-accent/50'
+              }`}
+            >
+              <div className="text-xs font-semibold px-2 truncate pointer-events-none flex flex-col items-center">
+                <span className="truncate w-full text-center">{b.title}</span>
+                <span className="text-[10px] opacity-70">{b.duration}m</span>
               </div>
-            ))}
+
+              {/* Draggable Splitter Handle (Except for the last block) */}
+              {i < agendaBlocks.length - 1 && (
+                <div
+                  className="absolute right-0 top-0 bottom-0 w-4 translate-x-1/2 flex items-center justify-center cursor-col-resize z-10 group-hover:bg-primary/10 hover:!bg-primary/30 transition-colors"
+                  onPointerDown={(e) => handlePointerDown(e, i)}
+                >
+                  <div className="h-6 w-1 bg-border rounded-full" />
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {/* Selected Block Editor */}
+        {selectedBlock && (
+          <div className="mt-6 p-5 border rounded-xl bg-card shadow-sm flex-1 flex flex-col space-y-4 relative overflow-hidden">
+            {/* Accent border top */}
+            <div className="absolute top-0 left-0 right-0 h-1 bg-primary/50" />
+            
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-sm flex items-center gap-2">
+                <div className="size-2 rounded-full bg-primary" />
+                Editing Block {selectedIndex! + 1} ({selectedBlock.duration} mins)
+              </span>
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={() => handleDeleteBlock(selectedIndex!)} 
+                className="text-destructive h-8 hover:bg-destructive/10 hover:text-destructive"
+                disabled={agendaBlocks.length <= 1}
+              >
+                <TrashIcon className="size-4 mr-1.5" /> Merge / Delete
+              </Button>
+            </div>
+
+            <div className="space-y-4 flex-1">
+              <div>
+                <label className="text-xs font-semibold mb-1.5 block text-muted-foreground">Block Title</label>
+                <input
+                  type="text"
+                  value={selectedBlock.title}
+                  onChange={(e) => updateSelected('title', e.target.value)}
+                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                />
+              </div>
+              <div className="flex-1 flex flex-col">
+                <label className="text-xs font-semibold mb-1.5 block text-muted-foreground">Block Notes & Script</label>
+                <textarea
+                  value={selectedBlock.notes}
+                  onChange={(e) => updateSelected('notes', e.target.value)}
+                  className="flex flex-1 min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm resize-none focus:outline-none focus:ring-1 focus:ring-ring"
+                  placeholder="What will you cover during this timeblock?"
+                />
+              </div>
+            </div>
           </div>
         )}
-
-        {/* Add Block Form */}
-        <div className="space-y-3 p-4 rounded-xl border bg-muted/10">
-          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
-            Add New Timeblock
-          </span>
-          <div className="grid grid-cols-[1fr_100px] gap-2">
-            <div>
-              <label className="sr-only">Block Title</label>
-              <input
-                type="text"
-                placeholder="Title (e.g. Introduction & Setup)"
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
-                value={blockTitle}
-                onChange={(e) => setBlockTitle(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="sr-only">Duration in Minutes</label>
-              <div className="relative">
-                <input
-                  type="number"
-                  min="1"
-                  placeholder="30"
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring pr-8"
-                  value={blockDuration}
-                  onChange={(e) => setBlockDuration(e.target.value)}
-                />
-                <span className="absolute right-2.5 top-2 text-xs text-muted-foreground font-medium pointer-events-none">
-                  m
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <label className="sr-only">Notes or Script</label>
-            <textarea
-              placeholder="Script or notes for this block (Optional)"
-              className="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm resize-none focus:outline-none focus:ring-1 focus:ring-ring"
-              value={blockNotes}
-              onChange={(e) => setBlockNotes(e.target.value)}
-            />
-          </div>
-
-          <Button
-            variant="secondary"
-            size="sm"
-            className="w-full h-9 font-medium"
-            onClick={handleAddBlock}
-            disabled={!blockTitle.trim()}
-          >
-            <PlusIcon className="size-4 mr-1.5" /> Add Timeblock to Timeline
-          </Button>
-        </div>
       </div>
     </div>
   )

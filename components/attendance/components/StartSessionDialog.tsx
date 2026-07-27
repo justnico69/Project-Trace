@@ -15,7 +15,7 @@ interface StartSessionDialogProps {
   setCustomHours: (h: string) => void
   customMinutes: string
   setCustomMinutes: (m: string) => void
-  onStart: (agendaBlocks: AgendaBlock[]) => void
+  onStart: (agendaBlocks: AgendaBlock[], title: string, notes: string) => void
   isStarting: boolean
 }
 
@@ -34,6 +34,8 @@ export function StartSessionDialog({
   isStarting,
 }: StartSessionDialogProps) {
   const [agendaBlocks, setAgendaBlocks] = useState<AgendaBlock[]>([])
+  const [sessionTitle, setSessionTitle] = useState('')
+  const [sessionNotes, setSessionNotes] = useState('')
 
   // Calculate total session minutes
   let sessionTotalMins = 0
@@ -46,7 +48,7 @@ export function StartSessionDialog({
   if (!showStartForm) return null
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 py-4">
+    <div className="w-full space-y-6 py-4">
       <Button variant="ghost" size="sm" onClick={onBack} className="mb-2">
         <ArrowLeftIcon className="size-4 mr-1.5" /> Back to History
       </Button>
@@ -61,6 +63,30 @@ export function StartSessionDialog({
           </p>
         </div>
         <div className="p-6 space-y-5">
+          <div className="space-y-3">
+            <div>
+              <label className="text-xs font-semibold mb-1 block text-foreground">Session Title <span className="text-destructive">*</span></label>
+              <input
+                type="text"
+                placeholder="e.g. Midterm Review Exam"
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                value={sessionTitle}
+                onChange={e => setSessionTitle(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold mb-1 block text-muted-foreground">Session Description (Optional)</label>
+              <textarea
+                placeholder="General notes for the whole session..."
+                className="flex min-h-[60px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm resize-none focus:outline-none focus:ring-1 focus:ring-ring"
+                value={sessionNotes}
+                onChange={e => setSessionNotes(e.target.value)}
+              />
+            </div>
+          </div>
+          
+          <hr />
+
           <div>
             <label className="text-sm font-semibold mb-2 block flex items-center gap-1.5">
               <LayersIcon className="size-4 text-primary" /> Attendance Mode
@@ -137,10 +163,14 @@ export function StartSessionDialog({
                   <input
                     type="number"
                     min="0"
-                    max="24"
+                    max="5"
                     className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
                     value={customHours}
-                    onChange={(e) => setCustomHours(e.target.value)}
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value)
+                      if (!isNaN(val) && val > 5) setCustomHours('5')
+                      else setCustomHours(e.target.value)
+                    }}
                     placeholder="0"
                   />
                 </div>
@@ -173,8 +203,8 @@ export function StartSessionDialog({
       {/* Action Button */}
       <Button
         className="w-full h-11 text-base font-semibold shadow"
-        onClick={() => onStart(agendaBlocks)}
-        disabled={isStarting}
+        onClick={() => onStart(agendaBlocks, sessionTitle, sessionNotes)}
+        disabled={isStarting || !sessionTitle.trim()}
       >
         <PlayIcon className="size-5 mr-2" />
         {isStarting ? 'Starting Session...' : 'Start Live Session'}

@@ -164,7 +164,7 @@ export function useAttendanceSession(sectionId: string, sectionName: string, fet
     return () => clearInterval(interval)
   }, [timeLeft, viewMode, fetchLiveData])
 
-  async function handleStartSession(agendaBlocks: any[] = []) {
+  async function handleStartSession(agendaBlocks: any[] = [], title: string = '', description: string = '') {
     setIsStarting(true)
     let durVal: number | null = null
     if (duration === 'custom') {
@@ -172,12 +172,15 @@ export function useAttendanceSession(sectionId: string, sectionName: string, fet
       const mins = parseInt(customMinutes) || 0
       durVal = (hrs * 60) + mins
       if (durVal <= 0) durVal = 30
+      if (durVal > 300) durVal = 300 // Max 5 hours
     } else {
       durVal = parseInt(duration)
     }
 
     const res = await startClassSessionAction({
       sectionId,
+      title: title.trim(),
+      description: description.trim() || undefined,
       duration: durVal,
       attendanceMode: mode,
       period: period,

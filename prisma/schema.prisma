@@ -176,6 +176,8 @@ model ClassSession {
   id             String    @id @default(uuid())
   sectionId      String
   code           String // 4-digit verification code for attendance
+  title          String? // Overall session title (e.g., "Midterm Review")
+  description    String? // General notes for the whole session
   attendanceMode String    @default("ROLL_CALL_AND_QUIZ") // "ROLL_CALL_AND_QUIZ" | "ROLL_CALL_ONLY" | "QUIZ_ONLY"
   period         String    @default("MIDTERM") // "MIDTERM" | "FINAL"
   isActive       Boolean   @default(true)

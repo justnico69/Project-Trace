@@ -267,9 +267,9 @@ export function AttendanceLiveView({
                             disabled={isUpdating || !session.isActive}
                             onChange={(e) => onChangeStatus(a.userId, e.target.value as any)}
                           >
-                            <option value="PRESENT">PRESENT</option>
-                            <option value="LATE">LATE</option>
-                            <option value="ABSENT">ABSENT</option>
+                            <option value="PRESENT" className="text-green-700 bg-background">PRESENT</option>
+                            <option value="LATE" className="text-amber-700 bg-background">LATE</option>
+                            <option value="ABSENT" className="text-red-700 bg-background">ABSENT</option>
                           </select>
                           {a.status === 'PRESENT' && session.attendanceMode === 'ROLL_CALL_AND_QUIZ' && !a.quizSubmit && (
                             <span className="text-[10px] flex items-center gap-1 text-amber-600 font-medium">
