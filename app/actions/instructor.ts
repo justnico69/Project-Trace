@@ -608,6 +608,12 @@ const startClassSessionSchema = z.object({
   duration: z.number().nullable(), // minutes
   attendanceMode: z.enum(['ROLL_CALL_AND_QUIZ', 'ROLL_CALL_ONLY', 'QUIZ_ONLY']),
   period: z.enum(['MIDTERM', 'FINAL']).default('MIDTERM'),
+  agenda: z.array(z.object({
+    id: z.string(),
+    title: z.string(),
+    duration: z.number(),
+    notes: z.string()
+  })).optional(),
 });
 
 async function startClassSession(
@@ -683,6 +689,7 @@ async function startClassSession(
         period: input.period,
         duration: input.duration,
         expiresAt,
+        agenda: input.agenda ? (input.agenda as any) : undefined,
         isActive: true,
       },
     });

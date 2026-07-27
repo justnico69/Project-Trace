@@ -13,6 +13,7 @@ import {
   ArrowLeftIcon
 } from 'lucide-react'
 import { ClassSession, Attendance } from '../hooks/useAttendanceSession'
+import { SessionAgendaView } from './SessionAgendaView'
 
 interface AttendanceLiveViewProps {
   session: ClassSession
@@ -159,6 +160,8 @@ export function AttendanceLiveView({
           <FileDownIcon className="size-4 mr-2" /> Export CSV
         </Button>
       </div>
+
+      {session.agenda && <SessionAgendaView agenda={session.agenda} />}
 
       {/* Attendances roster table */}
       <div className="rounded-xl border bg-card text-card-foreground shadow-sm overflow-hidden">

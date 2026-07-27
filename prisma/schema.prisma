@@ -181,6 +181,7 @@ model ClassSession {
   isActive       Boolean   @default(true)
   duration       Int? // in minutes (null = open-ended)
   expiresAt      DateTime? // computed from duration
+  agenda         Json? // Stores array of timeblocks for the session
   endedAt        DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt

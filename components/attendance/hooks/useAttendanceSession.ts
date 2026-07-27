@@ -22,6 +22,7 @@ export interface ClassSession {
   isActive: boolean
   duration: number | null
   expiresAt: string | null
+  agenda?: any
   endedAt?: string | null
   createdAt: string
   updatedAt: string
@@ -163,7 +164,7 @@ export function useAttendanceSession(sectionId: string, sectionName: string, fet
     return () => clearInterval(interval)
   }, [timeLeft, viewMode, fetchLiveData])
 
-  async function handleStartSession() {
+  async function handleStartSession(agendaBlocks: any[] = []) {
     setIsStarting(true)
     let durVal: number | null = null
     if (duration === 'custom') {
@@ -179,7 +180,8 @@ export function useAttendanceSession(sectionId: string, sectionName: string, fet
       sectionId,
       duration: durVal,
       attendanceMode: mode,
-      period: period
+      period: period,
+      agenda: agendaBlocks.length > 0 ? agendaBlocks : undefined
     })
     
     if (res.success) {

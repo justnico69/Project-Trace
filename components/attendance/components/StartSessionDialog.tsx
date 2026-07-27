@@ -1,7 +1,8 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ArrowLeftIcon, LayersIcon, ClockIcon, PlayIcon } from 'lucide-react'
 import { AttendanceMode } from '../hooks/useAttendanceSession'
+import { SessionAgendaBuilder, AgendaBlock } from './SessionAgendaBuilder'
 
 interface StartSessionDialogProps {
   showStartForm: boolean
@@ -14,7 +15,7 @@ interface StartSessionDialogProps {
   setCustomHours: (h: string) => void
   customMinutes: string
   setCustomMinutes: (m: string) => void
-  onStart: () => void
+  onStart: (agendaBlocks: AgendaBlock[]) => void
   isStarting: boolean
 }
 
@@ -30,19 +31,34 @@ export function StartSessionDialog({
   customMinutes,
   setCustomMinutes,
   onStart,
-  isStarting
+  isStarting,
 }: StartSessionDialogProps) {
+  const [agendaBlocks, setAgendaBlocks] = useState<AgendaBlock[]>([])
+
+  // Calculate total session minutes
+  let sessionTotalMins = 0
+  if (duration === 'custom') {
+    sessionTotalMins = (parseInt(customHours) || 0) * 60 + (parseInt(customMinutes) || 0)
+  } else {
+    sessionTotalMins = parseInt(duration) || 0
+  }
+
   if (!showStartForm) return null
 
   return (
-    <div className="max-w-xl mx-auto space-y-6 py-4">
+    <div className="max-w-5xl mx-auto space-y-6 py-4">
       <Button variant="ghost" size="sm" onClick={onBack} className="mb-2">
         <ArrowLeftIcon className="size-4 mr-1.5" /> Back to History
       </Button>
-      <div className="rounded-lg border bg-card text-card-foreground shadow-sm">
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        {/* Card 1: Core Session Configuration */}
+        <div className="rounded-lg border bg-card text-card-foreground shadow-sm">
         <div className="flex flex-col space-y-1.5 p-6 border-b">
           <h3 className="text-xl font-semibold leading-none tracking-tight">Configure Live Session</h3>
-          <p className="text-sm text-muted-foreground">Start a live timer and select how to track student attendance today.</p>
+          <p className="text-sm text-muted-foreground">
+            Start a live timer and select how to track student attendance today.
+          </p>
         </div>
         <div className="p-6 space-y-5">
           <div>
@@ -51,24 +67,48 @@ export function StartSessionDialog({
             </label>
             <div className="grid grid-cols-1 gap-2.5">
               <label className="flex items-start gap-3 p-3 rounded-lg border hover:bg-muted/50 cursor-pointer transition-all">
-                <input type="radio" name="mode" className="mt-1" checked={mode === 'ROLL_CALL_AND_QUIZ'} onChange={() => setMode('ROLL_CALL_AND_QUIZ')} />
+                <input
+                  type="radio"
+                  name="mode"
+                  className="mt-1"
+                  checked={mode === 'ROLL_CALL_AND_QUIZ'}
+                  onChange={() => setMode('ROLL_CALL_AND_QUIZ')}
+                />
                 <div>
-                  <span className="font-semibold text-sm block">Roll Call + Quiz Participation (Recommended)</span>
-                  <span className="text-xs text-muted-foreground">Manual check-in at start + auto check during quizzes.</span>
+                  <span className="font-semibold text-sm block">
+                    Roll Call + Quiz Participation (Recommended)
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    Manual check-in at start + auto check during quizzes.
+                  </span>
                 </div>
               </label>
               <label className="flex items-start gap-3 p-3 rounded-lg border hover:bg-muted/50 cursor-pointer transition-all">
-                <input type="radio" name="mode" className="mt-1" checked={mode === 'ROLL_CALL_ONLY'} onChange={() => setMode('ROLL_CALL_ONLY')} />
+                <input
+                  type="radio"
+                  name="mode"
+                  className="mt-1"
+                  checked={mode === 'ROLL_CALL_ONLY'}
+                  onChange={() => setMode('ROLL_CALL_ONLY')}
+                />
                 <div>
                   <span className="font-semibold text-sm block">Roll Call Only</span>
                   <span className="text-xs text-muted-foreground">Best for lecture-only sessions.</span>
                 </div>
               </label>
               <label className="flex items-start gap-3 p-3 rounded-lg border hover:bg-muted/50 cursor-pointer transition-all">
-                <input type="radio" name="mode" className="mt-1" checked={mode === 'QUIZ_ONLY'} onChange={() => setMode('QUIZ_ONLY')} />
+                <input
+                  type="radio"
+                  name="mode"
+                  className="mt-1"
+                  checked={mode === 'QUIZ_ONLY'}
+                  onChange={() => setMode('QUIZ_ONLY')}
+                />
                 <div>
                   <span className="font-semibold text-sm block">Quiz Only</span>
-                  <span className="text-xs text-muted-foreground">Answering any quiz marks students PRESENT.</span>
+                  <span className="text-xs text-muted-foreground">
+                    Answering any quiz marks students PRESENT.
+                  </span>
                 </div>
               </label>
             </div>
@@ -86,6 +126,7 @@ export function StartSessionDialog({
               <option value="30">30 Minutes</option>
               <option value="60">1 Hour</option>
               <option value="120">2 Hours</option>
+              <option value="180">3 Hours</option>
               <option value="custom">Custom</option>
             </select>
 
@@ -93,22 +134,51 @@ export function StartSessionDialog({
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-semibold mb-1 block text-muted-foreground">Hours</label>
-                  <input type="number" min="0" max="24" className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring" value={customHours} onChange={(e) => setCustomHours(e.target.value)} placeholder="0" />
+                  <input
+                    type="number"
+                    min="0"
+                    max="24"
+                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                    value={customHours}
+                    onChange={(e) => setCustomHours(e.target.value)}
+                    placeholder="0"
+                  />
                 </div>
                 <div>
                   <label className="text-xs font-semibold mb-1 block text-muted-foreground">Minutes</label>
-                  <input type="number" min="0" max="59" className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring" value={customMinutes} onChange={(e) => setCustomMinutes(e.target.value)} placeholder="45" />
+                  <input
+                    type="number"
+                    min="0"
+                    max="59"
+                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                    value={customMinutes}
+                    onChange={(e) => setCustomMinutes(e.target.value)}
+                    placeholder="45"
+                  />
                 </div>
               </div>
             )}
           </div>
-
-          <Button className="w-full h-10" onClick={onStart} disabled={isStarting}>
-            <PlayIcon className="size-4 mr-2" /> 
-            {isStarting ? 'Starting Session...' : 'Start Live Session'}
-          </Button>
         </div>
       </div>
+
+      {/* Card 2: Separated Session Agenda Builder */}
+      <SessionAgendaBuilder
+        agendaBlocks={agendaBlocks}
+        setAgendaBlocks={setAgendaBlocks}
+        sessionTotalMins={sessionTotalMins}
+      />
+      </div>
+
+      {/* Action Button */}
+      <Button
+        className="w-full h-11 text-base font-semibold shadow"
+        onClick={() => onStart(agendaBlocks)}
+        disabled={isStarting}
+      >
+        <PlayIcon className="size-5 mr-2" />
+        {isStarting ? 'Starting Session...' : 'Start Live Session'}
+      </Button>
     </div>
   )
 }
