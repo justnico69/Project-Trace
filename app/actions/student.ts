@@ -137,7 +137,7 @@ async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSch
       select: {
         id: true,
         name: true,
-        course: { select: { title: true } },
+        course: { select: { title: true, code: true } },
         instructor: { select: { name: true } }
       }
     }),

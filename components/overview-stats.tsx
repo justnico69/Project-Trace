@@ -12,18 +12,14 @@ import { prisma } from '@/lib/prisma'
 import { cookies } from 'next/headers'
 import { verifyToken } from '@/lib/auth/jwt'
 import { WeeklyHourGoal } from '@/components/weekly-hour-goal'
-import { startOfWeek, endOfWeek } from 'date-fns'
+import { getInstructorHourLogs } from '@/lib/services/instructor-hours.service'
 
 export async function InstructorOverview() {
   const cookieStore = await cookies()
   const token = cookieStore.get('access_token')?.value!
   const user = await verifyToken(token)
 
-  const now = new Date()
-  const weekStart = startOfWeek(now, { weekStartsOn: 1 }) // Monday
-  const weekEnd = endOfWeek(now, { weekStartsOn: 1 })
-
-  const [pendingCount, sections, submissionCount, dbUser, allLogs] = await Promise.all([
+  const [pendingCount, sections, submissionCount, dbUser, { allLogs, loggedHoursThisWeek }] = await Promise.all([
     prisma.pendingRegistration.count(),
     prisma.section.findMany({
       where: { instructorId: user!.userId },
@@ -31,17 +27,8 @@ export async function InstructorOverview() {
     }),
     prisma.submission.count(),
     prisma.user.findUnique({ where: { id: user!.userId }, select: { weeklyHoursGoal: true } }),
-    prisma.hourLog.findMany({
-      where: {
-        instructorId: user!.userId
-      },
-      orderBy: { date: 'desc' }
-    })
+    getInstructorHourLogs(user!.userId)
   ])
-
-  const loggedHoursThisWeek = allLogs
-    .filter(log => log.date >= weekStart && log.date <= weekEnd)
-    .reduce((acc, log) => acc + log.hours, 0)
 
   const rosterCount = sections.reduce((acc, s) => acc + s._count.rosters, 0)
 

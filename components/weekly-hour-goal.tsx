@@ -22,16 +22,10 @@ export function WeeklyHourGoal({
     setIsEditingGoal,
     goalInput,
     setGoalInput,
-    isLogging,
-    setIsLogging,
-    logInput,
-    setLogInput,
     isUpdatingGoal,
-    isLoggingHours,
     groupedLogs,
     progress,
     executeUpdateGoal,
-    executeLogHours,
   } = useWeeklyHourGoal(currentGoal, loggedHoursThisWeek, allLogs)
 
   return (
@@ -78,15 +72,7 @@ export function WeeklyHourGoal({
         )}
       </CardHeader>
 
-      <GoalProgressCard 
-        progress={progress}
-        isLogging={isLogging}
-        setIsLogging={setIsLogging}
-        logInput={logInput}
-        setLogInput={setLogInput}
-        onLogHours={() => executeLogHours({ date: new Date().toISOString(), hours: parseFloat(logInput) })}
-        isLoggingHours={isLoggingHours}
-      />
+      <GoalProgressCard progress={progress} />
     </Card>
   )
 }

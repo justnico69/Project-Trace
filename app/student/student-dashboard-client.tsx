@@ -61,9 +61,9 @@ export function StudentDashboardClient({
         <TraceHeader title="Student Portal" role={user.role} hideProfile={true} />
         
         {/* Dynamic Header Banner */}
-        <div className="relative overflow-hidden border-b border-border/50 bg-gradient-to-r from-blue-50/50 via-white to-transparent px-4 py-6 lg:px-6 dark:from-blue-950/10 dark:via-zinc-900/50 dark:to-transparent">
+        <div className="relative overflow-hidden border-b border-border/50 bg-gradient-to-r from-green-50/50 via-white to-transparent px-4 py-6 lg:px-6 dark:from-green-950/10 dark:via-zinc-900/50 dark:to-transparent flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="relative z-10 flex flex-col gap-1.5">
-            <span className="text-xs font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+            <span className="text-xs font-semibold uppercase tracking-wider text-green-700 dark:text-green-400">
               {activeTab === 'overview' && "Overview"}
               {activeTab === 'quizzes' && "Quizzes"}
               {activeTab === 'calendar' && "Calendar"}
@@ -79,7 +79,8 @@ export function StudentDashboardClient({
               {activeTab === 'grades' && "Review your overall academic performance."}
             </p>
           </div>
-          <div className="absolute top-0 right-0 -mt-6 size-32 rounded-full bg-blue-200/20 blur-2xl dark:bg-blue-800/10 -z-10 pointer-events-none" />
+
+          <div className="absolute top-0 right-0 -mt-6 size-32 rounded-full bg-green-200/20 blur-2xl dark:bg-green-800/10 -z-10 pointer-events-none" />
         </div>
 
         <div className="flex flex-1 flex-col gap-6 p-4 lg:p-6">
@@ -92,22 +93,58 @@ export function StudentDashboardClient({
 
           {activeTab === 'overview' && (
             <div className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="border bg-card rounded-xl p-6 flex flex-col items-center text-center justify-center space-y-2">
-                  <div className="bg-blue-100 dark:bg-blue-900/30 text-blue-600 p-3 rounded-full">
-                    <ActivityIcon className="size-6" />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                
+                {/* Stats Stacked */}
+                <div className="flex flex-col gap-4 col-span-1">
+                  <div className="border bg-card rounded-xl p-4 flex items-center justify-start gap-4">
+                    <div className="bg-green-100 dark:bg-green-900/30 text-green-600 p-3 rounded-full shrink-0">
+                      <ActivityIcon className="size-5" />
+                    </div>
+                    <div>
+                      <div className="text-xl font-bold">{attendancePercentage}%</div>
+                      <div className="text-xs text-muted-foreground">Overall Attendance ({attendedSessions}/{totalSessions})</div>
+                    </div>
                   </div>
-                  <div className="text-2xl font-bold">{attendancePercentage}%</div>
-                  <div className="text-sm text-muted-foreground">Overall Attendance</div>
-                  <div className="text-xs text-muted-foreground">({attendedSessions} of {totalSessions} sessions)</div>
-                </div>
-                <div className="border bg-card rounded-xl p-6 flex flex-col items-center text-center justify-center space-y-2">
-                  <div className="bg-green-100 dark:bg-green-900/30 text-green-600 p-3 rounded-full">
-                    <FileCheckIcon className="size-6" />
+                  
+                  <div className="border bg-card rounded-xl p-4 flex items-center justify-start gap-4">
+                    <div className="bg-green-100 dark:bg-green-900/30 text-green-600 p-3 rounded-full shrink-0">
+                      <FileCheckIcon className="size-5" />
+                    </div>
+                    <div>
+                      <div className="text-xl font-bold">{totalSubmissions}</div>
+                      <div className="text-xs text-muted-foreground">Quizzes Submitted</div>
+                    </div>
                   </div>
-                  <div className="text-2xl font-bold">{totalSubmissions}</div>
-                  <div className="text-sm text-muted-foreground">Quizzes Submitted</div>
                 </div>
+
+                {/* Class Information (Takes remaining space) */}
+                {sections.length > 0 && (
+                  <div className="col-span-1 md:col-span-2 border bg-card rounded-xl p-6 flex flex-col justify-center">
+                    <div className="flex items-center gap-2 mb-4">
+                      <FileTextIcon className="size-5 text-green-600" />
+                      <h3 className="font-semibold text-lg tracking-tight">Class Information</h3>
+                    </div>
+                    <div className="px-5 border-l-4 border-l-green-500/70 flex flex-col gap-3 text-left">
+                      <div className="leading-tight">
+                        <span className="text-[10px] uppercase font-bold text-green-600/80 dark:text-green-400/80 tracking-wider block mb-0.5">Subject Course</span>
+                        <span className="font-bold text-foreground text-base tracking-tight">{sections[0]?.course?.title}</span>
+                      </div>
+                      <div className="leading-tight">
+                        <span className="text-[10px] uppercase font-bold text-green-600/80 dark:text-green-400/80 tracking-wider block mb-0.5">Subject Code</span>
+                        <span className="font-semibold text-foreground/90">{sections[0]?.course?.code || 'N/A'}</span>
+                      </div>
+                      <div className="leading-tight">
+                        <span className="text-[10px] uppercase font-bold text-green-600/80 dark:text-green-400/80 tracking-wider block mb-0.5">Class Section</span>
+                        <span className="font-semibold text-foreground/90">{sections[0]?.name}</span>
+                      </div>
+                      <div className="leading-tight">
+                        <span className="text-[10px] uppercase font-bold text-green-600/80 dark:text-green-400/80 tracking-wider block mb-0.5">Instructor</span>
+                        <span className="font-semibold text-foreground/90">{sections[0]?.instructor?.name}</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div>

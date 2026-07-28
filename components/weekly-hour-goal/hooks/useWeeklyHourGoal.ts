@@ -1,17 +1,12 @@
 import { useState, useMemo } from 'react'
 import { startOfWeek, format } from 'date-fns'
 import { toast } from 'sonner'
-import { logHoursAction, updateWeeklyGoalAction } from '@/app/actions/instructor-calendar'
+import { updateWeeklyGoalAction } from '@/app/actions/instructor-calendar'
 
 export function useWeeklyHourGoal(currentGoal: number, loggedHoursThisWeek: number, allLogs: any[] = []) {
   const [isEditingGoal, setIsEditingGoal] = useState(false)
   const [goalInput, setGoalInput] = useState(currentGoal.toString())
-  
-  const [isLogging, setIsLogging] = useState(false)
-  const [logInput, setLogInput] = useState('')
-
   const [isUpdatingGoal, setIsUpdatingGoal] = useState(false)
-  const [isLoggingHours, setIsLoggingHours] = useState(false)
 
   const groupedLogs = useMemo(() => {
     const groups: Record<string, number> = {}
@@ -38,19 +33,6 @@ export function useWeeklyHourGoal(currentGoal: number, loggedHoursThisWeek: numb
     setIsUpdatingGoal(false)
   }
 
-  const executeLogHours = async (input: { date: string, hours: number }) => {
-    setIsLoggingHours(true)
-    const res = await logHoursAction(input)
-    if (res.success) {
-      toast.success('Hours logged successfully!')
-      setIsLogging(false)
-      setLogInput('')
-    } else {
-      toast.error(res.error || 'Failed to log hours')
-    }
-    setIsLoggingHours(false)
-  }
-
   const progress = Math.min((loggedHoursThisWeek / currentGoal) * 100, 100)
 
   return {
@@ -58,15 +40,9 @@ export function useWeeklyHourGoal(currentGoal: number, loggedHoursThisWeek: numb
     setIsEditingGoal,
     goalInput,
     setGoalInput,
-    isLogging,
-    setIsLogging,
-    logInput,
-    setLogInput,
     isUpdatingGoal,
-    isLoggingHours,
     groupedLogs,
     progress,
     executeUpdateGoal,
-    executeLogHours,
   }
 }
