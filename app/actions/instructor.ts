@@ -546,10 +546,6 @@ async function getSubmissions(
     },
     activity: {
       select: {
-        enableAntiCheatDeduction: true,
-        violationThreshold: true,
-        deductionPerViolation: true,
-        maxAntiCheatDeduction: true,
         template: {
           select: {
             title: true,
@@ -612,10 +608,6 @@ async function getSubmissions(
         quizTitle: s.activity.template.title,
         totalMaxScore,
         pointsEarned,
-        enableAntiCheatDeduction: s.activity.enableAntiCheatDeduction,
-        violationThreshold: s.activity.violationThreshold,
-        deductionPerViolation: s.activity.deductionPerViolation,
-        maxAntiCheatDeduction: s.activity.maxAntiCheatDeduction,
       };
     }),
     page,

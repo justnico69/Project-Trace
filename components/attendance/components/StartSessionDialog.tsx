@@ -3,6 +3,9 @@ import { Button } from '@/components/ui/button'
 import { ArrowLeftIcon, LayersIcon, ClockIcon, PlayIcon } from 'lucide-react'
 import { AttendanceMode } from '../hooks/useAttendanceSession'
 import { SessionAgendaBuilder, AgendaBlock } from './SessionAgendaBuilder'
+import { getAgendaTemplatesAction, saveAgendaTemplateAction } from '@/app/actions/agenda'
+import { toast } from 'sonner'
+import { SaveIcon, DownloadIcon } from 'lucide-react'
 
 interface StartSessionDialogProps {
   showStartForm: boolean
@@ -43,6 +46,59 @@ export function StartSessionDialog({
     sessionTotalMins = (parseInt(customHours) || 0) * 60 + (parseInt(customMinutes) || 0)
   } else {
     sessionTotalMins = parseInt(duration) || 0
+  }
+
+  const [templates, setTemplates] = React.useState<any[]>([])
+  const [isSavingTemplate, setIsSavingTemplate] = React.useState(false)
+
+  React.useEffect(() => {
+    if (showStartForm) {
+      getAgendaTemplatesAction({}).then(res => {
+        if (res.success) {
+          setTemplates(res.data as any[])
+        }
+      })
+    }
+  }, [showStartForm])
+
+  const handleLoadTemplate = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const tmplId = e.target.value
+    if (!tmplId) return
+    const tmpl = templates.find(t => t.id === tmplId)
+    if (tmpl) {
+      setAgendaBlocks(tmpl.agenda)
+      const total = tmpl.agenda.reduce((acc: number, b: any) => acc + b.duration, 0)
+      if (total > 0) {
+        // adjust duration to match template
+        if (total === 30 || total === 60 || total === 120 || total === 180) {
+          setDuration(total.toString())
+        } else {
+          setDuration('custom')
+          setCustomHours(Math.floor(total / 60).toString())
+          setCustomMinutes((total % 60).toString())
+        }
+      }
+    }
+  }
+
+  const handleSaveAsTemplate = async () => {
+    if (!sessionTitle) {
+      toast.error('Please enter a session title to use as the template name.')
+      return
+    }
+    setIsSavingTemplate(true)
+    const res = await saveAgendaTemplateAction({
+      title: sessionTitle + ' Template',
+      description: sessionNotes,
+      agenda: agendaBlocks
+    })
+    setIsSavingTemplate(false)
+    if (res.success) {
+      toast.success('Saved as template!')
+      setTemplates([res.data as any, ...templates])
+    } else {
+      toast.error('Failed to save template')
+    }
   }
 
   if (!showStartForm) return null
@@ -193,11 +249,32 @@ export function StartSessionDialog({
       </div>
 
       {/* Card 2: Separated Session Agenda Builder */}
-      <SessionAgendaBuilder
-        agendaBlocks={agendaBlocks}
-        setAgendaBlocks={setAgendaBlocks}
-        sessionTotalMins={sessionTotalMins}
-      />
+      <div className="rounded-lg border bg-card text-card-foreground shadow-sm flex flex-col">
+        <div className="flex items-center justify-between p-4 border-b">
+          <div className="flex items-center gap-2">
+            <DownloadIcon className="size-4 text-muted-foreground" />
+            <select
+              className="h-8 rounded-md border border-input bg-transparent px-2 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+              onChange={handleLoadTemplate}
+              defaultValue=""
+            >
+              <option value="" disabled>Load from Template...</option>
+              {templates.map(t => (
+                <option key={t.id} value={t.id}>{t.title}</option>
+              ))}
+            </select>
+          </div>
+          <Button variant="outline" size="sm" onClick={handleSaveAsTemplate} disabled={isSavingTemplate}>
+            <SaveIcon className="size-4 mr-2" />
+            {isSavingTemplate ? 'Saving...' : 'Save as Template'}
+          </Button>
+        </div>
+        <SessionAgendaBuilder
+          agendaBlocks={agendaBlocks}
+          setAgendaBlocks={setAgendaBlocks}
+          sessionTotalMins={sessionTotalMins}
+        />
+      </div>
       </div>
 
       {/* Action Button */}

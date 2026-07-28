@@ -70,7 +70,6 @@ async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSch
             description: true,
             flashcard: true,
             week: true,
-            questions: true,
           }
         },
         section: {
@@ -162,21 +161,8 @@ async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSch
     })
   ]);
 
-  // Strip question details from template objects on dashboard list payload to minimize network serialization size
-  const optimizedActivities = activities.map((act) => {
-    if (!act.template?.questions) return act;
-    const questionsCount = Array.isArray(act.template.questions) ? act.template.questions.length : 0;
-    return {
-      ...act,
-      template: {
-        ...act.template,
-        questions: new Array(questionsCount).fill(null),
-      },
-    };
-  });
-
   return {
-    activities: optimizedActivities,
+    activities,
     events,
     gradebookSettings,
     gradebookRecords,
@@ -199,7 +185,7 @@ const submitActivitySchema = z.object({
   activityId: z.string().min(1),
   answers: z.record(z.string(), z.any()), // key: questionId, value: student answer
   focusLost: z.boolean().default(false),
-  violationCount: z.number().default(0),
+  violationCount: z.number().min(0).max(100).default(0),
 });
 
 async function submitActivity(input: z.infer<typeof submitActivitySchema>, user: any) {
@@ -267,18 +253,7 @@ async function submitActivity(input: z.infer<typeof submitActivitySchema>, user:
     }
   }
 
-  let score = totalMaxScore > 0 ? (earnedScore / totalMaxScore) * 100 : 0;
-
-  // Apply anti-cheat point deduction if enabled for this activity
-  if (activity.enableAntiCheatDeduction && input.violationCount >= activity.violationThreshold) {
-    const threshold = activity.violationThreshold;
-    const excessViolations = input.violationCount - (threshold - 1);
-    let penalty = excessViolations * activity.deductionPerViolation;
-    if (activity.maxAntiCheatDeduction !== null && activity.maxAntiCheatDeduction !== undefined) {
-      penalty = Math.min(penalty, activity.maxAntiCheatDeduction);
-    }
-    score = Math.max(0, score - penalty);
-  }
+  const score = totalMaxScore > 0 ? (earnedScore / totalMaxScore) * 100 : 0;
 
   const submission = await prisma.$transaction(async (tx) => {
     const newSubmission = await tx.submission.create({

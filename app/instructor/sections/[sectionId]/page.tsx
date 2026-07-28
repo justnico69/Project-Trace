@@ -146,6 +146,8 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
         userId: { in: registeredUsers.map(u => u.id) },
         activity: { sectionId }
       },
+      take: 200,
+      orderBy: { createdAt: 'desc' },
       select: {
         userId: true,
         score: true,

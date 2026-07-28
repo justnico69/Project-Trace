@@ -239,7 +239,7 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
       </div>
 
       <FocusLostWarningModal open={focusLost && !showResultModal} violationCount={violationCount} onResume={() => setFocusLost(false)} />
-      <ResultScoreModal open={showResultModal} resultScore={resultScore} />
+      <ResultScoreModal open={showResultModal} resultScore={resultScore} violationCount={violationCount} />
     </div>
   )
 }

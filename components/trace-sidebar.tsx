@@ -10,6 +10,7 @@ import {
   ShieldCheckIcon,
   GraduationCapIcon,
   UsersIcon,
+  CalendarClockIcon,
 } from 'lucide-react'
 import {
   Sidebar,
@@ -45,6 +46,12 @@ const instructorNav = [
     url: '/instructor/templates',
     icon: BookOpenIcon,
     tooltip: 'Build reusable quiz templates for your classes',
+  },
+  {
+    title: 'Agenda Templates',
+    url: '/instructor/agenda-templates',
+    icon: CalendarClockIcon,
+    tooltip: 'Build reusable session agenda timelines',
   },
 ]
 

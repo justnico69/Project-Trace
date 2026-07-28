@@ -254,10 +254,6 @@ const updateSectionActivityScheduleSchema = z.object({
   scheduledOpenAt: z.string().nullable().optional(),
   scheduledCloseAt: z.string().nullable().optional(),
   latePenalty: z.number().min(0).max(100).optional(),
-  enableAntiCheatDeduction: z.boolean().optional(),
-  violationThreshold: z.number().int().min(1).max(50).optional(),
-  deductionPerViolation: z.number().min(0).max(100).optional(),
-  maxAntiCheatDeduction: z.number().min(0).max(100).nullable().optional(),
 });
 
 async function updateSectionActivitySchedule(
@@ -274,10 +270,6 @@ async function updateSectionActivitySchedule(
       scheduledOpenAt: input.scheduledOpenAt ? new Date(input.scheduledOpenAt) : null,
       scheduledCloseAt: input.scheduledCloseAt ? new Date(input.scheduledCloseAt) : null,
       latePenalty: input.latePenalty || 0,
-      enableAntiCheatDeduction: input.enableAntiCheatDeduction ?? false,
-      violationThreshold: input.violationThreshold ?? 3,
-      deductionPerViolation: input.deductionPerViolation ?? 1.0,
-      maxAntiCheatDeduction: input.maxAntiCheatDeduction !== undefined ? input.maxAntiCheatDeduction : null,
     },
   });
   return activity;

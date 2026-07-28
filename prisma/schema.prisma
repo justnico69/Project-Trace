@@ -36,6 +36,7 @@ model User {
   hourLogs         HourLog[]
   gradebookRecords GradebookRecord[]
   gradebookScores  GradebookScore[]
+  agendaTemplates  AgendaTemplate[]
 }
 
 model Course {
@@ -119,6 +120,20 @@ model QuizTemplate {
   @@index([instructorId])
 }
 
+model AgendaTemplate {
+  id           String   @id @default(uuid())
+  title        String
+  description  String?
+  agenda       Json     // Stores array of timeblocks
+  instructorId String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  instructor User @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+
+  @@index([instructorId])
+}
+
 model SectionActivity {
   id                String    @id @default(uuid())
   sectionId         String
@@ -129,10 +144,6 @@ model SectionActivity {
   scheduledOpenAt   DateTime?
   scheduledCloseAt  DateTime?
   latePenalty               Float     @default(0) // Percentage penalty (e.g. 10.5 for 10.5%)
-  enableAntiCheatDeduction  Boolean   @default(false)
-  violationThreshold        Int       @default(3)
-  deductionPerViolation     Float     @default(1.0)
-  maxAntiCheatDeduction     Float?
   dueDate                   DateTime?
   gradebookColumnId         String?
   createdAt                 DateTime  @default(now())
