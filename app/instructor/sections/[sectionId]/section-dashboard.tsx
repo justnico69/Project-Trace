@@ -15,7 +15,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import Papa from 'papaparse'
-import { UploadIcon, TrashIcon, CheckIcon, XIcon, FileTextIcon, ClockIcon, AlertTriangleIcon } from 'lucide-react'
+import { UploadIcon, TrashIcon, CheckIcon, XIcon, FileTextIcon, ClockIcon, AlertTriangleIcon, ShieldAlertIcon } from 'lucide-react'
 import { uploadRosterAction, removeStudentFromSectionAction, approveStudentAction, rejectStudentAction, createResourceAction, deleteResourceAction } from '@/app/actions/instructor'
 import { deployTemplateAction, removeDeployedTemplateAction, updateSectionActivityScheduleAction } from '@/app/actions/templates'
 import { Input } from '@/components/ui/input'
@@ -121,6 +121,11 @@ export function SectionDashboard({
   const [scheduledCloseAt, setScheduledCloseAt] = React.useState('')
   const [latePenalty, setLatePenalty] = React.useState(0)
   
+  const [enableAntiCheatDeduction, setEnableAntiCheatDeduction] = React.useState(false)
+  const [violationThreshold, setViolationThreshold] = React.useState(3)
+  const [deductionPerViolation, setDeductionPerViolation] = React.useState(1.0)
+  const [maxAntiCheatDeduction, setMaxAntiCheatDeduction] = React.useState<number | ''>('')
+  
   const [viewSubmissionsActivityId, setViewSubmissionsActivityId] = React.useState<string | null>(null)
   
   // Resource state
@@ -211,6 +216,10 @@ export function SectionDashboard({
     setScheduledOpenAt(activity.scheduledOpenAt ? formatLocalDate(activity.scheduledOpenAt) : '')
     setScheduledCloseAt(activity.scheduledCloseAt ? formatLocalDate(activity.scheduledCloseAt) : '')
     setLatePenalty(activity.latePenalty || 0)
+    setEnableAntiCheatDeduction(activity.enableAntiCheatDeduction || false)
+    setViolationThreshold(activity.violationThreshold ?? 3)
+    setDeductionPerViolation(activity.deductionPerViolation ?? 1.0)
+    setMaxAntiCheatDeduction(activity.maxAntiCheatDeduction ?? '')
   }
 
   async function handleSaveSchedule() {
@@ -222,14 +231,18 @@ export function SectionDashboard({
       openMode: (scheduledOpenAt || scheduledCloseAt) ? 'auto' : 'manual',
       scheduledOpenAt: scheduledOpenAt || null,
       scheduledCloseAt: scheduledCloseAt || null,
-      latePenalty: latePenalty
+      latePenalty: latePenalty,
+      enableAntiCheatDeduction,
+      violationThreshold,
+      deductionPerViolation,
+      maxAntiCheatDeduction: maxAntiCheatDeduction === '' ? null : Number(maxAntiCheatDeduction)
     })
     if (res.success) {
-      toast.success('Schedule updated')
+      toast.success('Settings updated')
       setScheduleActivityId(null)
       router.refresh()
     } else {
-      toast.error(res.error || 'Failed to update schedule')
+      toast.error(res.error || 'Failed to update settings')
     }
     setIsProcessing(false)
   }
@@ -735,68 +748,154 @@ export function SectionDashboard({
           if (!open) setScheduleActivityId(null)
         }}
       >
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent className="sm:max-w-[750px]">
           <DialogHeader>
             <DialogTitle>Quiz Scheduling & Settings</DialogTitle>
             <DialogDescription>
-              Configure when this quiz is open for students and any late penalties.
+              Configure availability schedule, late penalties, and anti-cheat point deduction rules.
             </DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col gap-5 py-4">
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium">Status</label>
-              <div className="flex items-center gap-2">
-                <Button 
-                  variant={scheduleIsActive ? "default" : "outline"} 
-                  size="sm" 
-                  onClick={() => setScheduleIsActive(true)}
-                  className={scheduleIsActive ? "bg-green-600 hover:bg-green-700" : ""}
-                >
-                  Open / Reopen
-                </Button>
-                <Button 
-                  variant={!scheduleIsActive ? "default" : "outline"} 
-                  size="sm"
-                  onClick={() => setScheduleIsActive(false)}
-                >
-                  Closed
-                </Button>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
+            {/* Left Column: Schedule & Availability */}
+            <div className="space-y-4">
+              <h4 className="text-xs uppercase font-bold text-muted-foreground tracking-wider border-b pb-1">Availability & Schedule</h4>
+              
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Status</label>
+                <div className="flex items-center gap-2">
+                  <Button 
+                    variant={scheduleIsActive ? "default" : "outline"} 
+                    size="sm" 
+                    type="button"
+                    onClick={() => setScheduleIsActive(true)}
+                    className={scheduleIsActive ? "bg-green-600 hover:bg-green-700" : ""}
+                  >
+                    Open / Reopen
+                  </Button>
+                  <Button 
+                    variant={!scheduleIsActive ? "default" : "outline"} 
+                    size="sm"
+                    type="button"
+                    onClick={() => setScheduleIsActive(false)}
+                  >
+                    Closed
+                  </Button>
+                </div>
               </div>
-            </div>
-            
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium">Scheduled Open At (Optional)</label>
-              <DateTimeInput 
-                value={scheduledOpenAt}
-                onChange={setScheduledOpenAt}
-              />
-              <p className="text-[10px] text-muted-foreground">Students will see when it opens, but won't be able to start until this time.</p>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium">Scheduled Close At (Optional)</label>
-              <DateTimeInput 
-                value={scheduledCloseAt}
-                onChange={setScheduledCloseAt}
-              />
-              <p className="text-[10px] text-muted-foreground">Students will be locked out after this time passes.</p>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium">Late Penalty (%)</label>
-              <div className="flex items-center gap-2">
-                <Input 
-                  type="number" 
-                  className="w-24"
-                  value={latePenalty}
-                  onChange={e => setLatePenalty(parseFloat(e.target.value) || 0)}
-                  min={0} max={100}
+              
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Scheduled Open At (Optional)</label>
+                <DateTimeInput 
+                  value={scheduledOpenAt}
+                  onChange={setScheduledOpenAt}
                 />
-                <span className="text-sm text-muted-foreground">% reduction</span>
+                <p className="text-[10px] text-muted-foreground">Students will see when it opens, but won't be able to start until this time.</p>
               </div>
-              <p className="text-xs text-muted-foreground leading-relaxed mt-1">
-                Students taking this quiz after reopening (if they missed the initial window) will have their final score reduced by this percentage.
-              </p>
+
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Scheduled Close At (Optional)</label>
+                <DateTimeInput 
+                  value={scheduledCloseAt}
+                  onChange={setScheduledCloseAt}
+                />
+                <p className="text-[10px] text-muted-foreground">Students will be locked out after this time passes.</p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Late Penalty (%)</label>
+                <div className="flex items-center gap-2">
+                  <Input 
+                    type="number" 
+                    className="w-24"
+                    value={latePenalty}
+                    onChange={e => setLatePenalty(parseFloat(e.target.value) || 0)}
+                    min={0} max={100}
+                  />
+                  <span className="text-sm text-muted-foreground">% reduction</span>
+                </div>
+                <p className="text-[10px] text-muted-foreground leading-relaxed mt-1">
+                  Students taking this quiz after reopening will have their final score reduced by this percentage.
+                </p>
+              </div>
+            </div>
+
+            {/* Right Column: Anti-Cheat Controls */}
+            <div className="space-y-4 border-t md:border-t-0 md:border-l md:pl-6 pt-4 md:pt-0">
+              <h4 className="text-xs uppercase font-bold text-muted-foreground tracking-wider border-b pb-1">Security & Point Deductions</h4>
+
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="text-sm font-semibold flex items-center gap-1.5 text-foreground">
+                    <ShieldAlertIcon className="size-4 text-indigo-600" />
+                    Anti-Cheat Deductions
+                  </h4>
+                  <p className="text-[11px] text-muted-foreground">Deduct points on focus loss/exits.</p>
+                </div>
+                <Button
+                  variant={enableAntiCheatDeduction ? "default" : "outline"}
+                  size="sm"
+                  type="button"
+                  onClick={() => setEnableAntiCheatDeduction(!enableAntiCheatDeduction)}
+                  className={enableAntiCheatDeduction ? "bg-indigo-600 hover:bg-indigo-700 text-white" : ""}
+                >
+                  {enableAntiCheatDeduction ? "Enabled" : "Disabled"}
+                </Button>
+              </div>
+
+              {enableAntiCheatDeduction ? (
+                <div className="bg-muted/40 p-3.5 rounded-lg border space-y-3 text-xs">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="font-medium text-foreground block mb-1">Grace Exits</label>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={20}
+                        value={violationThreshold}
+                        onChange={e => setViolationThreshold(parseInt(e.target.value) || 1)}
+                        className="h-8 text-xs bg-background"
+                      />
+                      <span className="text-[10px] text-muted-foreground">Penalty starts at exit #{violationThreshold}</span>
+                    </div>
+
+                    <div>
+                      <label className="font-medium text-foreground block mb-1">Deduction / Exit</label>
+                      <Input
+                        type="number"
+                        step="0.5"
+                        min={0}
+                        max={50}
+                        value={deductionPerViolation}
+                        onChange={e => setDeductionPerViolation(parseFloat(e.target.value) || 0)}
+                        className="h-8 text-xs bg-background"
+                      />
+                      <span className="text-[10px] text-muted-foreground">Pts per violation</span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="font-medium text-foreground block mb-1">Max Penalty Cap (Optional)</label>
+                    <Input
+                      type="number"
+                      placeholder="No limit"
+                      min={0}
+                      max={100}
+                      value={maxAntiCheatDeduction}
+                      onChange={e => setMaxAntiCheatDeduction(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                      className="h-8 text-xs bg-background"
+                    />
+                    <span className="text-[10px] text-muted-foreground">Maximum total points that can be deducted</span>
+                  </div>
+
+                  <div className="bg-indigo-50 dark:bg-indigo-950/30 p-2.5 rounded border border-indigo-200 dark:border-indigo-900/50 text-[11px] text-indigo-900 dark:text-indigo-300 leading-relaxed">
+                    💡 <strong>Preview:</strong> Exits 1–{violationThreshold - 1} are free warnings. Exit #{violationThreshold} deducts {deductionPerViolation} pt(s).
+                  </div>
+                </div>
+              ) : (
+                <div className="bg-muted/20 border border-dashed rounded-lg p-6 text-center text-xs text-muted-foreground">
+                  Anti-cheat point deduction is currently disabled for this quiz. Students will still be warned, but no points will be automatically deducted.
+                </div>
+              )}
             </div>
           </div>
           <DialogFooter>

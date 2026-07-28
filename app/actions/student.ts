@@ -196,9 +196,10 @@ export const getStudentDashboardAction = createSafeAction(
 );
 
 const submitActivitySchema = z.object({
-  activityId: z.string().uuid(),
+  activityId: z.string().min(1),
   answers: z.record(z.string(), z.any()), // key: questionId, value: student answer
   focusLost: z.boolean().default(false),
+  violationCount: z.number().default(0),
 });
 
 async function submitActivity(input: z.infer<typeof submitActivitySchema>, user: any) {
@@ -266,7 +267,18 @@ async function submitActivity(input: z.infer<typeof submitActivitySchema>, user:
     }
   }
 
-  const score = totalMaxScore > 0 ? (earnedScore / totalMaxScore) * 100 : 0;
+  let score = totalMaxScore > 0 ? (earnedScore / totalMaxScore) * 100 : 0;
+
+  // Apply anti-cheat point deduction if enabled for this activity
+  if (activity.enableAntiCheatDeduction && input.violationCount >= activity.violationThreshold) {
+    const threshold = activity.violationThreshold;
+    const excessViolations = input.violationCount - (threshold - 1);
+    let penalty = excessViolations * activity.deductionPerViolation;
+    if (activity.maxAntiCheatDeduction !== null && activity.maxAntiCheatDeduction !== undefined) {
+      penalty = Math.min(penalty, activity.maxAntiCheatDeduction);
+    }
+    score = Math.max(0, score - penalty);
+  }
 
   const submission = await prisma.$transaction(async (tx) => {
     const newSubmission = await tx.submission.create({
@@ -275,6 +287,7 @@ async function submitActivity(input: z.infer<typeof submitActivitySchema>, user:
         activityId: input.activityId,
         score,
         focusLost: input.focusLost,
+        violationCount: input.violationCount,
         answers: input.answers,
       }
     });

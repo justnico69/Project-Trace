@@ -213,3 +213,36 @@ export const saveGradebookScoreAction = createSafeAction(
   ['INSTRUCTOR', 'SUPER_ADMIN'],
   saveGradebookScore
 );
+
+// ---------------------------------------------------------------------------
+// 5. overrideSubmissionScoreAction (Manual override for quiz submissions)
+// ---------------------------------------------------------------------------
+const overrideSubmissionScoreSchema = z.object({
+  submissionId: z.string().uuid(),
+  score: z.number().min(0).max(100),
+});
+
+async function overrideSubmissionScore(input: z.infer<typeof overrideSubmissionScoreSchema>, user: any) {
+  const submission = await prisma.submission.findUnique({
+    where: { id: input.submissionId },
+    include: { activity: true }
+  });
+
+  if (!submission) throw new ActionError('Submission not found.');
+
+  await requireSectionOwnership(submission.activity.sectionId, user);
+
+  const updated = await prisma.submission.update({
+    where: { id: input.submissionId },
+    data: { score: input.score }
+  });
+
+  revalidatePath(`/instructor/sections/${submission.activity.sectionId}`);
+  return { success: true, submission: updated };
+}
+
+export const overrideSubmissionScoreAction = createSafeAction(
+  overrideSubmissionScoreSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  overrideSubmissionScore
+);

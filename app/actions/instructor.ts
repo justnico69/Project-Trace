@@ -537,6 +537,7 @@ async function getSubmissions(
     score: true,
     createdAt: true,
     focusLost: true,
+    violationCount: true,
     user: {
       select: {
         universityId: true,
@@ -545,9 +546,14 @@ async function getSubmissions(
     },
     activity: {
       select: {
+        enableAntiCheatDeduction: true,
+        violationThreshold: true,
+        deductionPerViolation: true,
+        maxAntiCheatDeduction: true,
         template: {
           select: {
             title: true,
+            questions: true,
           },
         },
       },
@@ -582,11 +588,36 @@ async function getSubmissions(
     : await prisma.submission.count({ where: baseWhere });
 
   return {
-    data: submissions.map((s) => ({
-      ...s,
-      quizTitle: s.activity.template.title,
-      focusLost: s.focusLost,
-    })),
+    data: submissions.map((s) => {
+      let questions: any[] = [];
+      try {
+        const rawQ = s.activity.template.questions;
+        if (typeof rawQ === 'string') {
+          questions = JSON.parse(rawQ);
+        } else if (Array.isArray(rawQ)) {
+          questions = rawQ;
+        }
+      } catch (e) {
+        questions = [];
+      }
+
+      const totalMaxScore = questions.length > 0 
+        ? questions.reduce((acc: number, q: any) => acc + (typeof q?.maxScore === 'number' ? q.maxScore : 1), 0)
+        : 10; // Default to 10 points max if uncalculated
+
+      const pointsEarned = Math.max(0, Math.round((s.score / 100) * totalMaxScore));
+
+      return {
+        ...s,
+        quizTitle: s.activity.template.title,
+        totalMaxScore,
+        pointsEarned,
+        enableAntiCheatDeduction: s.activity.enableAntiCheatDeduction,
+        violationThreshold: s.activity.violationThreshold,
+        deductionPerViolation: s.activity.deductionPerViolation,
+        maxAntiCheatDeduction: s.activity.maxAntiCheatDeduction,
+      };
+    }),
     page,
     pageSize,
     total,

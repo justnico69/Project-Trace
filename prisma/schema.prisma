@@ -128,10 +128,14 @@ model SectionActivity {
   period            String    @default("MIDTERM") // "MIDTERM" | "FINAL"
   scheduledOpenAt   DateTime?
   scheduledCloseAt  DateTime?
-  latePenalty       Float     @default(0) // Percentage penalty (e.g. 10.5 for 10.5%)
-  dueDate           DateTime?
-  gradebookColumnId String?
-  createdAt         DateTime  @default(now())
+  latePenalty               Float     @default(0) // Percentage penalty (e.g. 10.5 for 10.5%)
+  enableAntiCheatDeduction  Boolean   @default(false)
+  violationThreshold        Int       @default(3)
+  deductionPerViolation     Float     @default(1.0)
+  maxAntiCheatDeduction     Float?
+  dueDate                   DateTime?
+  gradebookColumnId         String?
+  createdAt                 DateTime  @default(now())
 
   section         Section          @relation(fields: [sectionId], references: [id], onDelete: Cascade)
   template        QuizTemplate     @relation(fields: [templateId], references: [id], onDelete: Cascade)
@@ -143,13 +147,14 @@ model SectionActivity {
 }
 
 model Submission {
-  id         String   @id @default(uuid())
-  userId     String
-  activityId String
-  score      Float
-  focusLost  Boolean  @default(false)
-  answers    Json?
-  createdAt  DateTime @default(now())
+  id             String   @id @default(uuid())
+  userId         String
+  activityId     String
+  score          Float
+  focusLost      Boolean  @default(false)
+  violationCount Int      @default(0)
+  answers        Json?
+  createdAt      DateTime @default(now())
 
   user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   activity SectionActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)

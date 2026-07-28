@@ -18,7 +18,9 @@ function shuffleArray<T>(array: T[]): T[] {
 export function useActivitySubmission(
   activity: SectionActivity,
   questions: Question[],
-  focusLostReported: boolean
+  focusLostReported: boolean,
+  violationCount: number = 0,
+  externalSubmittingRef?: React.RefObject<boolean>
 ) {
   const [answers, setAnswers] = React.useState<Record<string, string | number | string[]>>(() => {
     const initialAnswers: Record<string, string | number | string[]> = {}
@@ -31,7 +33,8 @@ export function useActivitySubmission(
   })
 
   const [isSubmitting, setIsSubmitting] = React.useState(false)
-  const isSubmittingRef = React.useRef(false)
+  const localSubmittingRef = React.useRef(false)
+  const isSubmittingRef = externalSubmittingRef || localSubmittingRef
   const [resultScore, setResultScore] = React.useState<number | null>(null)
   const [showResultModal, setShowResultModal] = React.useState(false)
 
@@ -127,7 +130,8 @@ export function useActivitySubmission(
     const res = await submitActivityAction({
       activityId: activity.id,
       answers,
-      focusLost: focusLostReported
+      focusLost: focusLostReported,
+      violationCount
     })
 
     if (res.success) {

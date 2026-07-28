@@ -1,8 +1,9 @@
 import React from 'react'
 import { Button } from '@/components/ui/button'
-import { ShieldAlertIcon, ShieldCheckIcon } from 'lucide-react'
+import { ShieldAlertIcon, ShieldCheckIcon, SmartphoneIcon } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { useIsMobile } from '@/hooks/use-mobile'
 
 interface StartConfirmationModalProps {
   onStart: () => void
@@ -10,6 +11,7 @@ interface StartConfirmationModalProps {
 
 export function StartConfirmationModal({ onStart }: StartConfirmationModalProps) {
   const router = useRouter()
+  const isMobile = useIsMobile()
 
   return (
     <div className="max-w-xl mx-auto my-12 border rounded-2xl bg-card shadow-lg overflow-hidden select-none">
@@ -23,15 +25,22 @@ export function StartConfirmationModal({ onStart }: StartConfirmationModalProps)
       
       <div className="p-8 space-y-6">
         <div className="space-y-4">
-          <h3 className="font-semibold text-lg border-b pb-2">Active Controls:</h3>
+          <h3 className="font-semibold text-lg border-b pb-2">Active Security Controls:</h3>
           <ul className="space-y-3 text-sm text-muted-foreground">
+            {isMobile ? (
+              <li className="flex items-start gap-2.5">
+                <SmartphoneIcon className="size-5 text-indigo-600 shrink-0 mt-0.5" />
+                <span><strong>Mobile Focus Lock</strong>: Navigating away, switching apps, opening notifications, or locking your screen is logged as a violation.</span>
+              </li>
+            ) : (
+              <li className="flex items-start gap-2.5">
+                <span className="text-indigo-600 font-bold shrink-0 mt-0.5">•</span>
+                <span><strong>Fullscreen Mode</strong>: The browser will lock to fullscreen. Exiting locks the quiz and logs a violation.</span>
+              </li>
+            )}
             <li className="flex items-start gap-2.5">
               <span className="text-indigo-600 font-bold shrink-0 mt-0.5">•</span>
-              <span><strong>Fullscreen Mode</strong>: The browser will lock to fullscreen. Exiting locks the quiz and logs a violation.</span>
-            </li>
-            <li className="flex items-start gap-2.5">
-              <span className="text-indigo-600 font-bold shrink-0 mt-0.5">•</span>
-              <span><strong>Tab & Focus Lock</strong>: Navigating away, opening new tabs, or swapping applications is prohibited.</span>
+              <span><strong>Tab & App Lock</strong>: Navigating away, opening new tabs, or swapping applications is prohibited.</span>
             </li>
             <li className="flex items-start gap-2.5">
               <span className="text-indigo-600 font-bold shrink-0 mt-0.5">•</span>
@@ -50,14 +59,22 @@ export function StartConfirmationModal({ onStart }: StartConfirmationModalProps)
           <Button 
             className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold flex items-center gap-1.5"
             onClick={() => {
-              document.documentElement.requestFullscreen().then(() => {
-                onStart()
-              }).catch(() => {
-                toast.error("Could not enter fullscreen mode. Please enable fullscreen permission in your browser.")
-              })
+              if (isMobile) {
+                if (document.documentElement.requestFullscreen) {
+                  document.documentElement.requestFullscreen().catch(() => {}).finally(() => onStart())
+                } else {
+                  onStart()
+                }
+              } else {
+                document.documentElement.requestFullscreen().then(() => {
+                  onStart()
+                }).catch(() => {
+                  toast.error("Could not enter fullscreen mode. Please enable fullscreen permission in your browser.")
+                })
+              }
             }}
           >
-            <ShieldCheckIcon className="size-4" /> Enter Secure Fullscreen & Begin
+            <ShieldCheckIcon className="size-4" /> {isMobile ? "Begin Secure Exam" : "Enter Secure Fullscreen & Begin"}
           </Button>
         </div>
       </div>

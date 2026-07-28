@@ -4,32 +4,52 @@ export function useAntiCheatMonitor(isSubmittingRef: React.RefObject<boolean>) {
   const [startConfirmed, setStartConfirmed] = React.useState(false)
   const [focusLost, setFocusLost] = React.useState(false)
   const [focusLostReported, setFocusLostReported] = React.useState(false)
+  const [violationCount, setViolationCount] = React.useState(0)
+
+  const lastViolationTimeRef = React.useRef(0)
+
+  const recordViolation = React.useCallback(() => {
+    if (isSubmittingRef.current) return
+
+    const now = Date.now()
+    // Debounce triggers within 1000ms to avoid double-counting blur + visibilitychange
+    if (now - lastViolationTimeRef.current < 1000) return
+    lastViolationTimeRef.current = now
+
+    setFocusLost(true)
+    setFocusLostReported(true)
+    setViolationCount(prev => prev + 1)
+  }, [isSubmittingRef])
 
   React.useEffect(() => {
     if (!startConfirmed) return
 
     const handleBlur = () => {
-      if (isSubmittingRef.current) return
-      setFocusLost(true)
-      setFocusLostReported(true)
+      recordViolation()
+    }
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        recordViolation()
+      }
     }
 
     const handleFullscreenChange = () => {
-      if (isSubmittingRef.current) return
       if (!document.fullscreenElement) {
-        setFocusLost(true)
-        setFocusLostReported(true)
+        recordViolation()
       }
     }
 
     window.addEventListener('blur', handleBlur)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
     document.addEventListener('fullscreenchange', handleFullscreenChange)
 
     return () => {
       window.removeEventListener('blur', handleBlur)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
       document.removeEventListener('fullscreenchange', handleFullscreenChange)
     }
-  }, [startConfirmed, isSubmittingRef])
+  }, [startConfirmed, recordViolation])
 
   return {
     startConfirmed,
@@ -37,6 +57,7 @@ export function useAntiCheatMonitor(isSubmittingRef: React.RefObject<boolean>) {
     focusLost,
     setFocusLost,
     focusLostReported,
-    setFocusLostReported
+    setFocusLostReported,
+    violationCount,
   }
 }

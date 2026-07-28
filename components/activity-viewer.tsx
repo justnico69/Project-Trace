@@ -6,8 +6,9 @@ import { toast } from 'sonner'
 
 // Hooks
 import { useAntiCheatMonitor } from './activity-viewer/hooks/useAntiCheatMonitor'
-import { useActivityTimer } from './activity-viewer/hooks/useActivityTimer'
 import { useActivitySubmission } from './activity-viewer/hooks/useActivitySubmission'
+import { useActivityTimer } from './activity-viewer/hooks/useActivityTimer'
+import { useMobileQuizLock } from './activity-viewer/hooks/useMobileQuizLock'
 
 // Components
 import { StartConfirmationModal } from './activity-viewer/components/StartConfirmationModal'
@@ -27,13 +28,15 @@ export interface Question {
   correctIndex?: number
   correctCode?: string
   buggyCode?: string
+  correctedCode?: string
   errorLine?: number
   errorOutput?: string
   maxScore?: number
   duration?: number
 }
 
-export interface ActivityTemplate {
+export interface QuizTemplate {
+  id: string
   title: string
   description: string | null
   timingMode?: 'none' | 'per_type' | 'per_question'
@@ -41,14 +44,18 @@ export interface ActivityTemplate {
   questions: Question[]
 }
 
+export type ActivityTemplate = QuizTemplate
+
 export interface Section {
+  id: string
   name: string
 }
 
 export interface SectionActivity {
   id: string
+  templateId: string
   sectionId: string
-  template: ActivityTemplate
+  template: QuizTemplate
   section: Section
 }
 
@@ -62,11 +69,20 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
 
   const [currentQuestionIndex, setCurrentQuestionIndex] = React.useState(0)
   const currentQuestion = questions[currentQuestionIndex]
+  const isSubmittingRef = React.useRef(false)
+
+  const {
+    startConfirmed,
+    setStartConfirmed,
+    focusLost,
+    setFocusLost,
+    focusLostReported,
+    violationCount,
+  } = useAntiCheatMonitor(isSubmittingRef)
 
   const {
     answers,
     isSubmitting,
-    isSubmittingRef,
     resultScore,
     showResultModal,
     parsonLines,
@@ -76,14 +92,9 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
     handleEditorMount,
     handleSubmit,
     isQuestionAnswered
-  } = useActivitySubmission(activity, questions, false)
+  } = useActivitySubmission(activity, questions, focusLostReported, violationCount, isSubmittingRef)
 
-  const {
-    startConfirmed,
-    setStartConfirmed,
-    focusLost,
-    setFocusLost
-  } = useAntiCheatMonitor(isSubmittingRef)
+  useMobileQuizLock(startConfirmed && !showResultModal)
 
   const handleNextOrSubmit = React.useCallback(async () => {
     if (currentQuestionIndex < questions.length - 1) {
@@ -227,7 +238,7 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
         </div>
       </div>
 
-      <FocusLostWarningModal open={focusLost && !showResultModal} onResume={() => setFocusLost(false)} />
+      <FocusLostWarningModal open={focusLost && !showResultModal} violationCount={violationCount} onResume={() => setFocusLost(false)} />
       <ResultScoreModal open={showResultModal} resultScore={resultScore} />
     </div>
   )
