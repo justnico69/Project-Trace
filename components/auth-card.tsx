@@ -26,6 +26,9 @@ export function AuthCard({ defaultTab, sections }: AuthCardProps) {
   return (
     <Card className="w-full max-w-[450px] shadow-lg border border-slate-200">
       <CardHeader className="space-y-1">
+        <div className="flex justify-center mb-2">
+          <img src="/logo.png" alt="TRACE Logo" className="h-12 w-auto object-contain" />
+        </div>
         <CardTitle className="text-2xl font-semibold tracking-tight text-center">TRACE Portal</CardTitle>
         <CardDescription className="text-center">
           Access your courses and live learning session trackers.

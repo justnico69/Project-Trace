@@ -88,7 +88,9 @@ export function TraceSidebar({ user, ...props }: TraceSidebarProps) {
               className="data-[slot=sidebar-menu-button]:p-1.5!"
               render={<Link href="/instructor" />}
             >
-              <GraduationCapIcon className="size-5! text-primary" />
+              <div className="flex h-6 w-6 shrink-0 items-center justify-center">
+                <img src="/logo.png" alt="TRACE Logo" className="h-full w-full object-contain" />
+              </div>
               <div className="flex flex-col leading-tight">
                 <span className="text-base font-semibold">TRACE</span>
                 <span className="text-xs text-muted-foreground">
