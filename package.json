@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "tsx --test tests/run-tests.ts",
-    "postinstall": "node scripts/copy-monaco.js"
+    "postinstall": "prisma generate && node scripts/copy-monaco.js"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
