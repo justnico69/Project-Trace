@@ -246,3 +246,67 @@ export const overrideSubmissionScoreAction = createSafeAction(
   ['INSTRUCTOR', 'SUPER_ADMIN'],
   overrideSubmissionScore
 );
+
+// ---------------------------------------------------------------------------
+// 6. getSubmissionDetailAction (Fetch detailed answers & questions on demand)
+// ---------------------------------------------------------------------------
+const getSubmissionDetailSchema = z.object({
+  submissionId: z.string().uuid(),
+});
+
+async function getSubmissionDetail(input: z.infer<typeof getSubmissionDetailSchema>, user: any) {
+  const submission = await prisma.submission.findUnique({
+    where: { id: input.submissionId },
+    include: {
+      user: {
+        select: {
+          id: true,
+          name: true,
+          universityId: true,
+        },
+      },
+      activity: {
+        include: {
+          template: true,
+        },
+      },
+    },
+  });
+
+  if (!submission) throw new ActionError('Submission not found.');
+
+  await requireSectionOwnership(submission.activity.sectionId, user);
+
+  const questions = (submission.activity.template.questions as any[]) || [];
+  const answers = (submission.answers as Record<string, any>) || {};
+
+  let totalMaxScore = 0;
+  questions.forEach((q: any) => {
+    totalMaxScore += q.maxScore || 1;
+  });
+  if (totalMaxScore === 0) totalMaxScore = 10;
+
+  const earnedPoints = Math.round((submission.score / 100) * totalMaxScore);
+
+  return {
+    submissionId: submission.id,
+    studentName: submission.user.name,
+    universityId: submission.user.universityId,
+    quizTitle: submission.activity.template.title,
+    score: submission.score,
+    earnedPoints,
+    totalMaxScore,
+    violationCount: submission.violationCount,
+    focusLost: submission.focusLost,
+    createdAt: submission.createdAt,
+    questions,
+    answers,
+  };
+}
+
+export const getSubmissionDetailAction = createSafeAction(
+  getSubmissionDetailSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  getSubmissionDetail
+);
+

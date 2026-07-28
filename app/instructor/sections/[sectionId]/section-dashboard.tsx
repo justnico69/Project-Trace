@@ -672,11 +672,11 @@ export function SectionDashboard({
                     <div className="flex items-center gap-2">
                       <h4 className="font-semibold text-lg">{activity.template.title}</h4>
                       {activity.isActive ? (
-                        <Badge className="bg-green-600">Open</Badge>
+                        <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 font-semibold px-2.5 py-0.5 shadow-none">Open</Badge>
                       ) : activity.openMode === 'auto' && activity.scheduledOpenAt && new Date(activity.scheduledOpenAt) > new Date() ? (
-                        <Badge variant="outline" className="text-blue-600 border-blue-600">Scheduled</Badge>
+                        <Badge variant="outline" className="text-blue-600 border-blue-600 font-semibold px-2.5 py-0.5 shadow-none">Scheduled</Badge>
                       ) : (
-                        <Badge variant="secondary">Closed</Badge>
+                        <Badge variant="outline" className="bg-zinc-100 dark:bg-zinc-800/60 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700 font-semibold px-2.5 py-0.5 shadow-none">Closed</Badge>
                       )}
                     </div>
                     <p className="text-sm text-muted-foreground mt-1">Deployed: {new Date(activity.createdAt).toLocaleDateString()}</p>
@@ -751,7 +751,6 @@ export function SectionDashboard({
                   size="sm" 
                   type="button"
                   onClick={() => setScheduleIsActive(true)}
-                  className={scheduleIsActive ? "bg-green-600 hover:bg-green-700" : ""}
                 >
                   Open / Reopen
                 </Button>

@@ -79,7 +79,7 @@ export function SectionCardGrid({
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <Badge variant="default" className="bg-green-600 text-white hover:bg-green-600/80 cursor-default">
+            <Badge variant="secondary" className="cursor-default font-medium">
               {sec.registeredStudents.length} students
             </Badge>
           </div>

@@ -57,8 +57,8 @@
   --popover-foreground: #404237;
   --primary: #77F03A;
   --primary-foreground: #141414;
-  --secondary: #CFE5B2;
-  --secondary-foreground: #09090b;
+  --secondary: #F4F4F5;
+  --secondary-foreground: #18181B;
   --muted: #E8E5E1;
   --muted-foreground: #52525b;
   --accent: #E8E5E1;
@@ -69,7 +69,7 @@
   --input: #E8E5E1;
   --ring: #77F03A;
   --chart-1: #77F03A;
-  --chart-2: #CFE5B2;
+  --chart-2: #E4E4E7;
   --chart-3: #CA6246;
   --chart-4: #404237;
   --chart-5: #9E9F9F;
@@ -78,7 +78,7 @@
   --sidebar-foreground: #09090b;
   --sidebar-primary: #77F03A;
   --sidebar-primary-foreground: #141414;
-  --sidebar-accent: #ECF5E3;
+  --sidebar-accent: #F4F4F5;
   --sidebar-accent-foreground: #09090b;
   --sidebar-border: #E8E5E1;
   --sidebar-ring: #77F03A;
@@ -93,8 +93,8 @@
   --popover-foreground: #F4F2EE;
   --primary: #77F03A;
   --primary-foreground: #141414;
-  --secondary: #2C3524;
-  --secondary-foreground: #F4F2EE;
+  --secondary: #27272A;
+  --secondary-foreground: #FAFAFA;
   --muted: #2A2A2A;
   --muted-foreground: #9E9F9F;
   --accent: #2A2A2A;
@@ -105,7 +105,7 @@
   --input: #2A2A2A;
   --ring: #77F03A;
   --chart-1: #77F03A;
-  --chart-2: #CFE5B2;
+  --chart-2: #27272A;
   --chart-3: #CA6246;
   --chart-4: #404237;
   --chart-5: #9E9F9F;
@@ -113,7 +113,7 @@
   --sidebar-foreground: #F4F2EE;
   --sidebar-primary: #77F03A;
   --sidebar-primary-foreground: #141414;
-  --sidebar-accent: #2C3524;
+  --sidebar-accent: #27272A;
   --sidebar-accent-foreground: #F4F2EE;
   --sidebar-border: #2A2A2A;
   --sidebar-ring: #77F03A;
