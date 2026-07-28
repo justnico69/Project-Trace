@@ -14,22 +14,22 @@ export function StartConfirmationModal({ onStart }: StartConfirmationModalProps)
   const isMobile = useIsMobile()
 
   return (
-    <div className="max-w-xl mx-auto my-12 border rounded-2xl bg-card shadow-lg overflow-hidden select-none">
-      <div className="bg-indigo-600 p-8 text-center text-white space-y-3">
-        <ShieldAlertIcon className="size-16 mx-auto animate-pulse" />
-        <h2 className="text-2xl font-bold tracking-tight">Secure Exam Protocol</h2>
-        <p className="text-indigo-100 text-sm">
+    <div className="max-w-xl mx-auto my-4 sm:my-8 md:my-12 border rounded-2xl bg-card shadow-lg overflow-hidden select-none">
+      <div className="bg-indigo-600 p-5 sm:p-8 text-center text-white space-y-2 sm:space-y-3">
+        <ShieldAlertIcon className="size-12 sm:size-16 mx-auto animate-pulse" />
+        <h2 className="text-xl sm:text-2xl font-bold tracking-tight">Secure Exam Protocol</h2>
+        <p className="text-indigo-100 text-xs sm:text-sm">
           This quiz is monitored under automated security settings.
         </p>
       </div>
       
-      <div className="p-8 space-y-6">
-        <div className="space-y-4">
-          <h3 className="font-semibold text-lg border-b pb-2">Active Security Controls:</h3>
-          <ul className="space-y-3 text-sm text-muted-foreground">
+      <div className="p-4 sm:p-8 space-y-4 sm:space-y-6">
+        <div className="space-y-3 sm:space-y-4">
+          <h3 className="font-semibold text-base sm:text-lg border-b pb-2">Active Security Controls:</h3>
+          <ul className="space-y-2.5 sm:space-y-3 text-xs sm:text-sm text-muted-foreground">
             {isMobile ? (
               <li className="flex items-start gap-2.5">
-                <SmartphoneIcon className="size-5 text-indigo-600 shrink-0 mt-0.5" />
+                <SmartphoneIcon className="size-4 text-indigo-600 shrink-0 mt-0.5" />
                 <span><strong>Mobile Focus Lock</strong>: Navigating away, switching apps, opening notifications, or locking your screen is logged as a violation.</span>
               </li>
             ) : (
@@ -49,15 +49,16 @@ export function StartConfirmationModal({ onStart }: StartConfirmationModalProps)
           </ul>
         </div>
 
-        <div className="pt-2 border-t flex justify-end gap-3">
+        <div className="pt-3 border-t flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3">
           <Button 
             variant="outline"
             onClick={() => router.push('/student')}
+            className="w-full sm:w-auto"
           >
             Cancel
           </Button>
           <Button 
-            className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold flex items-center gap-1.5"
+            className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold flex items-center justify-center gap-1.5 w-full sm:w-auto"
             onClick={() => {
               if (isMobile) {
                 if (document.documentElement.requestFullscreen) {

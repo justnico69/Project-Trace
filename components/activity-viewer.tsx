@@ -139,7 +139,7 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
 
   return (
     <div 
-      className="max-w-4xl mx-auto space-y-8 select-none"
+      className="max-w-4xl mx-auto space-y-4 sm:space-y-6 md:space-y-8 select-none pb-16 sm:pb-0"
       onCopy={(e) => {
         e.preventDefault()
         toast.error("Copying quiz content is disabled.")
@@ -166,10 +166,10 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
         timeFormatted={timeFormatted}
       />
 
-      <div className="space-y-12">
-        <div key={currentQuestion.id} className="space-y-4 border rounded-xl p-6 bg-card shadow-sm animate-in fade-in slide-in-from-right-4 duration-300">
-          <div className="flex justify-between items-start mb-4 border-b pb-4">
-            <h3 className="font-medium text-lg leading-relaxed">
+      <div className="space-y-6 sm:space-y-12">
+        <div key={currentQuestion.id} className="space-y-3 sm:space-y-4 border rounded-xl p-4 sm:p-6 bg-card shadow-sm animate-in fade-in slide-in-from-right-4 duration-300">
+          <div className="flex justify-between items-start mb-2 sm:mb-4 border-b pb-3 sm:pb-4">
+            <h3 className="font-medium text-base sm:text-lg leading-relaxed">
               {currentQuestion.prompt}
             </h3>
           </div>
@@ -209,30 +209,30 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
         </div>
       </div>
 
-      <div className="pt-4 flex justify-between items-center sticky bottom-8">
+      <div className="pt-3 pb-3 sm:pb-0 flex flex-row items-center justify-between gap-2 fixed sm:sticky bottom-0 left-0 right-0 sm:bottom-8 bg-background/95 backdrop-blur-md sm:bg-transparent border-t sm:border-none px-4 sm:px-0 z-40 shadow-lg sm:shadow-none">
         <Button 
           variant="outline" 
           onClick={handlePreviousQuestion} 
           disabled={currentQuestionIndex === 0 || isSubmitting} 
-          size="lg"
-          className="shadow-md bg-background"
+          size="default"
+          className="shadow-sm sm:shadow-md bg-background text-xs sm:text-sm px-3 sm:px-4"
         >
-          Previous Question
+          Previous
         </Button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           {currentQuestionIndex < questions.length - 1 && questions.every(isQuestionAnswered) && (
             <Button
               variant="outline"
               onClick={handleSubmit}
               disabled={isSubmitting}
-              size="lg"
-              className="shadow-md text-muted-foreground hover:text-foreground bg-background"
+              size="default"
+              className="shadow-sm text-xs sm:text-sm px-2.5 sm:px-4 text-muted-foreground hover:text-foreground bg-background"
             >
               Finish & Submit
             </Button>
           )}
-          <Button onClick={handleNextOrSubmit} disabled={isSubmitting} size="lg" className="shadow-lg min-w-32">
+          <Button onClick={handleNextOrSubmit} disabled={isSubmitting} size="default" className="shadow-md text-xs sm:text-sm min-w-24 sm:min-w-32 px-3 sm:px-4">
             {currentQuestionIndex < questions.length - 1 ? 'Next Question' : (isSubmitting ? 'Submitting...' : 'Submit Quiz')}
           </Button>
         </div>

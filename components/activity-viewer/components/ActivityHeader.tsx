@@ -36,20 +36,20 @@ export function ActivityHeader({
 }: ActivityHeaderProps) {
   return (
     <>
-      <div className="border-b pb-6">
-        <h1 className="text-3xl font-bold tracking-tight mb-2">{title}</h1>
-        <p className="text-muted-foreground">{description}</p>
+      <div className="border-b pb-4 md:pb-6">
+        <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight mb-1 sm:mb-2">{title}</h1>
+        {description && <p className="text-xs sm:text-sm text-muted-foreground">{description}</p>}
       </div>
 
-      <div className="mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-card p-4 rounded-xl shadow-sm border">
-        <div className="space-y-2.5 w-full sm:w-auto">
-          <div className="flex items-center gap-3">
-            <h2 className="text-lg font-semibold">Question {currentQuestionIndex + 1} of {totalQuestions}</h2>
-            <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-muted text-muted-foreground">{PART_LABELS[currentQuestion.type]}</span>
+      <div className="mb-4 sm:mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 bg-card p-3 sm:p-4 rounded-xl shadow-sm border">
+        <div className="space-y-2 w-full sm:w-auto">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <h2 className="text-base sm:text-lg font-semibold">Question {currentQuestionIndex + 1} of {totalQuestions}</h2>
+            <span className="text-[10px] sm:text-xs font-medium px-2 py-0.5 rounded-full bg-muted text-muted-foreground">{PART_LABELS[currentQuestion.type]}</span>
           </div>
 
           {/* Question Navigator Pills */}
-          <div className="flex flex-wrap gap-1.5 pt-1">
+          <div className="flex flex-wrap gap-1 sm:gap-1.5 pt-0.5">
             {questions.map((q, idx) => {
               const answered = isQuestionAnswered(q)
               const isCurrent = idx === currentQuestionIndex
@@ -58,7 +58,7 @@ export function ActivityHeader({
                   key={q.id}
                   type="button"
                   onClick={() => onSelectQuestion(idx)}
-                  className={`size-7 rounded-md text-xs font-semibold transition-all flex items-center justify-center ${
+                  className={`size-6 sm:size-7 rounded-md text-[11px] sm:text-xs font-semibold transition-all flex items-center justify-center ${
                     isCurrent
                       ? 'bg-primary text-primary-foreground ring-2 ring-primary ring-offset-2'
                       : answered
@@ -75,8 +75,8 @@ export function ActivityHeader({
         </div>
         
         {timingMode !== 'none' && (
-          <div className="flex items-center gap-2 bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400 px-4 py-2 rounded-lg font-mono font-bold text-xl border border-red-100 dark:border-red-900/30 shrink-0">
-            <ClockIcon className="size-5" />
+          <div className="flex items-center gap-2 bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-mono font-bold text-base sm:text-xl border border-red-100 dark:border-red-900/30 shrink-0 self-end sm:self-auto">
+            <ClockIcon className="size-4 sm:size-5" />
             {timeFormatted}
           </div>
         )}

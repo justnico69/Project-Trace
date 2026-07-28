@@ -27,15 +27,19 @@ export function ParsonsQuestionViewer({
   onDragEnd
 }: ParsonsQuestionViewerProps) {
   const sensors = useSensors(
-    useSensor(PointerSensor),
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 5,
+      },
+    }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   )
 
   if (!lines) return null
 
   return (
-    <div className="bg-muted/30 p-4 rounded-xl border">
-      <p className="text-sm text-muted-foreground mb-4">Drag and drop the lines of code to form the correct sequence.</p>
+    <div className="bg-muted/30 p-3 sm:p-4 rounded-xl border">
+      <p className="text-xs sm:text-sm text-muted-foreground mb-3 sm:mb-4">Drag and drop the lines of code to form the correct sequence.</p>
       <DndContext 
         sensors={sensors}
         collisionDetection={closestCenter}

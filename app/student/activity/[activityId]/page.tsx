@@ -33,7 +33,7 @@ export default async function ActivityPage({ params }: { params: Promise<{ activ
   }
 
   return (
-    <div className="p-6 md:p-12">
+    <div className="p-3 sm:p-6 md:p-12">
       <ActivityViewer activity={activity as any} />
     </div>
   )

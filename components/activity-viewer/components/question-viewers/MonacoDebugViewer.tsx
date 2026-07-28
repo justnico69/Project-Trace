@@ -25,9 +25,9 @@ export function MonacoDebugViewer({
   onMount
 }: MonacoDebugViewerProps) {
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">Fix the buggy code below to resolve the terminal error.</p>
-      <div className="border rounded-lg overflow-hidden h-[300px]">
+    <div className="space-y-3 sm:space-y-4">
+      <p className="text-xs sm:text-sm text-muted-foreground">Fix the buggy code below to resolve the terminal error.</p>
+      <div className="border rounded-lg overflow-hidden h-[380px] sm:h-[450px]">
         <Editor
           height="100%"
           defaultLanguage="java"
@@ -35,10 +35,10 @@ export function MonacoDebugViewer({
           value={value || question.buggyCode}
           onChange={(val) => onChange(val || '')}
           onMount={onMount}
-          options={{ minimap: { enabled: false }, fontSize: 14 }}
+          options={{ minimap: { enabled: false }, fontSize: 13 }}
         />
       </div>
-      <div className="bg-black text-red-500 font-mono text-sm p-4 rounded-lg border border-black/20 overflow-auto">
+      <div className="bg-black text-red-500 font-mono text-xs sm:text-sm p-3 sm:p-4 rounded-lg border border-black/20 overflow-auto">
         <span className="text-gray-400 select-none">$ javac Main.java</span><br/>
         {question.errorOutput || 'No output trace provided.'}
       </div>
