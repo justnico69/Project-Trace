@@ -91,7 +91,7 @@ export function SubmissionDetailModal({ submissionId, onClose }: SubmissionDetai
 
   return (
     <Dialog open={!!submissionId} onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto p-6">
+      <DialogContent className="w-[95vw] max-w-5xl max-h-[90vh] overflow-y-auto p-4 sm:p-6">
         <DialogHeader>
           <DialogTitle className="text-xl flex items-center justify-between">
             <span>Student Submission Review</span>

@@ -108,7 +108,7 @@ export function TemplateEditorDialog({
         
         <div className="flex-1 overflow-hidden flex flex-col lg:flex-row bg-muted/10">
           {/* Left Sidebar: Title, Description, Add Parts, Import JSON */}
-          <div className="w-full lg:w-80 p-6 border-r bg-card flex flex-col gap-6 shrink-0 overflow-y-auto">
+          <div className="w-full lg:w-80 p-4 sm:p-6 border-b lg:border-b-0 lg:border-r bg-card flex flex-col gap-6 shrink-0 max-h-[45vh] lg:max-h-none overflow-y-auto">
             <div className="space-y-4">
               <div>
                 <label className="text-sm font-medium mb-1.5 block">Template Title</label>

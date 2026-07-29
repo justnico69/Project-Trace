@@ -319,68 +319,71 @@ export function SectionDashboard({
   }
 
   return (
-    <div className="flex flex-col gap-6 -mx-6 -mt-6">
+    <div className="flex flex-col gap-6 -mx-4 sm:-mx-6 -mt-6">
       {/* Bleeding Header Banner */}
-      <div className="relative overflow-hidden border-b border-border/50 bg-gradient-to-r from-green-50/50 via-white to-transparent px-6 py-6 dark:from-green-950/10 dark:via-zinc-900/50 dark:to-transparent">
+      <div className="relative overflow-hidden border-b border-border/50 bg-gradient-to-r from-green-50/50 via-white to-transparent px-4 py-4 sm:px-6 sm:py-6 dark:from-green-950/10 dark:via-zinc-900/50 dark:to-transparent">
         <div className="relative z-10 flex flex-col gap-1.5">
           <span className="text-xs font-semibold uppercase tracking-wider text-green-700 dark:text-green-400">Class Section</span>
-          <h1 className="text-3xl font-extrabold tracking-tight text-foreground">{section.name}</h1>
+          <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-foreground">{section.name}</h1>
           <p className="text-sm text-muted-foreground">{section.course.title}</p>
         </div>
         {/* Subtle decorative background light/blur */}
         <div className="absolute top-0 right-0 -mr-6 -mt-6 size-32 rounded-full bg-green-200/20 blur-2xl dark:bg-green-800/10" />
       </div>
 
-      <div className="px-6 flex flex-col gap-6">
-        <Tabs defaultValue="resources" className="w-full">
+      <div className="px-4 sm:px-6 flex flex-col gap-6">
+        <Tabs defaultValue="resources" className="w-full min-w-0">
           {/* Segmented Tabs List with Semantic Divider */}
-          <TabsList className="mb-6 inline-flex w-fit items-center justify-center rounded-xl p-[4px] bg-muted/60 border border-border/40 gap-1">
-            <TabsTrigger 
-              value="resources" 
-              className="data-active:bg-background data-active:text-foreground data-active:shadow-xs rounded-lg px-4 py-1 text-sm font-medium transition-all"
-            >
-              Resources
-            </TabsTrigger>
-            <TabsTrigger 
-              value="overview" 
-              className="data-active:bg-background data-active:text-foreground data-active:shadow-xs rounded-lg px-4 py-1 text-sm font-medium transition-all"
-            >
-              Roster
-            </TabsTrigger>
-            <TabsTrigger 
-              value="pending" 
-              className="data-active:bg-background data-active:text-foreground data-active:shadow-xs rounded-lg px-4 py-1 text-sm font-medium transition-all"
-            >
-              Pending 
-              {pendingRegistrations.length > 0 && (
-                <Badge variant="secondary" className="ml-2 bg-red-100 text-red-800 hover:bg-red-100/80">{pendingRegistrations.length}</Badge>
-              )}
-            </TabsTrigger>
-            
-            <div className="h-4 w-px bg-border/80 mx-2 self-center" />
-            
-            <TabsTrigger 
-              value="classwork" 
-              className="data-active:bg-background data-active:text-foreground data-active:shadow-xs rounded-lg px-4 py-1 text-sm font-medium transition-all"
-            >
-              Classwork
-            </TabsTrigger>
-            <TabsTrigger 
-              value="attendance" 
-              className="data-active:bg-background data-active:text-foreground data-active:shadow-xs rounded-lg px-4 py-1 text-sm font-medium transition-all"
-            >
-              Attendance / Live Session
-            </TabsTrigger>
-            <TabsTrigger 
-              value="gradebook" 
-              className="data-active:bg-background data-active:text-foreground data-active:shadow-xs rounded-lg px-4 py-1 text-sm font-medium transition-all"
-            >
-              Gradebook
-            </TabsTrigger>
-          </TabsList>
+          <div className="w-full max-w-full overflow-x-auto pb-2 scrollbar-none mb-6">
+            <TabsList className="inline-flex w-max min-w-full items-center justify-start sm:justify-center rounded-xl p-[4px] bg-muted/60 border border-border/40 gap-1">
+              <TabsTrigger 
+                value="resources" 
+                className="data-active:bg-background data-active:text-foreground data-active:shadow-xs rounded-lg px-3 sm:px-4 py-2 text-sm font-medium transition-all shrink-0 min-h-[44px]"
+              >
+                Resources
+              </TabsTrigger>
+              <TabsTrigger 
+                value="overview" 
+                className="data-active:bg-background data-active:text-foreground data-active:shadow-xs rounded-lg px-3 sm:px-4 py-2 text-sm font-medium transition-all shrink-0 min-h-[44px]"
+              >
+                Roster
+              </TabsTrigger>
+              <TabsTrigger 
+                value="pending" 
+                className="data-active:bg-background data-active:text-foreground data-active:shadow-xs rounded-lg px-3 sm:px-4 py-2 text-sm font-medium transition-all shrink-0 min-h-[44px]"
+              >
+                Pending 
+                {pendingRegistrations.length > 0 && (
+                  <Badge variant="secondary" className="ml-2 bg-red-100 text-red-800 hover:bg-red-100/80">{pendingRegistrations.length}</Badge>
+                )}
+              </TabsTrigger>
+              
+              <div className="h-4 w-px bg-border/80 mx-1.5 self-center shrink-0" />
+              
+              <TabsTrigger 
+                value="classwork" 
+                className="data-active:bg-background data-active:text-foreground data-active:shadow-xs rounded-lg px-3 sm:px-4 py-2 text-sm font-medium transition-all shrink-0 min-h-[44px]"
+              >
+                Classwork
+              </TabsTrigger>
+              <TabsTrigger 
+                value="attendance" 
+                className="data-active:bg-background data-active:text-foreground data-active:shadow-xs rounded-lg px-3 sm:px-4 py-2 text-sm font-medium transition-all shrink-0 min-h-[44px]"
+              >
+                <span className="sm:hidden">Live Session</span>
+                <span className="hidden sm:inline">Attendance / Live Session</span>
+              </TabsTrigger>
+              <TabsTrigger 
+                value="gradebook" 
+                className="data-active:bg-background data-active:text-foreground data-active:shadow-xs rounded-lg px-3 sm:px-4 py-2 text-sm font-medium transition-all shrink-0 min-h-[44px]"
+              >
+                Gradebook
+              </TabsTrigger>
+            </TabsList>
+          </div>
 
           <TabsContent value="resources" className="mt-0 outline-none">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="flex flex-col-reverse lg:grid lg:grid-cols-3 gap-6">
               <div className="lg:col-span-2 space-y-4">
                 <div className="flex justify-between items-center mb-2">
                   <h3 className="text-xl font-semibold tracking-tight">Class Resources</h3>
@@ -398,19 +401,19 @@ export function SectionDashboard({
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex justify-between items-start gap-4">
-                            <div>
+                            <div className="min-w-0">
                               <h4 className="font-semibold text-base break-words"><a href={resource.url} target="_blank" rel="noreferrer" className="hover:underline">{resource.title}</a></h4>
                               {resource.description && (
                                 <p className="text-sm text-muted-foreground mt-1 whitespace-pre-wrap">{resource.description}</p>
                               )}
-                              <a href={resource.url} target="_blank" rel="noreferrer" className="text-sm text-blue-600 dark:text-blue-400 hover:underline mt-2 inline-block truncate max-w-[300px] sm:max-w-[400px]">
+                              <a href={resource.url} target="_blank" rel="noreferrer" className="text-sm text-blue-600 dark:text-blue-400 hover:underline mt-2 inline-block truncate max-w-full sm:max-w-[400px]">
                                 {resource.url}
                               </a>
                             </div>
                             <Button 
                               variant="ghost" 
                               size="icon" 
-                              className="text-muted-foreground hover:text-red-600 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
+                              className="text-muted-foreground hover:text-red-600 sm:opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
                               onClick={() => handleDeleteResource(resource.id)}
                             >
                               <TrashIcon className="size-4" />
@@ -427,7 +430,7 @@ export function SectionDashboard({
               </div>
               
               <div className="lg:col-span-1">
-                <div className="border bg-muted/10 rounded-xl p-5 sticky top-24">
+                <div className="border bg-muted/10 rounded-xl p-5 lg:sticky lg:top-24">
                   <h4 className="font-semibold mb-4">Post New Resource</h4>
                   <form onSubmit={handleAddResource} className="space-y-4">
                     <div>
@@ -510,18 +513,18 @@ export function SectionDashboard({
             </Dialog>
           </div>
 
-          <div className="rounded-lg border bg-card text-card-foreground shadow-sm">
-            <div className="p-0">
+          <div className="rounded-lg border bg-card text-card-foreground shadow-sm overflow-hidden">
+            <div className="p-0 overflow-x-auto">
               {section.rosteredIds.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground text-sm">No students in roster.</div>
               ) : (
-                <table className="w-full text-sm">
+                <table className="w-full text-sm min-w-[500px]">
                   <thead className="bg-muted/40">
                     <tr>
-                      <th className="text-left px-6 py-3 font-medium">Student ID</th>
-                      <th className="text-left px-6 py-3 font-medium">Name</th>
-                      <th className="text-left px-6 py-3 font-medium">Status</th>
-                      <th className="text-right px-6 py-3 font-medium">Actions</th>
+                      <th className="text-left px-3 py-2.5 sm:px-6 sm:py-3 font-medium">Student ID</th>
+                      <th className="text-left px-3 py-2.5 sm:px-6 sm:py-3 font-medium">Name</th>
+                      <th className="text-left px-3 py-2.5 sm:px-6 sm:py-3 font-medium hidden md:table-cell">Status</th>
+                      <th className="text-right px-3 py-2.5 sm:px-6 sm:py-3 font-medium">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -538,13 +541,13 @@ export function SectionDashboard({
                         const reg = section.registeredStudents.find((s: any) => s.universityId === uid)
                         return (
                           <tr key={uid} className="border-t">
-                            <td className="px-6 py-3">{uid}</td>
-                            <td className="px-6 py-3">{reg ? reg.name : <span className="italic text-muted-foreground">N/A</span>}</td>
-                            <td className="px-6 py-3">
+                            <td className="px-3 py-2.5 sm:px-6 sm:py-3 font-mono text-xs sm:text-sm">{uid}</td>
+                            <td className="px-3 py-2.5 sm:px-6 sm:py-3">{reg ? reg.name : <span className="italic text-muted-foreground">N/A</span>}</td>
+                            <td className="px-3 py-2.5 sm:px-6 sm:py-3 hidden md:table-cell">
                               {reg ? <Badge className="bg-green-100 text-green-800 hover:bg-green-200 border-green-200 shadow-none">Registered</Badge> : <Badge variant="outline">Pending / Not Registered</Badge>}
                             </td>
-                            <td className="px-6 py-3 text-right">
-                              <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-600" onClick={() => handleRemove(uid)} disabled={isProcessing}>
+                            <td className="px-3 py-2.5 sm:px-6 sm:py-3 text-right">
+                              <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-600 min-h-[36px]" onClick={() => handleRemove(uid)} disabled={isProcessing}>
                                 <TrashIcon className="size-4" />
                               </Button>
                             </td>
@@ -560,35 +563,37 @@ export function SectionDashboard({
         </TabsContent>
 
         <TabsContent value="pending" className="space-y-6">
-          <div className="rounded-lg border bg-card text-card-foreground shadow-sm">
-            <div className="flex flex-col space-y-1.5 p-6 border-b">
+          <div className="rounded-lg border bg-card text-card-foreground shadow-sm overflow-hidden">
+            <div className="flex flex-col space-y-1.5 p-4 sm:p-6 border-b">
               <h3 className="font-semibold leading-none tracking-tight">Pending Approvals</h3>
               <p className="text-sm text-muted-foreground">Review students who registered but were not found in the uploaded roster.</p>
             </div>
-            <div className="p-0">
+            <div className="p-0 overflow-x-auto">
               {pendingRegistrations.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground text-sm">No pending registrations.</div>
               ) : (
-                <table className="w-full text-sm">
+                <table className="w-full text-sm min-w-[450px]">
                   <thead className="bg-muted/40">
                     <tr>
-                      <th className="text-left px-6 py-3 font-medium">University ID</th>
-                      <th className="text-left px-6 py-3 font-medium">Full Name</th>
-                      <th className="text-right px-6 py-3 font-medium">Actions</th>
+                      <th className="text-left px-3 py-2.5 sm:px-6 sm:py-3 font-medium">University ID</th>
+                      <th className="text-left px-3 py-2.5 sm:px-6 sm:py-3 font-medium">Full Name</th>
+                      <th className="text-right px-3 py-2.5 sm:px-6 sm:py-3 font-medium">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {pendingRegistrations.map((p) => (
                       <tr key={p.id} className="border-t">
-                        <td className="px-6 py-3">{p.universityId}</td>
-                        <td className="px-6 py-3">{p.name}</td>
-                        <td className="px-6 py-3 text-right space-x-2">
-                          <Button variant="outline" size="sm" className="text-green-600 hover:text-green-700" onClick={() => handleApprove(p.id)} disabled={isProcessing}>
-                            <CheckIcon className="size-4 mr-1" /> Approve
-                          </Button>
-                          <Button variant="outline" size="sm" className="text-red-600 hover:text-red-700" onClick={() => handleReject(p.id)} disabled={isProcessing}>
-                            <XIcon className="size-4 mr-1" /> Reject
-                          </Button>
+                        <td className="px-3 py-2.5 sm:px-6 sm:py-3 font-mono text-xs sm:text-sm">{p.universityId}</td>
+                        <td className="px-3 py-2.5 sm:px-6 sm:py-3">{p.name}</td>
+                        <td className="px-3 py-2.5 sm:px-6 sm:py-3 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Button variant="outline" size="sm" className="text-green-600 hover:text-green-700 h-9" onClick={() => handleApprove(p.id)} disabled={isProcessing}>
+                              <CheckIcon className="size-4 mr-1" /> Approve
+                            </Button>
+                            <Button variant="outline" size="sm" className="text-red-600 hover:text-red-700 h-9" onClick={() => handleReject(p.id)} disabled={isProcessing}>
+                              <XIcon className="size-4 mr-1" /> Reject
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -600,11 +605,11 @@ export function SectionDashboard({
         </TabsContent>
 
         <TabsContent value="classwork" className="space-y-6">
-          <div className="flex justify-between items-center mb-2">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-2">
             <h3 className="font-semibold text-lg">Classwork & Quizzes</h3>
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
               <select 
-                className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex h-10 w-full sm:w-auto items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                 id="template-select"
               >
                 <option value="">Select a template...</option>
@@ -614,14 +619,14 @@ export function SectionDashboard({
               </select>
               <select 
                 id="period-select"
-                className="w-32 h-10 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-full sm:w-32 h-10 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <option value="MIDTERM">Midterm</option>
                 <option value="FINAL">Final</option>
               </select>
               <select 
                 id="column-select"
-                className="flex-1 min-w-[200px] h-10 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-full sm:flex-1 sm:min-w-[200px] h-10 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <option value="">Map to Gradebook </option>
                 {gradebookColumns.map(col => (
@@ -629,6 +634,7 @@ export function SectionDashboard({
                 ))}
               </select>
               <Button 
+                className="w-full sm:w-auto h-10"
                 onClick={async () => {
                   const select = document.getElementById('template-select') as HTMLSelectElement;
                   const colSelect = document.getElementById('column-select') as HTMLSelectElement;
@@ -667,30 +673,39 @@ export function SectionDashboard({
           ) : (
             <div className="space-y-4">
               {deployedActivities.map((activity) => (
-                <div key={activity.id} className="rounded-lg border bg-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h4 className="font-semibold text-lg">{activity.template.title}</h4>
-                      {activity.isActive ? (
-                        <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 font-semibold px-2.5 py-0.5 shadow-none">Open</Badge>
-                      ) : activity.openMode === 'auto' && activity.scheduledOpenAt && new Date(activity.scheduledOpenAt) > new Date() ? (
-                        <Badge variant="outline" className="text-blue-600 border-blue-600 font-semibold px-2.5 py-0.5 shadow-none">Scheduled</Badge>
-                      ) : (
-                        <Badge variant="outline" className="bg-zinc-100 dark:bg-zinc-800/60 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700 font-semibold px-2.5 py-0.5 shadow-none">Closed</Badge>
-                      )}
+                <div key={activity.id} className="rounded-lg border bg-card p-4 sm:p-5 flex flex-col gap-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h4 className="font-semibold text-base sm:text-lg">{activity.template.title}</h4>
+                        {activity.isActive ? (
+                          <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 font-semibold px-2.5 py-0.5 shadow-none">Open</Badge>
+                        ) : activity.openMode === 'auto' && activity.scheduledOpenAt && new Date(activity.scheduledOpenAt) > new Date() ? (
+                          <Badge variant="outline" className="text-blue-600 border-blue-600 font-semibold px-2.5 py-0.5 shadow-none">Scheduled</Badge>
+                        ) : (
+                          <Badge variant="outline" className="bg-zinc-100 dark:bg-zinc-800/60 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700 font-semibold px-2.5 py-0.5 shadow-none">Closed</Badge>
+                        )}
+                      </div>
+                      <p className="text-xs sm:text-sm text-muted-foreground mt-1">Deployed: {new Date(activity.createdAt).toLocaleDateString()}</p>
                     </div>
-                    <p className="text-sm text-muted-foreground mt-1">Deployed: {new Date(activity.createdAt).toLocaleDateString()}</p>
+
+                    <div className="flex items-center gap-2 bg-muted/40 px-3 py-1.5 rounded-lg w-fit">
+                      <span className="text-xl sm:text-2xl font-bold">{activity._count.submissions}</span>
+                      <span className="text-[10px] sm:text-xs text-muted-foreground font-semibold uppercase tracking-wider">Submissions</span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-4">
-                    <div className="text-center pr-2">
-                      <span className="block text-2xl font-bold">{activity._count.submissions}</span>
-                      <span className="text-xs text-muted-foreground uppercase">Submissions</span>
-                    </div>
-                    <Button variant="outline" onClick={() => openScheduleDialog(activity)}>Schedule</Button>
-                    <Button variant="outline" onClick={() => setViewSubmissionsActivityId(activity.id)}>View Submissions</Button>
+
+                  <div className="flex items-center gap-2 pt-2 border-t sm:border-t-0 sm:pt-0">
+                    <Button variant="outline" size="sm" className="flex-1 sm:flex-none h-9 text-xs sm:text-sm" onClick={() => openScheduleDialog(activity)}>
+                      Schedule
+                    </Button>
+                    <Button variant="outline" size="sm" className="flex-1 sm:flex-none h-9 text-xs sm:text-sm" onClick={() => setViewSubmissionsActivityId(activity.id)}>
+                      View Submissions
+                    </Button>
                     <Button 
                       variant="destructive" 
                       size="icon"
+                      className="h-9 w-9 shrink-0"
                       onClick={() => setDeletingActivityId(activity.id)}
                       disabled={isProcessing}
                       title="Remove Deployment"

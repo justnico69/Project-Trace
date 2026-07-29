@@ -41,7 +41,7 @@ export default async function InstructorDashboardPage() {
       <div className="relative overflow-hidden border-b border-border/50 bg-gradient-to-r from-green-50/50 via-white to-transparent px-4 py-6 lg:px-6 dark:from-green-950/10 dark:via-zinc-900/50 dark:to-transparent">
         <div className="relative z-10 flex flex-col gap-1.5">
           <span className="text-xs font-semibold uppercase tracking-wider text-green-700 dark:text-green-400">Overview</span>
-          <h1 className="text-3xl font-extrabold tracking-tight text-foreground">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
             Welcome back, {dbUser.name?.split(' ')[0] || 'Instructor'} 👋
           </h1>
           <p className="text-sm text-muted-foreground">Here&apos;s a snapshot of your teaching activity.</p>

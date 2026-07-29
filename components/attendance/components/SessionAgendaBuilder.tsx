@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { PlusIcon, TrashIcon, ListTodoIcon, GripVerticalIcon } from 'lucide-react'
+import { AgendaMobileBlockEditor } from './AgendaMobileBlockEditor'
 
 export interface AgendaBlock {
   id: string
@@ -180,96 +181,112 @@ export function SessionAgendaBuilder({
   const selectedBlock = selectedIndex !== null && selectedIndex < agendaBlocks.length ? agendaBlocks[selectedIndex] : null
 
   return (
-    <div className="rounded-lg border bg-card text-card-foreground shadow-sm flex flex-col h-full">
-      <div className="flex items-center justify-between p-6 border-b">
-        <div>
-          <h4 className="text-lg font-semibold leading-none tracking-tight flex items-center gap-2">
-            <ListTodoIcon className="size-5 text-primary" /> Interactive Timeline Builder
-          </h4>
-          <p className="text-xs text-muted-foreground mt-1">
-            Drag the dividers to adjust block times. Click a block to edit its details.
-          </p>
-        </div>
-        <Button variant="secondary" size="sm" onClick={handleAddBlock} disabled={agendaBlocks.some(b => b.duration < 20)}>
-          <PlusIcon className="size-4 mr-1.5" /> Split Block
-        </Button>
+    <>
+      {/* Mobile Input Stepper Editor (< md screens) */}
+      <div className="block md:hidden">
+        <AgendaMobileBlockEditor
+          agendaBlocks={agendaBlocks}
+          setAgendaBlocks={setAgendaBlocks}
+          sessionTotalMins={sessionTotalMins}
+          selectedIndex={selectedIndex}
+          setSelectedIndex={setSelectedIndex}
+          handleAddBlock={handleAddBlock}
+          handleDeleteBlock={handleDeleteBlock}
+        />
       </div>
 
-      <div className="p-6 flex-1 flex flex-col">
-        {/* The Horizontal Timeline Track */}
-        <div className="relative w-full h-14 bg-muted rounded-lg border flex overflow-hidden shadow-inner" ref={containerRef}>
-          {agendaBlocks.map((b, i) => (
-            <div
-              key={b.id}
-              onClick={() => setSelectedIndex(i)}
-              style={{ width: `${(b.duration / sessionTotalMins) * 100}%` }}
-              className={`h-full border-r last:border-r-0 relative group transition-colors cursor-pointer flex items-center justify-center ${
-                selectedIndex === i ? 'bg-primary/20 hover:bg-primary/30' : 'bg-background hover:bg-accent/50'
-              }`}
-            >
-              <div className="text-xs font-semibold px-2 truncate pointer-events-none flex flex-col items-center">
-                <span className="truncate w-full text-center">{b.title}</span>
-                <span className="text-[10px] opacity-70">{b.duration}m</span>
-              </div>
-
-              {/* Draggable Splitter Handle (Except for the last block) */}
-              {i < agendaBlocks.length - 1 && (
-                <div
-                  className="absolute right-0 top-0 bottom-0 w-4 translate-x-1/2 flex items-center justify-center cursor-col-resize z-10 group-hover:bg-primary/10 hover:!bg-primary/30 transition-colors"
-                  onPointerDown={(e) => handlePointerDown(e, i)}
-                >
-                  <div className="h-6 w-1 bg-border rounded-full" />
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-
-        {/* Selected Block Editor */}
-        {selectedBlock && (
-          <div className="mt-6 p-5 border rounded-xl bg-card shadow-sm flex-1 flex flex-col space-y-4 relative overflow-hidden">
-            {/* Accent border top */}
-            <div className="absolute top-0 left-0 right-0 h-1 bg-primary/50" />
-            
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-sm flex items-center gap-2">
-                <div className="size-2 rounded-full bg-primary" />
-                Editing Block {selectedIndex! + 1} ({selectedBlock.duration} mins)
-              </span>
-              <Button 
-                variant="ghost" 
-                size="sm" 
-                onClick={() => handleDeleteBlock(selectedIndex!)} 
-                className="text-destructive h-8 hover:bg-destructive/10 hover:text-destructive"
-                disabled={agendaBlocks.length <= 1}
-              >
-                <TrashIcon className="size-4 mr-1.5" /> Merge / Delete
-              </Button>
-            </div>
-
-            <div className="space-y-4 flex-1">
-              <div>
-                <label className="text-xs font-semibold mb-1.5 block text-muted-foreground">Block Title</label>
-                <input
-                  type="text"
-                  value={selectedBlock.title}
-                  onChange={(e) => updateSelected('title', e.target.value)}
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
-                />
-              </div>
-              <div className="flex-1 flex flex-col">
-                <label className="text-xs font-semibold mb-1.5 block text-muted-foreground">Block Notes & Script</label>
-                <textarea
-                  value={selectedBlock.notes}
-                  onChange={(e) => updateSelected('notes', e.target.value)}
-                  className="flex flex-1 min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm resize-none focus:outline-none focus:ring-1 focus:ring-ring"
-                  placeholder="What will you cover during this timeblock?"
-                />
-              </div>
-            </div>
+      {/* Desktop Drag & Drop Builder (>= md screens) */}
+      <div className="hidden md:flex rounded-lg border bg-card text-card-foreground shadow-sm flex-col h-full">
+        <div className="flex items-center justify-between p-6 border-b">
+          <div>
+            <h4 className="text-lg font-semibold leading-none tracking-tight flex items-center gap-2">
+              <ListTodoIcon className="size-5 text-primary" /> Interactive Timeline Builder
+            </h4>
+            <p className="text-xs text-muted-foreground mt-1">
+              Drag the dividers to adjust block times. Click a block to edit its details.
+            </p>
           </div>
-        )}
+          <Button variant="secondary" size="sm" onClick={handleAddBlock} disabled={agendaBlocks.some(b => b.duration < 20)}>
+            <PlusIcon className="size-4 mr-1.5" /> Split Block
+          </Button>
+        </div>
+
+        <div className="p-6 flex-1 flex flex-col">
+          {/* The Horizontal Timeline Track */}
+          <div className="relative w-full h-14 bg-muted rounded-lg border flex overflow-hidden shadow-inner" ref={containerRef}>
+            {agendaBlocks.map((b, i) => (
+              <div
+                key={b.id}
+                onClick={() => setSelectedIndex(i)}
+                style={{ width: `${(b.duration / sessionTotalMins) * 100}%` }}
+                className={`h-full border-r last:border-r-0 relative group transition-colors cursor-pointer flex items-center justify-center ${
+                  selectedIndex === i ? 'bg-primary/20 hover:bg-primary/30' : 'bg-background hover:bg-accent/50'
+                }`}
+              >
+                <div className="text-xs font-semibold px-2 truncate pointer-events-none flex flex-col items-center">
+                  <span className="truncate w-full text-center">{b.title}</span>
+                  <span className="text-[10px] opacity-70">{b.duration}m</span>
+                </div>
+
+                {/* Draggable Splitter Handle (Except for the last block) */}
+                {i < agendaBlocks.length - 1 && (
+                  <div
+                    className="absolute right-0 top-0 bottom-0 w-4 translate-x-1/2 flex items-center justify-center cursor-col-resize z-10 group-hover:bg-primary/10 hover:!bg-primary/30 transition-colors"
+                    onPointerDown={(e) => handlePointerDown(e, i)}
+                  >
+                    <div className="h-6 w-1 bg-border rounded-full" />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Selected Block Editor */}
+          {selectedBlock && (
+            <div className="mt-6 p-5 border rounded-xl bg-card shadow-sm flex-1 flex flex-col space-y-4 relative overflow-hidden">
+              {/* Accent border top */}
+              <div className="absolute top-0 left-0 right-0 h-1 bg-primary/50" />
+              
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-sm flex items-center gap-2">
+                  <div className="size-2 rounded-full bg-primary" />
+                  Editing Block {selectedIndex! + 1} ({selectedBlock.duration} mins)
+                </span>
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  onClick={() => handleDeleteBlock(selectedIndex!)} 
+                  className="text-destructive h-8 hover:bg-destructive/10 hover:text-destructive"
+                  disabled={agendaBlocks.length <= 1}
+                >
+                  <TrashIcon className="size-4 mr-1.5" /> Merge / Delete
+                </Button>
+              </div>
+
+              <div className="space-y-4 flex-1">
+                <div>
+                  <label className="text-xs font-semibold mb-1.5 block text-muted-foreground">Block Title</label>
+                  <input
+                    type="text"
+                    value={selectedBlock.title}
+                    onChange={(e) => updateSelected('title', e.target.value)}
+                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                </div>
+                <div className="flex-1 flex flex-col">
+                  <label className="text-xs font-semibold mb-1.5 block text-muted-foreground">Block Notes & Script</label>
+                  <textarea
+                    value={selectedBlock.notes}
+                    onChange={(e) => updateSelected('notes', e.target.value)}
+                    className="flex flex-1 min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm resize-none focus:outline-none focus:ring-1 focus:ring-ring"
+                    placeholder="What will you cover during this timeblock?"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </>
   )
 }
