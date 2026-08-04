@@ -14,7 +14,7 @@ export const signupSchema = z.object({
   email: z.string().email('Invalid email address'),
   universityId: z.string().min(1, 'University ID is required'),
   sectionId: z.string().min(1, 'Section selection is required'),
-  pin: z.string().regex(/^\d{4,6}$/, 'PIN must be a 4 to 6 digit number'),
+  pin: z.string().regex(/^\d{6}$/, 'PIN must be exactly 6 digits'),
   confirmPin: z.string().min(1, 'Please confirm your PIN'),
 }).refine((data) => data.pin === data.confirmPin, {
   message: 'PINs do not match',

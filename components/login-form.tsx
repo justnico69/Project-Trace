@@ -23,11 +23,13 @@ import {
   FieldDescription,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
+import { EyeIcon, EyeOffIcon } from "lucide-react"
 import { loginAction } from "@/app/actions/auth"
 
 const loginSchema = z.object({
   universityId: z.string().min(1, "University ID is required"),
-  pin: z.string().regex(/^\d{4,6}$/, "PIN must be a 4 to 6 digit number"),
+  pin: z.string().regex(/^\d{6}$/, "PIN must be exactly 6 digits"),
 })
 
 type LoginFormValues = z.infer<typeof loginSchema>
@@ -38,8 +40,9 @@ export function LoginForm({
 }: React.ComponentProps<"div">) {
   const router = useRouter()
   const [isLoading, setIsLoading] = React.useState(false)
+  const [showPin, setShowPin] = React.useState(false)
 
-  const { register, handleSubmit, formState: { errors } } = useForm<LoginFormValues>({
+  const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
       universityId: "",
@@ -80,7 +83,7 @@ export function LoginForm({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)}>
+          <form onSubmit={form.handleSubmit(onSubmit)}>
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="universityId">University ID</FieldLabel>
@@ -88,24 +91,47 @@ export function LoginForm({
                   id="universityId"
                   type="text"
                   placeholder="e.g. 12345678"
-                  {...register("universityId")}
+                  {...form.register("universityId")}
                   disabled={isLoading}
                 />
-                {errors.universityId && <FieldError>{errors.universityId.message}</FieldError>}
+                {form.formState.errors.universityId && <FieldError>{form.formState.errors.universityId.message}</FieldError>}
               </Field>
               <Field>
                 <div className="flex items-center">
                   <FieldLabel htmlFor="pin">PIN Code</FieldLabel>
                 </div>
-                <Input 
-                  id="pin" 
-                  type="password" 
-                  placeholder="4 to 6 digit PIN" 
-                  maxLength={6}
-                  {...register("pin")}
-                  disabled={isLoading}
-                />
-                {errors.pin && <FieldError>{errors.pin.message}</FieldError>}
+                <div className="flex items-center gap-4">
+                  <div className="flex-1">
+                    <InputOTP 
+                      maxLength={6} 
+                      value={form.watch('pin') || ''} 
+                      onChange={(value) => form.setValue('pin', value, { shouldValidate: true })}
+                      disabled={isLoading}
+                    >
+                      <InputOTPGroup className="w-full justify-between gap-1 sm:gap-2">
+                        <InputOTPSlot index={0} isSecure={!showPin} />
+                        <InputOTPSlot index={1} isSecure={!showPin} />
+                        <InputOTPSlot index={2} isSecure={!showPin} />
+                        <InputOTPSlot index={3} isSecure={!showPin} />
+                        <InputOTPSlot index={4} isSecure={!showPin} />
+                        <InputOTPSlot index={5} isSecure={!showPin} />
+                      </InputOTPGroup>
+                    </InputOTP>
+                  </div>
+                  {form.watch('pin')?.length > 0 && (
+                    <Button 
+                      type="button" 
+                      variant="ghost" 
+                      size="icon" 
+                      className="shrink-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
+                      onClick={() => setShowPin(!showPin)}
+                      title={showPin ? "Hide PIN" : "Show PIN"}
+                    >
+                      {showPin ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
+                    </Button>
+                  )}
+                </div>
+                {form.formState.errors.pin && <FieldError>{form.formState.errors.pin.message}</FieldError>}
               </Field>
               <Field className="mt-2">
                 <Button type="submit" className="w-full" disabled={isLoading}>

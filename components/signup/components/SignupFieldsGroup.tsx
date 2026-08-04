@@ -9,6 +9,8 @@ import {
   FieldDescription,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp'
+import { EyeIcon, EyeOffIcon } from 'lucide-react'
 import { SignupFormValues } from '../hooks/useSignupForm'
 
 interface SignupFieldsGroupProps {
@@ -25,6 +27,8 @@ export function SignupFieldsGroup({
   isLoading
 }: SignupFieldsGroupProps) {
   const { register, handleSubmit, formState: { errors } } = form
+  const [showPin, setShowPin] = React.useState(false)
+  const [showConfirmPin, setShowConfirmPin] = React.useState(false)
 
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
@@ -126,34 +130,84 @@ export function SignupFieldsGroup({
         </Field>
 
         <Field>
-          <Field className="grid grid-cols-2 gap-4">
+          <Field className="flex flex-col gap-4">
             <Field>
-              <FieldLabel htmlFor="pin">PIN</FieldLabel>
-              <Input 
-                id="pin" 
-                type="password" 
-                placeholder="4-6 digits"
-                maxLength={6}
-                {...register('pin')} 
-                disabled={isLoading}
-              />
+              <div className="flex items-center justify-between mb-2">
+                <FieldLabel htmlFor="pin" className="mb-0">PIN</FieldLabel>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="flex-1">
+                  <InputOTP 
+                    maxLength={6} 
+                    value={form.watch('pin') || ''} 
+                    onChange={(value) => form.setValue('pin', value, { shouldValidate: true })}
+                    disabled={isLoading}
+                  >
+                    <InputOTPGroup className="w-full justify-between gap-1">
+                      <InputOTPSlot index={0} isSecure={!showPin} />
+                      <InputOTPSlot index={1} isSecure={!showPin} />
+                      <InputOTPSlot index={2} isSecure={!showPin} />
+                      <InputOTPSlot index={3} isSecure={!showPin} />
+                      <InputOTPSlot index={4} isSecure={!showPin} />
+                      <InputOTPSlot index={5} isSecure={!showPin} />
+                    </InputOTPGroup>
+                  </InputOTP>
+                </div>
+                {form.watch('pin')?.length > 0 && (
+                  <Button 
+                    type="button" 
+                    variant="ghost" 
+                    size="icon" 
+                    className="shrink-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
+                    onClick={() => setShowPin(!showPin)}
+                    title={showPin ? "Hide PIN" : "Show PIN"}
+                  >
+                    {showPin ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
+                  </Button>
+                )}
+              </div>
+              {errors.pin && <FieldError>{errors.pin.message}</FieldError>}
             </Field>
             <Field>
-              <FieldLabel htmlFor="confirmPin">Confirm PIN</FieldLabel>
-              <Input 
-                id="confirmPin" 
-                type="password" 
-                placeholder="Repeat PIN"
-                maxLength={6}
-                {...register('confirmPin')} 
-                disabled={isLoading}
-              />
+              <div className="flex items-center justify-between mb-2">
+                <FieldLabel htmlFor="confirmPin" className="mb-0">Confirm PIN</FieldLabel>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="flex-1">
+                  <InputOTP 
+                    maxLength={6} 
+                    value={form.watch('confirmPin') || ''} 
+                    onChange={(value) => form.setValue('confirmPin', value, { shouldValidate: true })}
+                    disabled={isLoading}
+                  >
+                    <InputOTPGroup className="w-full justify-between gap-1">
+                      <InputOTPSlot index={0} isSecure={!showConfirmPin} />
+                      <InputOTPSlot index={1} isSecure={!showConfirmPin} />
+                      <InputOTPSlot index={2} isSecure={!showConfirmPin} />
+                      <InputOTPSlot index={3} isSecure={!showConfirmPin} />
+                      <InputOTPSlot index={4} isSecure={!showConfirmPin} />
+                      <InputOTPSlot index={5} isSecure={!showConfirmPin} />
+                    </InputOTPGroup>
+                  </InputOTP>
+                </div>
+                {form.watch('confirmPin')?.length > 0 && (
+                  <Button 
+                    type="button" 
+                    variant="ghost" 
+                    size="icon" 
+                    className="shrink-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
+                    onClick={() => setShowConfirmPin(!showConfirmPin)}
+                    title={showConfirmPin ? "Hide PIN" : "Show PIN"}
+                  >
+                    {showConfirmPin ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
+                  </Button>
+                )}
+              </div>
+              {errors.confirmPin && <FieldError>{errors.confirmPin.message}</FieldError>}
             </Field>
           </Field>
-          {errors.pin && <FieldError>{errors.pin.message}</FieldError>}
-          {errors.confirmPin && <FieldError>{errors.confirmPin.message}</FieldError>}
           <FieldDescription className="text-xs">
-            Your security PIN code must be exactly 4 to 6 digits.
+            Your security PIN code must be exactly 6 digits.
           </FieldDescription>
         </Field>
         
