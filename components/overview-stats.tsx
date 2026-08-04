@@ -42,56 +42,44 @@ export async function InstructorOverview() {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 items-start">
-        <Card>
-        <CardHeader>
-          <CardDescription className="flex items-center gap-2">
-            <UsersIcon className="size-4" />
-            Pending Approvals
-          </CardDescription>
-          <CardTitle className="text-3xl font-semibold tabular-nums">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 items-stretch">
+        <div className="bg-muted/30 rounded-xl p-4 border border-border/40 flex flex-col justify-between space-y-3">
+          <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
+            <span className="flex items-center gap-1.5"><UsersIcon className="size-4 text-emerald-600 dark:text-emerald-400" /> Pending Approvals</span>
+            {pendingCount > 0 ? (
+              <Badge variant="destructive" className="text-[10px] px-2 py-0">Requires attention</Badge>
+            ) : (
+              <Badge variant="secondary" className="text-[10px] px-2 py-0">All clear</Badge>
+            )}
+          </div>
+          <div className="text-2xl font-bold tracking-tight tabular-nums">
             {pendingCount}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {pendingCount > 0 ? (
-            <Badge variant="destructive">Requires attention</Badge>
-          ) : (
-            <Badge variant="secondary">All clear</Badge>
-          )}
-        </CardContent>
-      </Card>
+          </div>
+        </div>
 
-      <Card>
-        <CardHeader>
-          <CardDescription className="flex items-center gap-2">
-            <ClipboardListIcon className="size-4" />
-            Your Sections
-          </CardDescription>
-          <CardTitle className="text-3xl font-semibold tabular-nums">
-            {sections.length}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground">{rosterCount} rostered students</p>
-        </CardContent>
-      </Card>
+        <div className="bg-muted/30 rounded-xl p-4 border border-border/40 flex flex-col justify-between space-y-3">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
+            <ClipboardListIcon className="size-4 text-emerald-600 dark:text-emerald-400" /> Your Sections
+          </div>
+          <div>
+            <div className="text-2xl font-bold tracking-tight tabular-nums">
+              {sections.length}
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5">{rosterCount} rostered students</p>
+          </div>
+        </div>
 
-      <Card>
-        <CardHeader>
-          <CardDescription className="flex items-center gap-2">
-            <BookOpenIcon className="size-4" />
-            Total Submissions
-          </CardDescription>
-          <CardTitle className="text-3xl font-semibold tabular-nums">
-            {submissionCount}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground">All-time student submissions</p>
-        </CardContent>
-      </Card>
-
+        <div className="bg-muted/30 rounded-xl p-4 border border-border/40 flex flex-col justify-between space-y-3">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
+            <BookOpenIcon className="size-4 text-emerald-600 dark:text-emerald-400" /> Total Submissions
+          </div>
+          <div>
+            <div className="text-2xl font-bold tracking-tight tabular-nums">
+              {submissionCount}
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5">All-time student submissions</p>
+          </div>
+        </div>
       </div>
     </div>
   )

@@ -27,8 +27,16 @@ async function saveGradebookRecord(input: z.infer<typeof saveGradebookRecordSche
   const student = await prisma.user.findUnique({ where: { id: studentId } });
   if (!student || !student.universityId) throw new ActionError('Student not found.');
 
+  const cleanUnivId = student.universityId.trim();
   const enrollment = await prisma.roster.findFirst({
-    where: { sectionId, studentId: student.universityId },
+    where: {
+      sectionId,
+      OR: [
+        { studentId: cleanUnivId },
+        { studentId: { equals: cleanUnivId, mode: 'insensitive' } },
+        { studentId: studentId },
+      ],
+    },
     select: { id: true },
   });
 

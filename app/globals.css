@@ -124,7 +124,6 @@
     @apply border-border outline-ring/50;
   }
   html {
-    font-size: 18px; /* Scales up ALL rem-based sizing globally (Tailwind) */
     @apply font-sans;
   }
   body {

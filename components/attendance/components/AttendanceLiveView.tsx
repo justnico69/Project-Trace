@@ -72,24 +72,20 @@ export function AttendanceLiveView({
   return (
     <div className="space-y-6">
       {/* Session Banner */}
-      <div className="rounded-2xl border bg-card p-6 flex flex-col justify-between shadow-sm relative overflow-hidden">
-        <div className="absolute right-4 -top-8 opacity-5">
-          <ClockIcon className="size-36" />
-        </div>
-        
-        <div className="space-y-4">
+      <div className="rounded-xl border border-border/40 bg-muted/20 p-5 flex flex-col justify-between relative overflow-hidden">
+        <div className="space-y-3">
           <div className="flex items-center gap-2">
             {session.isActive ? (
               <>
-                <span className="flex h-2.5 w-2.5 rounded-full bg-green-600 animate-pulse" />
-                <span className="text-sm font-semibold tracking-wide uppercase text-muted-foreground">
+                <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="text-xs font-semibold tracking-wide uppercase text-emerald-600 dark:text-emerald-400">
                   Live Session Active
                 </span>
               </>
             ) : (
               <>
                 <span className="flex h-2.5 w-2.5 rounded-full bg-muted-foreground/40" />
-                <span className="text-sm font-semibold tracking-wide uppercase text-muted-foreground">
+                <span className="text-xs font-semibold tracking-wide uppercase text-muted-foreground">
                   Session Details (Ended)
                 </span>
               </>
@@ -97,29 +93,29 @@ export function AttendanceLiveView({
           </div>
 
           <div>
-            <h2 className="text-2xl font-bold tracking-tight">{sectionName}</h2>
-            <p className="text-muted-foreground text-sm">{courseTitle}</p>
+            <h2 className="text-xl font-bold tracking-tight text-foreground">{sectionName}</h2>
+            <p className="text-muted-foreground text-xs">{courseTitle}</p>
           </div>
 
-          <div className="flex flex-wrap gap-4 text-sm font-medium">
+          <div className="flex flex-wrap gap-4 text-xs font-medium">
             <span className="flex items-center gap-1.5 text-muted-foreground">
-              <LayersIcon className="size-4" /> {formatModeLabel(session.attendanceMode)}
+              <LayersIcon className="size-3.5" /> {formatModeLabel(session.attendanceMode)}
             </span>
             <span className="flex items-center gap-1.5 text-muted-foreground">
-              <CalendarIcon className="size-4" /> Started: {new Date(session.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              <CalendarIcon className="size-3.5" /> Started: {new Date(session.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </span>
             {session.endedAt && (
               <span className="flex items-center gap-1.5 text-muted-foreground">
-                <ClockIcon className="size-4" /> Ended: {new Date(session.endedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                <ClockIcon className="size-3.5" /> Ended: {new Date(session.endedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
               </span>
             )}
           </div>
         </div>
 
         {session.isActive && timeLeft !== null && (
-          <div className="mt-6 p-4 rounded-xl bg-primary/5 border border-primary/10 flex items-center justify-between">
-            <span className="text-sm font-medium text-muted-foreground">Time Remaining:</span>
-            <span className="text-3xl font-mono font-bold tracking-tight text-primary">
+          <div className="mt-4 p-3.5 rounded-xl bg-primary/10 flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground">Time Remaining:</span>
+            <span className="text-2xl font-mono font-bold tracking-tight text-foreground">
               {formatTimeLeft(timeLeft)}
             </span>
           </div>

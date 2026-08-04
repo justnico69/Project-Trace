@@ -62,7 +62,7 @@ export function SessionHistoryTable({
         <button
           key={entry.id}
           onClick={() => onSelectSession(entry.id)}
-          className="w-full text-left rounded-xl border bg-card p-4 hover:shadow-md hover:border-primary/30 transition-all group"
+          className="w-full text-left rounded-xl border border-border/40 bg-card p-3.5 hover:border-border/80 transition-all group shadow-2xs"
         >
           <div className="flex items-center justify-between">
             <div className="space-y-1">

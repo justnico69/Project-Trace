@@ -6,35 +6,89 @@ import { z } from 'zod';
 import { ActionError } from '@/lib/safe-action';
 import { requireStudentAccessToActivity } from '@/lib/auth/ownership';
 
-async function resolveStudentUniversityId(user: any) {
-  if (user.universityId) {
-    return user.universityId;
-  }
-
+async function resolveStudentInfo(user: any) {
   const dbUser = await prisma.user.findUnique({
     where: { id: user.userId },
-    select: { universityId: true },
+    select: { id: true, universityId: true, email: true, name: true },
   });
 
-  if (!dbUser) {
-    throw new ActionError('Student not found.');
-  }
+  const universityId = (dbUser?.universityId || user.universityId || '').trim();
+  const userId = user.userId;
+  const userEmail = (dbUser?.email || user.email || '').trim();
+  const userName = (dbUser?.name || user.name || '').trim();
 
-  return dbUser.universityId;
+  return { universityId, userId, userEmail, userName, dbUser };
 }
 
 const getStudentDashboardSchema = z.object({});
 
 async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSchema>, user: any) {
-  const universityId = await resolveStudentUniversityId(user);
+  const { universityId, userId, userEmail, userName } = await resolveStudentInfo(user);
 
-  // Get sections the student is in
-  const rosters = await prisma.roster.findMany({
-    where: { studentId: universityId },
-    select: { sectionId: true },
-  });
+  // 1. Build search conditions for Roster matching (matching ID, UUID, Email, Name)
+  const rosterConditions: any[] = [];
+
+  if (universityId) {
+    rosterConditions.push({ studentId: universityId });
+    rosterConditions.push({ studentId: { equals: universityId, mode: 'insensitive' } });
+  }
+
+  if (userId) {
+    rosterConditions.push({ studentId: userId });
+  }
+
+  if (userEmail) {
+    rosterConditions.push({ studentId: userEmail });
+    rosterConditions.push({ studentId: { equals: userEmail, mode: 'insensitive' } });
+  }
+
+  if (userName) {
+    rosterConditions.push({ studentId: userName });
+    rosterConditions.push({ studentId: { equals: userName, mode: 'insensitive' } });
+  }
+
+  // 2. Fetch rosters
+  const rosters = rosterConditions.length > 0
+    ? await prisma.roster.findMany({
+        where: { OR: rosterConditions },
+        select: { sectionId: true },
+      })
+    : [];
   
-  const sectionIds = rosters.map(r => r.sectionId);
+  let sectionIds = Array.from(new Set(rosters.map(r => r.sectionId)));
+
+  // 3. If no active rosters found, check if student has a pending registration
+  let pendingSection: any = null;
+  if (sectionIds.length === 0) {
+    const pendingConditions: any[] = [];
+    if (universityId) {
+      pendingConditions.push({ universityId });
+      pendingConditions.push({ universityId: { equals: universityId, mode: 'insensitive' } });
+    }
+    if (userEmail) {
+      pendingConditions.push({ email: userEmail });
+      pendingConditions.push({ email: { equals: userEmail, mode: 'insensitive' } });
+    }
+
+    if (pendingConditions.length > 0) {
+      const pending = await prisma.pendingRegistration.findFirst({
+        where: { OR: pendingConditions, status: 'PENDING' },
+        select: { sectionId: true }
+      });
+
+      if (pending?.sectionId) {
+        pendingSection = await prisma.section.findUnique({
+          where: { id: pending.sectionId },
+          select: {
+            id: true,
+            name: true,
+            course: { select: { title: true, code: true } },
+            instructor: { select: { name: true } }
+          }
+        });
+      }
+    }
+  }
 
   if (sectionIds.length === 0) {
     return {
@@ -44,10 +98,11 @@ async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSch
       gradebookRecords: [],
       sessions: [],
       submissions: [],
-      sections: [],
+      sections: pendingSection ? [pendingSection] : [],
       gradebookColumns: [],
       gradebookScores: [],
       resources: [],
+      pendingSection,
     };
   }
 
@@ -333,14 +388,31 @@ async function getActiveStudentSessions(
   _input: z.infer<typeof getActiveStudentSessionsSchema>,
   user: any
 ) {
-  const universityId = await resolveStudentUniversityId(user);
+  const { universityId, userId, userEmail, userName } = await resolveStudentInfo(user);
 
-  const rosters = await prisma.roster.findMany({
-    where: { studentId: universityId },
-    select: { sectionId: true }
-  });
+  const rosterConditions: any[] = [];
+  if (universityId) {
+    rosterConditions.push({ studentId: universityId });
+    rosterConditions.push({ studentId: { equals: universityId, mode: 'insensitive' } });
+  }
+  if (userId) rosterConditions.push({ studentId: userId });
+  if (userEmail) {
+    rosterConditions.push({ studentId: userEmail });
+    rosterConditions.push({ studentId: { equals: userEmail, mode: 'insensitive' } });
+  }
+  if (userName) {
+    rosterConditions.push({ studentId: userName });
+    rosterConditions.push({ studentId: { equals: userName, mode: 'insensitive' } });
+  }
 
-  const sectionIds = rosters.map(r => r.sectionId);
+  const rosters = rosterConditions.length > 0
+    ? await prisma.roster.findMany({
+        where: { OR: rosterConditions },
+        select: { sectionId: true }
+      })
+    : [];
+
+  const sectionIds = Array.from(new Set(rosters.map(r => r.sectionId)));
 
   if (sectionIds.length === 0) {
     return [];

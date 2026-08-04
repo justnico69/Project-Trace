@@ -33,9 +33,13 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
   }
 
   // Get registered students for this section's roster
+  const rosterStudentIds = section.rosters.map(r => r.studentId.trim())
   const registeredUsers = await prisma.user.findMany({
     where: {
-      universityId: { in: section.rosters.map(r => r.studentId) },
+      OR: [
+        { universityId: { in: rosterStudentIds } },
+        { id: { in: rosterStudentIds } }
+      ],
       role: 'STUDENT'
     },
     select: {

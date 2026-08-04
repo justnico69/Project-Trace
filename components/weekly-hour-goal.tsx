@@ -29,7 +29,7 @@ export function WeeklyHourGoal({
   } = useWeeklyHourGoal(currentGoal, loggedHoursThisWeek, allLogs)
 
   return (
-    <Card className="flex flex-col h-full bg-gradient-to-br from-card to-card/50">
+    <Card className="flex flex-col h-full border border-border/40 shadow-xs">
       <CardHeader>
         <div className="flex items-center justify-between">
           <CardDescription className="flex items-center gap-2">

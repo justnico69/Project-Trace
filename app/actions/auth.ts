@@ -36,11 +36,18 @@ export async function loginAction(data: z.infer<typeof authSchema>) {
       return { success: false, error: 'Invalid payload' };
     }
 
-    const { universityId, pin } = parsed.data;
+    const rawUnivId = parsed.data.universityId.trim();
+    const { pin } = parsed.data;
 
-    const user = await prisma.user.findUnique({
-      where: { universityId },
+    let user = await prisma.user.findUnique({
+      where: { universityId: rawUnivId },
     });
+
+    if (!user) {
+      user = await prisma.user.findFirst({
+        where: { universityId: { equals: rawUnivId, mode: 'insensitive' } },
+      });
+    }
 
     // To prevent timing attacks, we should always hash something
     if (!user) {
@@ -122,7 +129,8 @@ export async function registerAction(data: z.infer<typeof registerSchema>) {
       return { success: false, error: 'Invalid payload' };
     }
 
-    const { universityId, pin, firstName, middleInitial, lastName, suffix, email, sectionId } = parsed.data;
+    const { universityId: rawUnivId, pin, firstName, middleInitial, lastName, suffix, email, sectionId } = parsed.data;
+    const universityId = rawUnivId.trim();
 
     const formattedMI = middleInitial ? `${middleInitial}.` : '';
     const formattedSuffix = suffix ? ` ${suffix}` : '';
@@ -131,16 +139,26 @@ export async function registerAction(data: z.infer<typeof registerSchema>) {
     const fullName = `${lastName}, ${firstName} ${formattedMI}${formattedSuffix}`.trim().replace(/\s+/g, ' ');
 
     // Check if user already exists
-    const existingUser = await prisma.user.findUnique({
-      where: { universityId },
+    const existingUser = await prisma.user.findFirst({
+      where: {
+        OR: [
+          { universityId },
+          { universityId: { equals: universityId, mode: 'insensitive' } }
+        ]
+      },
     });
 
     if (existingUser) {
       return { success: false, error: 'User already exists.' };
     }
     
-    const existingPending = await prisma.pendingRegistration.findUnique({
-      where: { universityId },
+    const existingPending = await prisma.pendingRegistration.findFirst({
+      where: {
+        OR: [
+          { universityId },
+          { universityId: { equals: universityId, mode: 'insensitive' } }
+        ]
+      },
     });
 
     if (existingPending) {
@@ -160,7 +178,13 @@ export async function registerAction(data: z.infer<typeof registerSchema>) {
 
     // Check if user is on the pre-approved roster for the selected section
     const rosterEntry = await prisma.roster.findFirst({
-      where: { studentId: universityId, sectionId },
+      where: {
+        sectionId,
+        OR: [
+          { studentId: universityId },
+          { studentId: { equals: universityId, mode: 'insensitive' } }
+        ]
+      },
     });
 
     if (rosterEntry) {

@@ -48,57 +48,55 @@ export function StudentCalendar({ events, activities }: StudentCalendarProps) {
       </Card>
 
       {/* Side Panel: Selected Date Details */}
-      <Card className="flex flex-col h-full xl:max-h-[800px] shadow-sm border-border overflow-hidden pt-0">
-        <CardHeader className="bg-muted/30 border-b pb-4 pt-6">
-          <CardTitle className="text-xl flex items-center justify-between">
+      <Card className="flex flex-col h-full xl:max-h-[800px] shadow-xs border border-border/40 overflow-hidden pt-0 rounded-xl">
+        <CardHeader className="px-4 pt-5 pb-3">
+          <CardTitle className="text-base font-bold flex items-center justify-between">
             {format(selectedDate, 'MMM d, yyyy')}
-            {isToday(selectedDate) && <Badge variant="secondary">Today</Badge>}
+            {isToday(selectedDate) && <Badge variant="secondary" className="text-xs px-2 py-0.5">Today</Badge>}
           </CardTitle>
         </CardHeader>
-        <CardContent className="flex-1 overflow-y-auto p-4 space-y-4">
+        <CardContent className="flex-1 overflow-y-auto p-4 pt-0 space-y-2.5">
           {selectedDateItems.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-40 text-center space-y-3 opacity-50">
-              <CalendarIcon className="size-10" />
-              <p className="text-sm font-medium">No events or deadlines for this day.</p>
+            <div className="flex flex-col items-center justify-center h-40 text-center space-y-2 text-muted-foreground/60">
+              <CalendarIcon className="size-8 stroke-1" />
+              <p className="text-xs font-medium">No events or deadlines for this day.</p>
             </div>
           ) : (
             selectedDateItems.map(item => (
               <div 
                 key={`${item.type}-${item.id}`}
-                className={`p-4 rounded-xl border flex flex-col gap-3 relative overflow-hidden ${
+                className={`p-3 rounded-lg flex flex-col gap-2 relative overflow-hidden ${
                   item.type === 'deadline' 
-                    ? 'bg-red-50/30 border-red-100 dark:bg-red-950/10 dark:border-red-900/30' 
-                    : 'bg-card'
+                    ? 'bg-red-500/10 dark:bg-red-950/20' 
+                    : 'bg-muted/30'
                 }`}
               >
                 {item.type === 'deadline' && (
                   <div className="absolute top-0 left-0 w-1 h-full bg-red-500" />
                 )}
                 {item.type === 'event' && (
-                  <div className="absolute top-0 left-0 w-1 h-full bg-primary" />
+                  <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500" />
                 )}
 
                 <div className="flex justify-between items-start pl-2">
-                  <div className="space-y-1">
-                    <h4 className="font-semibold leading-tight pr-4">
+                  <div className="space-y-1 min-w-0">
+                    <h4 className="font-semibold text-xs text-foreground leading-snug truncate pr-2">
                       {item.title}
                     </h4>
-                    <p className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-                      <ClockIcon className="size-3.5" />
+                    <p className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
+                      <ClockIcon className="size-3 shrink-0" />
                       {item.startTime ? formatTime(item.startTime) : 'All Day'}
                       {item.endTime ? ` - ${formatTime(item.endTime)}` : ''}
                     </p>
                   </div>
-                  <Badge variant="outline" className={item.type === 'deadline' ? 'text-red-600 border-red-200 bg-red-50' : ''}>
+                  <Badge variant="secondary" className={`text-[10px] px-1.5 py-0 shrink-0 ${item.type === 'deadline' ? 'text-red-600 bg-red-100 dark:bg-red-900/40' : ''}`}>
                     {item.type === 'deadline' ? 'Deadline' : 'Event'}
                   </Badge>
                 </div>
                 
-                <div className="pl-2 pt-2 border-t text-xs text-muted-foreground flex flex-col gap-1">
-                  <span className="flex items-center gap-1.5">
-                    <BookOpenIcon className="size-3.5" />
-                    {item.section?.course?.title || 'Course'} - {item.section?.name || 'Section'}
-                  </span>
+                <div className="pl-2 text-[11px] text-muted-foreground flex items-center gap-1">
+                  <BookOpenIcon className="size-3 shrink-0" />
+                  <span className="truncate">{item.section?.course?.title || 'Course'} • {item.section?.name || 'Section'}</span>
                 </div>
               </div>
             ))

@@ -108,16 +108,16 @@ export function SubmissionDetailModal({ submissionId, onClose }: SubmissionDetai
         ) : detail ? (
           <div className="space-y-6 mt-2">
             {/* Top Summary Banner */}
-            <div className="p-4 border rounded-xl bg-card space-y-3">
+            <div className="p-4 bg-muted/20 rounded-xl border border-border/40 space-y-3">
               <div className="flex flex-wrap justify-between items-start gap-4">
                 <div>
-                  <h3 className="font-bold text-lg text-foreground">{detail.studentName}</h3>
+                  <h3 className="font-bold text-base text-foreground">{detail.studentName}</h3>
                   <p className="text-xs font-mono text-muted-foreground">ID: {detail.universityId}</p>
-                  <p className="text-xs text-muted-foreground mt-1">Quiz: <strong>{detail.quizTitle}</strong></p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Quiz: <strong>{detail.quizTitle}</strong></p>
                 </div>
 
                 {/* Score Override Card */}
-                <div className="bg-muted/50 p-3 rounded-lg border space-y-1.5 min-w-[220px]">
+                <div className="bg-muted/40 p-3 rounded-lg space-y-1.5 min-w-[220px]">
                   <div className="text-xs font-semibold text-foreground flex items-center justify-between">
                     <span>Final Raw Score</span>
                     <span className="text-[11px] text-muted-foreground">({Math.round(detail.score)}%)</span>
@@ -146,11 +146,11 @@ export function SubmissionDetailModal({ submissionId, onClose }: SubmissionDetai
               </div>
 
               {/* Security Audit Flag & Conduct Hint */}
-              <div className="pt-2 border-t flex items-center justify-between text-xs">
+              <div className="pt-2 border-t border-border/40 flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
                   <span className="text-muted-foreground font-medium">Security Audit:</span>
                   {detail.violationCount === 0 ? (
-                    <Badge variant="secondary" className="gap-1 bg-green-100 dark:bg-green-950/40 text-green-700 dark:text-green-400">
+                    <Badge variant="secondary" className="gap-1 bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400">
                       <CheckCircleIcon className="size-3" /> Clean (0 Exits)
                     </Badge>
                   ) : (
@@ -170,7 +170,7 @@ export function SubmissionDetailModal({ submissionId, onClose }: SubmissionDetai
 
             {/* Questions & Answers Breakdown */}
             <div className="space-y-4">
-              <h4 className="font-bold text-sm text-foreground flex items-center gap-2">
+              <h4 className="font-semibold text-sm text-foreground flex items-center gap-2">
                 <span>Submitted Answers</span>
                 <span className="text-xs font-normal text-muted-foreground">({detail.questions.length} questions)</span>
               </h4>
@@ -181,7 +181,7 @@ export function SubmissionDetailModal({ submissionId, onClose }: SubmissionDetai
                 const maxScore = q.maxScore || 1
 
                 return (
-                  <Card key={q.id || absoluteIdx} className="p-4 space-y-3 border shadow-xs">
+                  <div key={q.id || absoluteIdx} className="p-4 space-y-3 bg-card rounded-xl border border-border/40 shadow-2xs">
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
@@ -197,22 +197,22 @@ export function SubmissionDetailModal({ submissionId, onClose }: SubmissionDetai
 
                     {/* MCQ Display */}
                     {q.type === 'MCQ' && (
-                      <div className="space-y-1.5 pl-2 border-l-2 border-primary/20 mt-2">
+                      <div className="space-y-1.5 pl-2 mt-2">
                         {q.options?.map((opt: string, optIdx: number) => {
                           const isSelected = answer === optIdx
                           const isCorrect = q.correctIndex === optIdx
 
-                          let itemBg = 'bg-muted/30 border-transparent text-muted-foreground'
-                          if (isSelected && isCorrect) itemBg = 'bg-green-100 border-green-300 text-green-900 font-medium dark:bg-green-950/40 dark:text-green-300'
-                          else if (isSelected && !isCorrect) itemBg = 'bg-red-100 border-red-300 text-red-900 font-medium dark:bg-red-950/40 dark:text-red-300'
-                          else if (!isSelected && isCorrect) itemBg = 'bg-green-50 border-green-200 text-green-800 dark:bg-green-950/20 dark:text-green-400'
+                          let itemBg = 'bg-muted/30 text-muted-foreground'
+                          if (isSelected && isCorrect) itemBg = 'bg-emerald-500/15 text-emerald-900 font-medium dark:bg-emerald-950/40 dark:text-emerald-300'
+                          else if (isSelected && !isCorrect) itemBg = 'bg-red-500/15 text-red-900 font-medium dark:bg-red-950/40 dark:text-red-300'
+                          else if (!isSelected && isCorrect) itemBg = 'bg-emerald-500/10 text-emerald-800 dark:bg-emerald-950/20 dark:text-emerald-400'
 
                           return (
-                            <div key={optIdx} className={`p-2 rounded-md border text-xs flex items-center justify-between ${itemBg}`}>
+                            <div key={optIdx} className={`p-2 rounded-md text-xs flex items-center justify-between ${itemBg}`}>
                               <span>{opt}</span>
-                              {isSelected && isCorrect && <span className="text-[11px] font-semibold text-green-700 dark:text-green-400">✓ Selected (Correct)</span>}
+                              {isSelected && isCorrect && <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">✓ Selected (Correct)</span>}
                               {isSelected && !isCorrect && <span className="text-[11px] font-semibold text-red-700 dark:text-red-400">✕ Selected (Incorrect)</span>}
-                              {!isSelected && isCorrect && <span className="text-[11px] font-semibold text-green-700 dark:text-green-400">Correct Answer</span>}
+                              {!isSelected && isCorrect && <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">Correct Answer</span>}
                             </div>
                           )}
                         )}
@@ -223,7 +223,7 @@ export function SubmissionDetailModal({ submissionId, onClose }: SubmissionDetai
                     {q.type === 'ESSAY' && (
                       <div className="space-y-2 mt-2">
                         <span className="text-xs font-semibold text-muted-foreground block">Student Response:</span>
-                        <div className="p-3 bg-muted/40 border rounded-lg text-xs whitespace-pre-wrap text-foreground font-sans leading-relaxed min-h-[60px]">
+                        <div className="p-3 bg-muted/30 rounded-lg text-xs whitespace-pre-wrap text-foreground font-sans leading-relaxed min-h-[60px]">
                           {typeof answer === 'string' && answer.trim() ? answer : <em className="text-muted-foreground">No answer provided.</em>}
                         </div>
                       </div>
@@ -234,7 +234,7 @@ export function SubmissionDetailModal({ submissionId, onClose }: SubmissionDetai
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
                         <div className="space-y-2">
                           <span className="text-xs font-semibold text-muted-foreground block">Student Code Block Sequence:</span>
-                          <pre className="p-3 bg-zinc-900 text-zinc-100 border border-zinc-800 rounded-lg text-xs font-mono overflow-x-auto h-full min-h-[100px] whitespace-pre-wrap">
+                          <pre className="p-3 bg-zinc-900 text-zinc-100 rounded-lg text-xs font-mono overflow-x-auto h-full min-h-[100px] whitespace-pre-wrap">
                             {Array.isArray(answer)
                               ? answer.join('\n')
                               : typeof answer === 'string' && answer.trim()
@@ -243,8 +243,8 @@ export function SubmissionDetailModal({ submissionId, onClose }: SubmissionDetai
                           </pre>
                         </div>
                         <div className="space-y-2">
-                          <span className="text-xs font-semibold text-green-700 dark:text-green-500 block">Correct Sequence:</span>
-                          <pre className="p-3 bg-green-50/50 dark:bg-green-950/20 text-green-800 dark:text-green-400 border border-green-200 dark:border-green-900/50 rounded-lg text-xs font-mono overflow-x-auto h-full min-h-[100px] whitespace-pre-wrap">
+                          <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 block">Correct Sequence:</span>
+                          <pre className="p-3 bg-emerald-950/30 text-emerald-300 rounded-lg text-xs font-mono overflow-x-auto h-full min-h-[100px] whitespace-pre-wrap">
                             {q.correctCode || 'No solution provided.'}
                           </pre>
                         </div>
@@ -268,7 +268,7 @@ export function SubmissionDetailModal({ submissionId, onClose }: SubmissionDetai
                         </div>
                       </div>
                     )}
-                  </Card>
+                  </div>
                 )
               })}
 

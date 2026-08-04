@@ -58,33 +58,34 @@ export function ActivityCardItem({ activity, onStart }: ActivityCardItemProps) {
   }
 
   return (
-    <div className="border rounded-xl p-5 shadow-sm bg-card flex flex-col hover:shadow-md transition-shadow">
-      <div className="flex justify-between items-start mb-2">
-        <h3 className="font-semibold text-lg">{activity.template.title}</h3>
-        {hasSubmitted && <CheckCircleIcon className="size-5 text-green-500" />}
+    <div className="bg-card rounded-xl p-4.5 border border-border/40 shadow-xs flex flex-col hover:border-border/80 hover:shadow-sm transition-all">
+      <div className="flex justify-between items-start mb-1.5">
+        <h3 className="font-semibold text-base text-foreground tracking-tight">{activity.template.title}</h3>
+        {hasSubmitted && <CheckCircleIcon className="size-4.5 text-emerald-500 shrink-0 mt-0.5" />}
       </div>
-      <p className="text-sm text-muted-foreground mb-4 line-clamp-2">
-        {activity.template.description || 'No description.'}
+      <p className="text-xs text-muted-foreground mb-3 line-clamp-2 leading-relaxed">
+        {activity.template.description || 'No description provided.'}
       </p>
-      <div className="text-xs text-muted-foreground mb-6 bg-muted/30 p-2 rounded-md inline-block self-start">
+      <div className="text-[11px] font-medium text-muted-foreground/80 mb-4">
         {activity.section.name}
       </div>
       
-      <div className="mt-auto pt-4 border-t flex justify-between items-center">
+      <div className="mt-auto pt-3 flex justify-between items-center gap-2">
         {hasSubmitted ? (
-          <div className="font-medium text-green-600">
+          <div className="font-semibold text-xs text-emerald-600 dark:text-emerald-400">
             Score: {rawScore} / {totalQ}
           </div>
         ) : (
-          <div className={`flex items-center text-sm font-medium ${isLocked ? 'text-muted-foreground' : 'text-blue-600 dark:text-blue-400'}`}>
-            <CalendarIcon className="size-4 mr-1.5" /> 
-            {statusText}
+          <div className={`flex items-center text-xs font-medium ${isLocked ? 'text-muted-foreground/70' : 'text-blue-600 dark:text-blue-400'}`}>
+            <CalendarIcon className="size-3.5 mr-1.5 shrink-0" /> 
+            <span className="truncate">{statusText}</span>
           </div>
         )}
         
         {!hasSubmitted && (
           <Button 
             size="sm"
+            className="h-8 text-xs px-3 shrink-0"
             disabled={isLocked}
             onClick={() => onStart(activity)}
           >

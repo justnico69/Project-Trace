@@ -144,51 +144,51 @@ export function StartSessionDialog({
           <hr />
 
           <div>
-            <label className="text-sm font-semibold mb-2 block flex items-center gap-1.5">
-              <LayersIcon className="size-4 text-primary" /> Attendance Mode
+            <label className="text-xs font-semibold mb-2 block flex items-center gap-1.5 text-foreground">
+              <LayersIcon className="size-4 text-emerald-600 dark:text-emerald-400" /> Attendance Mode
             </label>
-            <div className="grid grid-cols-1 gap-2.5">
-              <label className="flex items-start gap-3 p-3 rounded-lg border hover:bg-muted/50 cursor-pointer transition-all">
+            <div className="grid grid-cols-1 gap-1.5">
+              <label className={`flex items-start gap-3 p-2.5 rounded-lg cursor-pointer transition-all ${mode === 'ROLL_CALL_AND_QUIZ' ? 'bg-muted/60' : 'hover:bg-muted/40'}`}>
                 <input
                   type="radio"
                   name="mode"
-                  className="mt-1"
+                  className="mt-1 accent-emerald-600"
                   checked={mode === 'ROLL_CALL_AND_QUIZ'}
                   onChange={() => setMode('ROLL_CALL_AND_QUIZ')}
                 />
                 <div>
-                  <span className="font-semibold text-sm block">
+                  <span className="font-semibold text-xs text-foreground block">
                     Roll Call + Quiz Participation (Recommended)
                   </span>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-[11px] text-muted-foreground">
                     Manual check-in at start + auto check during quizzes.
                   </span>
                 </div>
               </label>
-              <label className="flex items-start gap-3 p-3 rounded-lg border hover:bg-muted/50 cursor-pointer transition-all">
+              <label className={`flex items-start gap-3 p-2.5 rounded-lg cursor-pointer transition-all ${mode === 'ROLL_CALL_ONLY' ? 'bg-muted/60' : 'hover:bg-muted/40'}`}>
                 <input
                   type="radio"
                   name="mode"
-                  className="mt-1"
+                  className="mt-1 accent-emerald-600"
                   checked={mode === 'ROLL_CALL_ONLY'}
                   onChange={() => setMode('ROLL_CALL_ONLY')}
                 />
                 <div>
-                  <span className="font-semibold text-sm block">Roll Call Only</span>
-                  <span className="text-xs text-muted-foreground">Best for lecture-only sessions.</span>
+                  <span className="font-semibold text-xs text-foreground block">Roll Call Only</span>
+                  <span className="text-[11px] text-muted-foreground">Best for lecture-only sessions.</span>
                 </div>
               </label>
-              <label className="flex items-start gap-3 p-3 rounded-lg border hover:bg-muted/50 cursor-pointer transition-all">
+              <label className={`flex items-start gap-3 p-2.5 rounded-lg cursor-pointer transition-all ${mode === 'QUIZ_ONLY' ? 'bg-muted/60' : 'hover:bg-muted/40'}`}>
                 <input
                   type="radio"
                   name="mode"
-                  className="mt-1"
+                  className="mt-1 accent-emerald-600"
                   checked={mode === 'QUIZ_ONLY'}
                   onChange={() => setMode('QUIZ_ONLY')}
                 />
                 <div>
-                  <span className="font-semibold text-sm block">Quiz Only</span>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="font-semibold text-xs text-foreground block">Quiz Only</span>
+                  <span className="text-[11px] text-muted-foreground">
                     Answering any quiz marks students PRESENT.
                   </span>
                 </div>

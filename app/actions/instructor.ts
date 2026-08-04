@@ -110,10 +110,12 @@ async function approveStudent(
     throw new ActionError('User already exists.');
   }
 
+  const cleanUnivId = pending.universityId.trim();
+
   const newUser = await prisma.$transaction(async (tx) => {
     const createdUser = await tx.user.create({
       data: {
-        universityId: pending.universityId,
+        universityId: cleanUnivId,
         name: pending.name,
         email: pending.email,
         pin: pending.pin,
@@ -125,13 +127,13 @@ async function approveStudent(
       where: {
         sectionId_studentId: {
           sectionId: input.sectionId,
-          studentId: pending.universityId,
+          studentId: cleanUnivId,
         },
       },
       update: {},
       create: {
         sectionId: input.sectionId,
-        studentId: pending.universityId,
+        studentId: cleanUnivId,
       },
     });
 
@@ -432,21 +434,22 @@ async function uploadRoster(
 ) {
   await requireSectionOwnership(input.sectionId, _user);
 
-  const upsertOps = input.studentIds.map((studentId) =>
-    prisma.roster.upsert({
+  const upsertOps = input.studentIds.map((studentId) => {
+    const cleanId = studentId.trim();
+    return prisma.roster.upsert({
       where: {
         sectionId_studentId: {
           sectionId: input.sectionId,
-          studentId,
+          studentId: cleanId,
         },
       },
       update: {},
       create: {
         sectionId: input.sectionId,
-        studentId,
+        studentId: cleanId,
       },
-    }),
-  );
+    });
+  });
 
   const results = await prisma.$transaction(upsertOps);
 

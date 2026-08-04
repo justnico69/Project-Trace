@@ -386,41 +386,41 @@ export function SectionDashboard({
             <div className="flex flex-col-reverse lg:grid lg:grid-cols-3 gap-6">
               <div className="lg:col-span-2 space-y-4">
                 <div className="flex justify-between items-center mb-2">
-                  <h3 className="text-xl font-semibold tracking-tight">Class Resources</h3>
+                  <h3 className="text-base font-semibold tracking-tight">Class Resources</h3>
                 </div>
                 {resources.length === 0 ? (
-                  <div className="border border-dashed rounded-xl p-12 text-center text-muted-foreground bg-muted/20">
+                  <div className="rounded-xl p-8 text-center text-sm text-muted-foreground bg-muted/20">
                     No resources or announcements posted yet.
                   </div>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="divide-y divide-border/50">
                     {resources.map(resource => (
-                      <div key={resource.id} className="border bg-card rounded-xl p-4 flex gap-4 hover:shadow-sm transition-all group">
-                        <div className="mt-1 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 p-2 rounded-lg h-fit">
-                          <FileTextIcon className="size-5" />
-                        </div>
+                      <div key={resource.id} className="py-3.5 flex items-start gap-3.5 group">
+                        <FileTextIcon className="size-5 text-indigo-500 mt-0.5 shrink-0" />
                         <div className="flex-1 min-w-0">
                           <div className="flex justify-between items-start gap-4">
                             <div className="min-w-0">
-                              <h4 className="font-semibold text-base break-words"><a href={resource.url} target="_blank" rel="noreferrer" className="hover:underline">{resource.title}</a></h4>
+                              <div className="text-xs text-muted-foreground mb-0.5">
+                                Posted on {new Date(resource.createdAt).toLocaleDateString()}
+                              </div>
+                              <h4 className="font-semibold text-sm text-foreground group-hover:text-primary transition-colors break-words">
+                                <a href={resource.url} target="_blank" rel="noreferrer" className="hover:underline">{resource.title}</a>
+                              </h4>
                               {resource.description && (
-                                <p className="text-sm text-muted-foreground mt-1 whitespace-pre-wrap">{resource.description}</p>
+                                <p className="text-xs text-muted-foreground mt-0.5 whitespace-pre-wrap line-clamp-2">{resource.description}</p>
                               )}
-                              <a href={resource.url} target="_blank" rel="noreferrer" className="text-sm text-blue-600 dark:text-blue-400 hover:underline mt-2 inline-block truncate max-w-full sm:max-w-[400px]">
+                              <a href={resource.url} target="_blank" rel="noreferrer" className="text-xs text-blue-600 dark:text-blue-400 hover:underline mt-1 inline-block truncate max-w-full sm:max-w-[400px]">
                                 {resource.url}
                               </a>
                             </div>
                             <Button 
                               variant="ghost" 
                               size="icon" 
-                              className="text-muted-foreground hover:text-red-600 sm:opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
+                              className="text-muted-foreground hover:text-red-600 sm:opacity-0 group-hover:opacity-100 transition-opacity shrink-0 size-8"
                               onClick={() => handleDeleteResource(resource.id)}
                             >
                               <TrashIcon className="size-4" />
                             </Button>
-                          </div>
-                          <div className="text-xs text-muted-foreground mt-3 pt-3 border-t">
-                            Posted on {new Date(resource.createdAt).toLocaleDateString()}
                           </div>
                         </div>
                       </div>
@@ -430,38 +430,40 @@ export function SectionDashboard({
               </div>
               
               <div className="lg:col-span-1">
-                <div className="border bg-muted/10 rounded-xl p-5 lg:sticky lg:top-24">
-                  <h4 className="font-semibold mb-4">Post New Resource</h4>
-                  <form onSubmit={handleAddResource} className="space-y-4">
+                <div className="bg-muted/20 rounded-xl p-5 border border-border/40 lg:sticky lg:top-24">
+                  <h4 className="font-semibold text-sm mb-3">Post New Resource</h4>
+                  <form onSubmit={handleAddResource} className="space-y-3">
                     <div>
-                      <label className="text-sm font-medium mb-1 block">Title</label>
+                      <label className="text-xs font-medium mb-1 block text-muted-foreground">Title</label>
                       <Input 
                         placeholder="e.g. Syllabus, Reading Material..." 
                         value={resourceTitle} 
                         onChange={e => setResourceTitle(e.target.value)} 
+                        className="h-8 text-xs"
                         required 
                       />
                     </div>
                     <div>
-                      <label className="text-sm font-medium mb-1 block">Link URL</label>
+                      <label className="text-xs font-medium mb-1 block text-muted-foreground">Link URL</label>
                       <Input 
                         type="url"
                         placeholder="https://docs.google.com/..." 
                         value={resourceUrl} 
                         onChange={e => setResourceUrl(e.target.value)} 
+                        className="h-8 text-xs"
                         required 
                       />
                     </div>
                     <div>
-                      <label className="text-sm font-medium mb-1 block">Description (Optional)</label>
+                      <label className="text-xs font-medium mb-1 block text-muted-foreground">Description (Optional)</label>
                       <textarea 
-                        className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 min-h-[80px]"
+                        className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-xs ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 min-h-[70px]"
                         placeholder="Add some context..."
                         value={resourceDesc}
                         onChange={e => setResourceDesc(e.target.value)}
                       />
                     </div>
-                    <Button type="submit" className="w-full" disabled={isProcessing}>
+                    <Button type="submit" size="sm" className="w-full text-xs" disabled={isProcessing}>
                       {isProcessing ? 'Posting...' : 'Post Resource'}
                     </Button>
                   </form>

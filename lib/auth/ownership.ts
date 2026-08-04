@@ -69,24 +69,40 @@ export async function requireActivityOwnership(activityId: string, user: AuthUse
 }
 
 export async function requireStudentEnrollmentInSection(sectionId: string, user: AuthUser) {
-  const universityId =
-    user.universityId ??
-    (await prisma.user.findUnique({
-      where: { id: user.userId },
-      select: { universityId: true },
-    }))?.universityId;
+  const dbUser = await prisma.user.findUnique({
+    where: { id: user.userId },
+    select: { universityId: true, email: true, name: true },
+  });
 
-  if (!universityId) {
-    throw new ActionError('Activity not found.');
+  const universityId = (dbUser?.universityId || user.universityId || '').trim();
+  const userId = user.userId;
+  const userEmail = (dbUser?.email || user.email || '').trim();
+  const userName = (dbUser?.name || user.name || '').trim();
+
+  const rosterConditions: any[] = [];
+  if (universityId) {
+    rosterConditions.push({ studentId: universityId });
+    rosterConditions.push({ studentId: { equals: universityId, mode: 'insensitive' } });
+  }
+  if (userId) rosterConditions.push({ studentId: userId });
+  if (userEmail) {
+    rosterConditions.push({ studentId: userEmail });
+    rosterConditions.push({ studentId: { equals: userEmail, mode: 'insensitive' } });
+  }
+  if (userName) {
+    rosterConditions.push({ studentId: userName });
+    rosterConditions.push({ studentId: { equals: userName, mode: 'insensitive' } });
   }
 
-  const roster = await prisma.roster.findFirst({
-    where: {
-      sectionId,
-      studentId: universityId,
-    },
-    select: { id: true },
-  });
+  const roster = rosterConditions.length > 0
+    ? await prisma.roster.findFirst({
+        where: {
+          sectionId,
+          OR: rosterConditions,
+        },
+        select: { id: true },
+      })
+    : null;
 
   if (!roster) {
     throw new ActionError('Activity not found.');

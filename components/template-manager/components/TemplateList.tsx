@@ -38,20 +38,20 @@ export function TemplateList({
 
   function renderTemplateCard(t: Template) {
     return (
-      <div key={t.id} className="group rounded-xl border bg-card text-card-foreground shadow-sm flex flex-col hover:shadow-md transition-all">
-        <div className="p-5 flex-1">
-          <h3 className="font-semibold text-lg mb-1">{t.title}</h3>
-          <p className="text-sm text-muted-foreground line-clamp-2">{t.description || 'No description provided.'}</p>
-          <div className="mt-4 inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold bg-muted/30">
+      <div key={t.id} className="group rounded-xl border border-border/40 bg-card text-card-foreground shadow-2xs flex flex-col hover:border-border/80 hover:shadow-xs transition-all">
+        <div className="p-4 flex-1">
+          <h3 className="font-semibold text-base mb-1 tracking-tight">{t.title}</h3>
+          <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">{t.description || 'No description provided.'}</p>
+          <div className="mt-3 inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium text-muted-foreground bg-muted/40">
             {t.questions?.length ?? 0} Questions
           </div>
         </div>
-        <div className="p-4 border-t bg-muted/10 flex justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={() => onOpenEdit(t)}>
-            <Edit2Icon className="size-4 mr-2" /> Edit
+        <div className="p-3 pt-0 flex justify-end gap-1.5 mt-auto">
+          <Button variant="ghost" size="sm" className="h-8 text-xs px-2.5" onClick={() => onOpenEdit(t)}>
+            <Edit2Icon className="size-3.5 mr-1.5" /> Edit
           </Button>
-          <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-600 hover:bg-red-50" onClick={() => onDelete(t.id)}>
-            <TrashIcon className="size-4 mr-2" /> Delete
+          <Button variant="ghost" size="sm" className="h-8 text-xs px-2.5 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30" onClick={() => onDelete(t.id)}>
+            <TrashIcon className="size-3.5 mr-1.5" /> Delete
           </Button>
         </div>
       </div>
@@ -60,35 +60,35 @@ export function TemplateList({
 
   if (templates.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 text-center border rounded-lg bg-card">
-        <FileCodeIcon className="size-10 text-muted-foreground mb-3" />
-        <p className="font-medium text-lg">No templates yet</p>
-        <p className="text-sm text-muted-foreground mt-1">Create your first quiz template to deploy to your sections.</p>
+      <div className="flex flex-col items-center justify-center py-16 text-center rounded-xl bg-muted/20">
+        <FileCodeIcon className="size-10 text-muted-foreground mb-3 opacity-40" />
+        <p className="font-medium text-base">No templates yet</p>
+        <p className="text-xs text-muted-foreground mt-1">Create your first quiz template to deploy to your sections.</p>
       </div>
     )
   }
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-8">
       {groupedTemplates.sortedKeys.map(weekKey => (
-        <div key={weekKey} className="space-y-4">
-          <h2 className="text-xl font-bold border-b pb-2 flex items-center gap-2">
-            <div className="w-1.5 h-6 bg-primary rounded-full"></div>
+        <div key={weekKey} className="space-y-3">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+            <div className="w-1.5 h-4 bg-emerald-500 rounded-full"></div>
             {weekKey}
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {groupedTemplates.groups[weekKey].map(renderTemplateCard)}
           </div>
         </div>
       ))}
 
       {groupedTemplates.others.length > 0 && (
-        <div className="space-y-4">
-          <h2 className="text-xl font-bold border-b pb-2 flex items-center gap-2">
-            <div className="w-1.5 h-6 bg-muted-foreground rounded-full"></div>
+        <div className="space-y-3">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+            <div className="w-1.5 h-4 bg-muted-foreground/60 rounded-full"></div>
             Other Templates
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {groupedTemplates.others.map(renderTemplateCard)}
           </div>
         </div>

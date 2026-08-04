@@ -18,8 +18,8 @@ export function GoalProgressCard({ progress }: GoalProgressCardProps) {
         <Progress value={progress} className="h-3 bg-muted" />
       </div>
 
-      <div className="text-sm text-muted-foreground flex items-start gap-2 bg-muted/50 p-3 rounded-lg border">
-        <CheckCircle2Icon className="size-4 text-green-600 shrink-0 mt-0.5" />
+      <div className="text-xs text-muted-foreground flex items-start gap-2 bg-muted/30 p-3 rounded-lg">
+        <CheckCircle2Icon className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
         <p>Hours are now logged <strong>automatically</strong> based on the time spent in your live class sessions.</p>
       </div>
     </CardContent>
