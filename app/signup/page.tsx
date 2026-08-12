@@ -1,12 +1,9 @@
 import { SignupForm } from "@/components/signup-form"
 import { GalleryVerticalEndIcon } from "lucide-react"
-import { prisma } from "../../lib/prisma"
+import { SectionService } from "@/lib/services/section.service"
 
 export default async function SignupPage() {
-  const sections = await prisma.section.findMany({
-    select: { id: true, name: true },
-    orderBy: { name: "asc" }
-  })
+  const sections = await SectionService.getSignupSections()
 
   return (
     <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-slate-50 p-6 md:p-10">
