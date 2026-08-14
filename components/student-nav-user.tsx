@@ -15,6 +15,7 @@ import {
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { SettingsIcon, UserIcon, LogOutIcon } from 'lucide-react'
 import { toast } from 'sonner'
+import { EditProfileDialog } from '@/components/edit-profile-dialog'
 
 export interface StudentNavUserProps {
   user: {
@@ -22,12 +23,14 @@ export interface StudentNavUserProps {
     name: string
     universityId: string
     email?: string | null
+    role?: string
   }
 }
 
 export function StudentNavUser({ user }: StudentNavUserProps) {
   const router = useRouter()
   const [isEnding, setIsEnding] = React.useState(false)
+  const [profileOpen, setProfileOpen] = React.useState(false)
 
   async function handleSignOut() {
     setIsEnding(true)
@@ -51,56 +54,75 @@ export function StudentNavUser({ user }: StudentNavUserProps) {
     .slice(0, 2)
 
   return (
-    <div className="flex items-center gap-3">
-      <span className="text-sm text-muted-foreground hidden sm:inline-block">
-        Hello, <span className="text-foreground font-semibold">{user.name}</span>
-      </span>
-      <DropdownMenu>
-        <DropdownMenuTrigger className="focus:outline-none">
-          <Avatar className="size-8 cursor-pointer ring-offset-background transition-all hover:ring-2 hover:ring-primary/20">
-            <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
-              {initials}
-            </AvatarFallback>
-          </Avatar>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-56" align="end">
-          <DropdownMenuGroup>
-            <DropdownMenuLabel className="font-normal">
-              <div className="flex flex-col space-y-1">
-                <p className="text-sm font-medium leading-none">{user.name}</p>
-                <p className="text-xs leading-none text-muted-foreground">
-                  ID: {user.universityId}
-                </p>
-                {user.email && (
-                  <p className="text-xs leading-none text-muted-foreground/70 truncate">
-                    {user.email}
+    <>
+      <div className="flex items-center gap-3">
+        <span className="text-sm text-muted-foreground hidden sm:inline-block">
+          Hello, <span className="text-foreground font-semibold">{user.name}</span>
+        </span>
+        <DropdownMenu>
+          <DropdownMenuTrigger className="focus:outline-none">
+            <Avatar className="size-8 cursor-pointer ring-offset-background transition-all hover:ring-2 hover:ring-primary/20">
+              <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                {initials}
+              </AvatarFallback>
+            </Avatar>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="w-56" align="end">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="font-normal">
+                <div className="flex flex-col space-y-1">
+                  <p className="text-sm font-medium leading-none">{user.name}</p>
+                  <p className="text-xs leading-none text-muted-foreground">
+                    ID: {user.universityId}
                   </p>
-                )}
-              </div>
-            </DropdownMenuLabel>
-          </DropdownMenuGroup>
-          <DropdownMenuSeparator />
-          <DropdownMenuGroup>
-            <DropdownMenuItem onClick={() => toast.info('Profile editing is not available in this demo.')}>
-              <UserIcon className="size-4 mr-2" />
-              Edit Profile
+                  {user.email && (
+                    <p className="text-xs leading-none text-muted-foreground/70 truncate">
+                      {user.email}
+                    </p>
+                  )}
+                </div>
+              </DropdownMenuLabel>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuItem 
+                className="cursor-pointer"
+                onClick={() => setProfileOpen(true)}
+              >
+                <UserIcon className="size-4 mr-2" />
+                Edit Profile
+              </DropdownMenuItem>
+              <DropdownMenuItem 
+                className="cursor-pointer"
+                onClick={() => setProfileOpen(true)}
+              >
+                <SettingsIcon className="size-4 mr-2" />
+                Security & PIN
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem 
+              className="text-destructive focus:bg-destructive/10 focus:text-destructive cursor-pointer" 
+              onClick={handleSignOut}
+              disabled={isEnding}
+            >
+              <LogOutIcon className="size-4 mr-2" />
+              {isEnding ? 'Signing out...' : 'Sign Out'}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => toast.info('Settings are not available in this demo.')}>
-              <SettingsIcon className="size-4 mr-2" />
-              Settings
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem 
-            className="text-destructive focus:bg-destructive/10 focus:text-destructive cursor-pointer" 
-            onClick={handleSignOut}
-            disabled={isEnding}
-          >
-            <LogOutIcon className="size-4 mr-2" />
-            {isEnding ? 'Signing out...' : 'Sign Out'}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      <EditProfileDialog
+        open={profileOpen}
+        onOpenChange={setProfileOpen}
+        user={{
+          name: user.name,
+          email: user.email,
+          universityId: user.universityId,
+          role: user.role || 'STUDENT',
+        }}
+      />
+    </>
   )
 }

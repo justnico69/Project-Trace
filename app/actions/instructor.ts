@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
 import { TokenPayload } from '@/lib/auth/jwt';
 import { z } from 'zod';
+import bcrypt from 'bcryptjs';
 import { requireSectionOwnership } from '@/lib/auth/ownership';
 
 async function getAccessibleSectionIds(user: TokenPayload) {
@@ -423,9 +424,22 @@ export const getInstructorSectionsAction = createSafeAction(
 // ---------------------------------------------------------------------------
 // 8. uploadRosterAction
 // ---------------------------------------------------------------------------
+const studentRosterEntrySchema = z.object({
+  studentId: z.string().min(1),
+  name: z.string().optional().nullable(),
+  email: z.string().optional().nullable(),
+  program: z.string().optional().nullable(),
+  level: z.string().optional().nullable(),
+  contact: z.string().optional().nullable(),
+  gender: z.string().optional().nullable(),
+});
+
 const uploadRosterSchema = z.object({
   sectionId: z.string().uuid(),
-  studentIds: z.array(z.string()).min(1),
+  students: z.array(studentRosterEntrySchema).optional(),
+  studentIds: z.array(z.string()).optional(),
+}).refine(data => (data.students && data.students.length > 0) || (data.studentIds && data.studentIds.length > 0), {
+  message: 'At least one student must be provided',
 });
 
 async function uploadRoster(
@@ -434,26 +448,121 @@ async function uploadRoster(
 ) {
   await requireSectionOwnership(input.sectionId, _user);
 
-  const upsertOps = input.studentIds.map((studentId) => {
-    const cleanId = studentId.trim();
+  // Normalize input list
+  const rawList: Array<{
+    studentId: string;
+    name?: string | null;
+    email?: string | null;
+    program?: string | null;
+    level?: string | null;
+    contact?: string | null;
+    gender?: string | null;
+  }> = input.students && input.students.length > 0
+    ? input.students
+    : (input.studentIds || []).map(id => ({ studentId: id }));
+
+  // Deduplicate and clean student IDs in batch
+  const uniqueMap = new Map<string, typeof rawList[0]>();
+  for (const s of rawList) {
+    const cleanId = s.studentId.trim();
+    if (cleanId && !uniqueMap.has(cleanId)) {
+      uniqueMap.set(cleanId, {
+        ...s,
+        studentId: cleanId,
+        name: s.name?.trim() || null,
+        email: s.email?.trim() || null,
+        program: s.program?.trim() || null,
+        level: s.level?.trim() || null,
+        contact: s.contact?.trim() || null,
+        gender: s.gender?.trim() || null,
+      });
+    }
+  }
+
+  const cleanStudents = Array.from(uniqueMap.values());
+  if (cleanStudents.length === 0) {
+    throw new ActionError('No valid student IDs found in upload.');
+  }
+
+  // 1. Prepare Roster Upserts
+  const rosterUpsertOps = cleanStudents.map((student) => {
     return prisma.roster.upsert({
       where: {
         sectionId_studentId: {
           sectionId: input.sectionId,
-          studentId: cleanId,
+          studentId: student.studentId,
         },
       },
-      update: {},
+      update: {
+        name: student.name,
+        email: student.email,
+        program: student.program,
+        level: student.level,
+        contact: student.contact,
+        gender: student.gender,
+      },
       create: {
         sectionId: input.sectionId,
-        studentId: cleanId,
+        studentId: student.studentId,
+        name: student.name,
+        email: student.email,
+        program: student.program,
+        level: student.level,
+        contact: student.contact,
+        gender: student.gender,
       },
     });
   });
 
-  const results = await prisma.$transaction(upsertOps);
+  // 2. Check for existing User accounts
+  const studentIds = cleanStudents.map(s => s.studentId);
+  const existingUsers = await prisma.user.findMany({
+    where: {
+      OR: [
+        { universityId: { in: studentIds } },
+        { universityId: { in: studentIds.map(id => id.toLowerCase()) } },
+      ],
+    },
+    select: { universityId: true },
+  });
 
-  return { inserted: results.length };
+  const existingUnivIds = new Set(
+    existingUsers.map(u => u.universityId.toLowerCase())
+  );
+
+  // 3. Auto-provision User accounts for students who don't have one yet
+  const newStudents = cleanStudents.filter(
+    s => !existingUnivIds.has(s.studentId.toLowerCase())
+  );
+
+  const userCreateData = await Promise.all(
+    newStudents.map(async (s) => {
+      const defaultPin = s.studentId.slice(0, 6).padEnd(6, '0');
+      const hashedPin = await bcrypt.hash(defaultPin, 12);
+      return {
+        universityId: s.studentId,
+        name: s.name || `Student ${s.studentId}`,
+        email: s.email || null,
+        pin: hashedPin,
+        role: 'STUDENT' as const,
+        pinChanged: false,
+      };
+    })
+  );
+
+  const userCreateOps = userCreateData.map(data => prisma.user.create({ data }));
+
+  // Execute all in a single transaction
+  await prisma.$transaction([
+    ...rosterUpsertOps,
+    ...userCreateOps,
+  ]);
+
+  return {
+    inserted: rosterUpsertOps.length,
+    accountsCreated: newStudents.length,
+    accountsExisting: cleanStudents.length - newStudents.length,
+  };
 }
 
 export const uploadRosterAction = createSafeAction(

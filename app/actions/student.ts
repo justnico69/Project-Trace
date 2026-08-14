@@ -125,6 +125,7 @@ async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSch
             description: true,
             flashcard: true,
             week: true,
+            questions: true,
           }
         },
         section: {
@@ -135,7 +136,7 @@ async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSch
         },
         submissions: {
           where: { userId: user.userId },
-          select: { score: true }
+          select: { score: true, focusLost: true, violationCount: true }
         }
       },
       orderBy: { createdAt: 'desc' }
@@ -184,7 +185,7 @@ async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSch
     prisma.submission.findMany({
       where: { userId: user.userId, activity: { sectionId: { in: sectionIds } } },
       take: 50,
-      select: { score: true, activityId: true, activity: { select: { sectionId: true } } }
+      select: { score: true, activityId: true, focusLost: true, violationCount: true, activity: { select: { sectionId: true } } }
     }),
     prisma.section.findMany({
       where: { id: { in: sectionIds } },

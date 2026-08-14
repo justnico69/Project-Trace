@@ -189,6 +189,8 @@ export function TraceSidebar({ user, ...props }: TraceSidebarProps) {
             name: user.name,
             email: `ID: ${user.universityId}`,
             avatar: '',
+            universityId: user.universityId,
+            role: user.role,
           }}
         />
       </SidebarFooter>

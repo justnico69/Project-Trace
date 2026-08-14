@@ -1,6 +1,6 @@
 import React from 'react'
 import { Button } from '@/components/ui/button'
-import { CheckCircleIcon, CalendarIcon } from 'lucide-react'
+import { CheckCircleIcon, CalendarIcon, AlertTriangleIcon } from 'lucide-react'
 import { format, isBefore, isAfter } from 'date-fns'
 
 interface ActivityCardItemProps {
@@ -10,20 +10,23 @@ interface ActivityCardItemProps {
 
 export function ActivityCardItem({ activity, onStart }: ActivityCardItemProps) {
   const hasSubmitted = activity.submissions && activity.submissions.length > 0
-  const score = hasSubmitted ? activity.submissions[0].score : null
+  const submission = hasSubmitted ? activity.submissions[0] : null
+  const score = submission ? submission.score : null
+  const violationCount = submission ? (submission.violationCount || (submission.focusLost ? 1 : 0)) : 0
+  const needsReview = violationCount >= 3
 
-  let totalQ = 10
+  let totalMaxScore = 10
   if (activity.template?.questions) {
     try {
       const q = typeof activity.template.questions === 'string' 
         ? JSON.parse(activity.template.questions) 
         : activity.template.questions
-      if (Array.isArray(q)) {
-        totalQ = q.length
+      if (Array.isArray(q) && q.length > 0) {
+        totalMaxScore = q.reduce((acc: number, item: any) => acc + (typeof item?.maxScore === 'number' ? item.maxScore : 1), 0)
       }
     } catch (e) {}
   }
-  const rawScore = hasSubmitted ? Math.round((score / 100) * totalQ) : 0
+  const rawScore = hasSubmitted ? Math.max(0, Math.round(((score ?? 0) / 100) * totalMaxScore)) : 0
 
   const now = new Date()
   const openAt = activity.scheduledOpenAt ? new Date(activity.scheduledOpenAt) : null
@@ -72,9 +75,21 @@ export function ActivityCardItem({ activity, onStart }: ActivityCardItemProps) {
       
       <div className="mt-auto pt-3 flex justify-between items-center gap-2">
         {hasSubmitted ? (
-          <div className="font-semibold text-xs text-emerald-600 dark:text-emerald-400">
-            Score: {rawScore} / {totalQ}
-          </div>
+          needsReview ? (
+            <div className="flex items-center gap-1.5 font-semibold text-xs text-amber-600 dark:text-amber-400" title="Review needed due to 3 or more focus exits">
+              <AlertTriangleIcon className="size-3.5" />
+              <span>Under Review ({violationCount} Exits)</span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5 font-semibold text-xs text-emerald-600 dark:text-emerald-400">
+              <span>Score: {rawScore} / {totalMaxScore}</span>
+              {violationCount > 0 && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 font-normal">
+                  {violationCount} Exit{violationCount > 1 ? 's' : ''} (Warned)
+                </span>
+              )}
+            </div>
+          )
         ) : (
           <div className={`flex items-center text-xs font-medium ${isLocked ? 'text-muted-foreground/70' : 'text-blue-600 dark:text-blue-400'}`}>
             <CalendarIcon className="size-3.5 mr-1.5 shrink-0" /> 

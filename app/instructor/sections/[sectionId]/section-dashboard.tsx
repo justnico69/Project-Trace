@@ -161,8 +161,18 @@ export function SectionDashboard({
     return () => { active = false }
   }, [viewSubmissionsActivityId, submissionsPage])
   // Upload Roster state
+  interface ParsedStudentEntry {
+    studentId: string
+    name?: string
+    program?: string
+    level?: string
+    email?: string
+    contact?: string
+    gender?: string
+  }
+
   const [uploadOpen, setUploadOpen] = React.useState(false)
-  const [parsedIds, setParsedIds] = React.useState<string[]>([])
+  const [parsedStudents, setParsedStudents] = React.useState<ParsedStudentEntry[]>([])
   const [isUploading, setIsUploading] = React.useState(false)
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -173,9 +183,116 @@ export function SectionDashboard({
       header: false,
       skipEmptyLines: true,
       complete(results) {
-        const ids = (results.data as string[][]).map((row) => String(row[0]).trim()).filter(Boolean)
-        setParsedIds(ids)
-        toast.info(`Parsed ${ids.length} student IDs from CSV.`)
+        const rows = results.data as string[][]
+        
+        let headerRowIndex = -1
+        let idColIndex = -1
+        let nameColIndex = -1
+        let programColIndex = -1
+        let levelColIndex = -1
+        let emailColIndex = -1
+        let contactColIndex = -1
+        let genderColIndex = -1
+
+        // 1. Scan rows to find the header row containing "Student No"
+        for (let i = 0; i < Math.min(40, rows.length); i++) {
+          const row = rows[i]
+          const studentNoIdx = row.findIndex(cell => {
+            const clean = String(cell).toLowerCase().replace(/[^a-z0-9]/g, '')
+            return clean === 'studentno' || clean === 'studentid' || clean === 'idnumber'
+          })
+
+          if (studentNoIdx !== -1) {
+            headerRowIndex = i
+            idColIndex = studentNoIdx
+
+            // Find other column indices on the same header row
+            row.forEach((cell, colIdx) => {
+              const clean = String(cell).toLowerCase().replace(/[^a-z0-9]/g, '')
+              if (clean === 'fullname' || clean === 'name' || clean === 'studentname') {
+                nameColIndex = colIdx
+              } else if (clean === 'program' || clean === 'course') {
+                programColIndex = colIdx
+              } else if (clean === 'level' || clean === 'yearlevel' || clean === 'year') {
+                levelColIndex = colIdx
+              } else if (clean === 'email' || clean === 'emailaddress') {
+                emailColIndex = colIdx
+              } else if (clean === 'contact' || clean === 'contactno' || clean === 'phone' || clean === 'mobileno') {
+                contactColIndex = colIdx
+              } else if (clean === 'gender' || clean === 'sex') {
+                genderColIndex = colIdx
+              }
+            })
+            break
+          }
+        }
+
+        // If no header found, default idColIndex to 0
+        if (idColIndex === -1) {
+          idColIndex = 0
+        }
+
+        const startIdx = headerRowIndex !== -1 ? headerRowIndex + 1 : 0
+        let currentGender = ''
+        const students: ParsedStudentEntry[] = []
+
+        for (let r = startIdx; r < rows.length; r++) {
+          const row = rows[r]
+          if (!row || row.length === 0) continue
+
+          // Check if this row is a standalone gender indicator like "M" or "F"
+          const nonEmpties = row.map(c => String(c).trim()).filter(Boolean)
+          if (nonEmpties.length === 1 && (nonEmpties[0] === 'M' || nonEmpties[0] === 'F' || nonEmpties[0].toLowerCase() === 'male' || nonEmpties[0].toLowerCase() === 'female')) {
+            currentGender = nonEmpties[0].toUpperCase()
+            continue
+          }
+
+          const rawId = String(row[idColIndex] || '').trim()
+          
+          // Check if valid student ID (at least 4 chars, alphanumeric/dashes, not header or summary row)
+          const isValidId = 
+            rawId.length >= 4 && 
+            /^[A-Za-z0-9-]+$/.test(rawId) && 
+            !rawId.toLowerCase().includes('student') &&
+            !rawId.toLowerCase().includes('total') &&
+            !rawId.toLowerCase().includes('date') &&
+            !rawId.toLowerCase().includes('page')
+
+          if (isValidId) {
+            const rawName = nameColIndex !== -1 ? String(row[nameColIndex] || '').trim() : ''
+            const rawProgram = programColIndex !== -1 ? String(row[programColIndex] || '').trim() : ''
+            const rawLevel = levelColIndex !== -1 ? String(row[levelColIndex] || '').trim() : ''
+            const rawEmail = emailColIndex !== -1 ? String(row[emailColIndex] || '').trim() : ''
+            const rawContact = contactColIndex !== -1 ? String(row[contactColIndex] || '').trim() : ''
+            const rawGender = genderColIndex !== -1 ? String(row[genderColIndex] || '').trim() : currentGender
+
+            students.push({
+              studentId: rawId,
+              name: rawName || undefined,
+              program: rawProgram || undefined,
+              level: rawLevel || undefined,
+              email: rawEmail || undefined,
+              contact: rawContact || undefined,
+              gender: rawGender || undefined,
+            })
+          }
+        }
+
+        // Deduplicate by studentId
+        const uniqueStudentsMap = new Map<string, ParsedStudentEntry>()
+        for (const s of students) {
+          if (!uniqueStudentsMap.has(s.studentId)) {
+            uniqueStudentsMap.set(s.studentId, s)
+          }
+        }
+
+        const finalStudents = Array.from(uniqueStudentsMap.values())
+        setParsedStudents(finalStudents)
+        if (finalStudents.length > 0) {
+          toast.info(`Parsed ${finalStudents.length} student records from CSV.`)
+        } else {
+          toast.warning('No valid student records found in CSV.')
+        }
       },
       error() {
         toast.error('Failed to parse CSV file.')
@@ -184,13 +301,14 @@ export function SectionDashboard({
   }
 
   async function handleUploadRoster() {
-    if (parsedIds.length === 0) return
+    if (parsedStudents.length === 0) return
     setIsUploading(true)
-    const res = await uploadRosterAction({ sectionId: section.id, studentIds: parsedIds })
+    const res = await uploadRosterAction({ sectionId: section.id, students: parsedStudents })
     if (res.success) {
-      toast.success(`${(res.data as any).inserted} IDs added to roster.`)
+      const data = res.data as any
+      toast.success(`${data.inserted} students enrolled in roster (${data.accountsCreated} accounts provisioned).`)
       setUploadOpen(false)
-      setParsedIds([])
+      setParsedStudents([])
       router.refresh()
     } else {
       toast.error(res.error || 'Failed to upload roster.')
@@ -487,28 +605,54 @@ export function SectionDashboard({
                   </Button>
                 }
               />
-              <DialogContent>
+              <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
                   <DialogTitle>Upload Student Roster</DialogTitle>
                   <DialogDescription>
-                    Upload a CSV file with one Student ID per row. IDs will be securely saved to this section's roster.
+                    Upload your official university CSV class list. Student accounts will be auto-provisioned so students can log in immediately.
                   </DialogDescription>
                 </DialogHeader>
                 <div className="flex flex-col gap-4 py-2">
+                  <div className="bg-green-50/70 dark:bg-green-950/30 border border-green-200/60 dark:border-green-900/40 rounded-lg p-3 text-xs text-green-900 dark:text-green-300">
+                    <span className="font-semibold block mb-0.5">Instant Student Access</span>
+                    <span>
+                      Enrolled students can immediately sign in with their <strong>Student ID</strong> and an initial PIN equal to the <strong>first 6 digits</strong> of their ID.
+                    </span>
+                  </div>
+
                   <div>
-                    <label className="text-sm font-medium mb-1.5 block">CSV File</label>
+                    <label className="text-sm font-medium mb-1.5 block">Class List CSV File</label>
                     <Input type="file" accept=".csv" onChange={handleFileChange} />
-                    {parsedIds.length > 0 && (
-                      <p className="mt-2 text-sm text-muted-foreground">
-                        <span className="font-medium text-foreground">{parsedIds.length}</span> IDs ready to upload.
-                      </p>
+                    {parsedStudents.length > 0 && (
+                      <div className="mt-3 space-y-2">
+                        <div className="flex items-center justify-between text-xs text-muted-foreground">
+                          <span className="font-medium text-foreground">
+                            {parsedStudents.length} Students detected
+                          </span>
+                          <span>Ready to enroll</span>
+                        </div>
+                        <div className="max-h-36 overflow-y-auto border rounded-md p-2 bg-muted/20 text-xs space-y-1">
+                          {parsedStudents.slice(0, 10).map((s) => (
+                            <div key={s.studentId} className="flex justify-between items-center py-0.5">
+                              <span className="font-mono text-[11px]">{s.studentId}</span>
+                              <span className="font-medium truncate max-w-[180px]">{s.name || 'Unnamed'}</span>
+                              <span className="text-muted-foreground text-[10px]">{s.program || ''}</span>
+                            </div>
+                          ))}
+                          {parsedStudents.length > 10 && (
+                            <div className="text-center text-muted-foreground text-[10px] pt-1">
+                              + {parsedStudents.length - 10} more students
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     )}
                   </div>
                 </div>
                 <DialogFooter>
                   <Button variant="outline" onClick={() => setUploadOpen(false)}>Cancel</Button>
-                  <Button disabled={parsedIds.length === 0 || isUploading} onClick={handleUploadRoster}>
-                    {isUploading ? 'Uploading...' : 'Upload Roster'}
+                  <Button disabled={parsedStudents.length === 0 || isUploading} onClick={handleUploadRoster}>
+                    {isUploading ? 'Uploading & Provisioning...' : `Enroll ${parsedStudents.length > 0 ? `${parsedStudents.length} Students` : 'Roster'}`}
                   </Button>
                 </DialogFooter>
               </DialogContent>
@@ -517,39 +661,91 @@ export function SectionDashboard({
 
           <div className="rounded-lg border bg-card text-card-foreground shadow-sm overflow-hidden">
             <div className="p-0 overflow-x-auto">
-              {section.rosteredIds.length === 0 ? (
-                <div className="text-center py-8 text-muted-foreground text-sm">No students in roster.</div>
+              {(!section.rosters || section.rosters.length === 0) && (!section.rosteredIds || section.rosteredIds.length === 0) ? (
+                <div className="text-center py-12 text-muted-foreground text-sm">
+                  No students in roster yet. Click &quot;Upload Roster&quot; above to import your class list.
+                </div>
               ) : (
-                <table className="w-full text-sm min-w-[500px]">
-                  <thead className="bg-muted/40">
+                <table className="w-full text-sm min-w-[650px]">
+                  <thead className="bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
                     <tr>
-                      <th className="text-left px-3 py-2.5 sm:px-6 sm:py-3 font-medium">Student ID</th>
-                      <th className="text-left px-3 py-2.5 sm:px-6 sm:py-3 font-medium">Name</th>
-                      <th className="text-left px-3 py-2.5 sm:px-6 sm:py-3 font-medium hidden md:table-cell">Status</th>
-                      <th className="text-right px-3 py-2.5 sm:px-6 sm:py-3 font-medium">Actions</th>
+                      <th className="text-left px-3 py-2.5 sm:px-4 sm:py-3 font-semibold">#</th>
+                      <th className="text-left px-3 py-2.5 sm:px-4 sm:py-3 font-semibold">Student ID</th>
+                      <th className="text-left px-3 py-2.5 sm:px-4 sm:py-3 font-semibold">Full Name</th>
+                      <th className="text-left px-3 py-2.5 sm:px-4 sm:py-3 font-semibold hidden md:table-cell">Program & Level</th>
+                      <th className="text-left px-3 py-2.5 sm:px-4 sm:py-3 font-semibold hidden lg:table-cell">Email / Contact</th>
+                      <th className="text-left px-3 py-2.5 sm:px-4 sm:py-3 font-semibold hidden sm:table-cell">Status</th>
+                      <th className="text-right px-3 py-2.5 sm:px-4 sm:py-3 font-semibold">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {(() => {
-                      const sortedIds = [...section.rosteredIds].sort((a, b) => {
-                        const regA = section.registeredStudents.find((s: any) => s.universityId === a)
-                        const regB = section.registeredStudents.find((s: any) => s.universityId === b)
-                        const nameA = regA?.name || 'zzzzz'
-                        const nameB = regB?.name || 'zzzzz'
+                      const rosterItems = (section.rosters && section.rosters.length > 0)
+                        ? section.rosters
+                        : (section.rosteredIds || []).map((uid: string) => {
+                            const reg = section.registeredStudents?.find((s: any) => s.universityId === uid)
+                            return {
+                              id: uid,
+                              studentId: uid,
+                              name: reg?.name || null,
+                              email: reg?.email || null,
+                              program: null,
+                              level: null,
+                              contact: null,
+                            }
+                          })
+
+                      const sortedList = [...rosterItems].sort((a: any, b: any) => {
+                        const nameA = a.name || 'zzzzz'
+                        const nameB = b.name || 'zzzzz'
                         return nameA.localeCompare(nameB)
                       })
 
-                      return sortedIds.map(uid => {
-                        const reg = section.registeredStudents.find((s: any) => s.universityId === uid)
+                      return sortedList.map((r: any, idx: number) => {
+                        const reg = section.registeredStudents?.find((s: any) => s.universityId === r.studentId)
+                        const displayName = r.name || reg?.name || 'N/A'
+                        const displayEmail = r.email || reg?.email
+
                         return (
-                          <tr key={uid} className="border-t">
-                            <td className="px-3 py-2.5 sm:px-6 sm:py-3 font-mono text-xs sm:text-sm">{uid}</td>
-                            <td className="px-3 py-2.5 sm:px-6 sm:py-3">{reg ? reg.name : <span className="italic text-muted-foreground">N/A</span>}</td>
-                            <td className="px-3 py-2.5 sm:px-6 sm:py-3 hidden md:table-cell">
-                              {reg ? <Badge className="bg-green-100 text-green-800 hover:bg-green-200 border-green-200 shadow-none">Registered</Badge> : <Badge variant="outline">Pending / Not Registered</Badge>}
+                          <tr key={r.id || r.studentId} className="border-t hover:bg-muted/20 transition-colors">
+                            <td className="px-3 py-2.5 sm:px-4 sm:py-3 text-xs text-muted-foreground">{idx + 1}</td>
+                            <td className="px-3 py-2.5 sm:px-4 sm:py-3 font-mono font-medium text-xs sm:text-sm text-foreground">{r.studentId}</td>
+                            <td className="px-3 py-2.5 sm:px-4 sm:py-3">
+                              <span className="font-medium text-foreground">{displayName}</span>
                             </td>
-                            <td className="px-3 py-2.5 sm:px-6 sm:py-3 text-right">
-                              <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-600 min-h-[36px]" onClick={() => handleRemove(uid)} disabled={isProcessing}>
+                            <td className="px-3 py-2.5 sm:px-4 sm:py-3 hidden md:table-cell text-xs text-muted-foreground">
+                              {r.program || r.level ? (
+                                <span>
+                                  {r.program} {r.level ? `• ${r.level}` : ''}
+                                </span>
+                              ) : (
+                                <span className="italic text-muted-foreground/60">—</span>
+                              )}
+                            </td>
+                            <td className="px-3 py-2.5 sm:px-4 sm:py-3 hidden lg:table-cell text-xs">
+                              {displayEmail || r.contact ? (
+                                <div className="space-y-0.5 max-w-[200px]">
+                                  {displayEmail && <div className="text-foreground truncate">{displayEmail}</div>}
+                                  {r.contact && <div className="text-muted-foreground text-[11px]">{r.contact}</div>}
+                                </div>
+                              ) : (
+                                <span className="italic text-muted-foreground/60">—</span>
+                              )}
+                            </td>
+                            <td className="px-3 py-2.5 sm:px-4 sm:py-3 hidden sm:table-cell">
+                              <Badge className="bg-green-100 text-green-800 dark:bg-green-950/40 dark:text-green-300 border-green-200 shadow-none text-[11px] font-medium">
+                                Ready to Login
+                              </Badge>
+                            </td>
+                            <td className="px-3 py-2.5 sm:px-4 sm:py-3 text-right">
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 min-h-[32px] px-2" 
+                                onClick={() => handleRemove(r.studentId)} 
+                                disabled={isProcessing}
+                                title="Remove from Roster"
+                              >
                                 <TrashIcon className="size-4" />
                               </Button>
                             </td>

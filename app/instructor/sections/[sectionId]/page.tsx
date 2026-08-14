@@ -53,6 +53,7 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
   // Format section data for the client component
   const formattedSection = {
     ...section,
+    rosters: section.rosters,
     rosteredIds: section.rosters.map(r => r.studentId),
     registeredStudents: registeredUsers,
   }
