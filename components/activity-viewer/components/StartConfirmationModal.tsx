@@ -14,11 +14,11 @@ export function StartConfirmationModal({ onStart }: StartConfirmationModalProps)
   const isMobile = useIsMobile()
 
   return (
-    <div className="max-w-xl mx-auto my-4 sm:my-8 md:my-12 border rounded-2xl bg-card shadow-lg overflow-hidden select-none">
-      <div className="bg-indigo-600 p-5 sm:p-8 text-center text-white space-y-2 sm:space-y-3">
-        <ShieldAlertIcon className="size-12 sm:size-16 mx-auto animate-pulse" />
+    <div className="max-w-xl mx-auto my-4 sm:my-8 md:my-12 border rounded-xl bg-card shadow-lg overflow-hidden select-none">
+      <div className="bg-primary/10 border-b border-primary/20 p-5 sm:p-8 text-center text-foreground space-y-2 sm:space-y-3">
+        <ShieldAlertIcon className="size-12 sm:size-16 mx-auto text-primary animate-pulse" />
         <h2 className="text-xl sm:text-2xl font-bold tracking-tight">Secure Exam Protocol</h2>
-        <p className="text-indigo-100 text-xs sm:text-sm">
+        <p className="text-muted-foreground text-xs sm:text-sm">
           This quiz is monitored under automated security settings.
         </p>
       </div>
@@ -29,21 +29,21 @@ export function StartConfirmationModal({ onStart }: StartConfirmationModalProps)
           <ul className="space-y-2.5 sm:space-y-3 text-xs sm:text-sm text-muted-foreground">
             {isMobile ? (
               <li className="flex items-start gap-2.5">
-                <SmartphoneIcon className="size-4 text-indigo-600 shrink-0 mt-0.5" />
+                <SmartphoneIcon className="size-4 text-primary shrink-0 mt-0.5" />
                 <span><strong>Mobile Focus Lock</strong>: Navigating away, switching apps, opening notifications, or locking your screen is logged as a violation.</span>
               </li>
             ) : (
               <li className="flex items-start gap-2.5">
-                <span className="text-indigo-600 font-bold shrink-0 mt-0.5">•</span>
+                <span className="text-primary font-bold shrink-0 mt-0.5">•</span>
                 <span><strong>Fullscreen Mode</strong>: The browser will lock to fullscreen. Exiting locks the quiz and logs a violation.</span>
               </li>
             )}
             <li className="flex items-start gap-2.5">
-              <span className="text-indigo-600 font-bold shrink-0 mt-0.5">•</span>
+              <span className="text-primary font-bold shrink-0 mt-0.5">•</span>
               <span><strong>Tab & App Lock</strong>: Navigating away, opening new tabs, or swapping applications is prohibited.</span>
             </li>
             <li className="flex items-start gap-2.5">
-              <span className="text-indigo-600 font-bold shrink-0 mt-0.5">•</span>
+              <span className="text-primary font-bold shrink-0 mt-0.5">•</span>
               <span><strong>Clipboard Protections</strong>: Text copy, cut, paste, and right-click menu options are disabled.</span>
             </li>
           </ul>
@@ -58,7 +58,7 @@ export function StartConfirmationModal({ onStart }: StartConfirmationModalProps)
             Cancel
           </Button>
           <Button 
-            className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold flex items-center justify-center gap-1.5 w-full sm:w-auto"
+            className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold flex items-center justify-center gap-1.5 w-full sm:w-auto"
             onClick={() => {
               if (isMobile) {
                 if (document.documentElement.requestFullscreen) {

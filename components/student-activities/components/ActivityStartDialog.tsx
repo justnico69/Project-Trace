@@ -19,10 +19,10 @@ export function ActivityStartDialog({
 
   return (
     <Dialog open={selectedActivity !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="sm:max-w-[700px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl font-bold">
-            <BookOpenIcon className="size-5 text-indigo-500" />
+            <BookOpenIcon className="size-5 text-primary" />
             Preparation Flashcard
           </DialogTitle>
           <DialogDescription>
@@ -31,11 +31,11 @@ export function ActivityStartDialog({
         </DialogHeader>
 
         <div className="py-4 space-y-4">
-          <div className="bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/50 rounded-lg p-4 space-y-2">
-            <h4 className="font-semibold text-indigo-900 dark:text-indigo-300 text-sm uppercase tracking-wider">
+          <div className="bg-primary/5 border border-primary/20 rounded-lg p-4 space-y-2">
+            <h4 className="font-semibold text-foreground text-sm uppercase tracking-wider">
               Instructor Instructions & Notes
             </h4>
-            <div className="text-sm text-indigo-950/80 dark:text-indigo-200/90 whitespace-pre-wrap leading-relaxed max-h-[220px] overflow-y-auto pr-1">
+            <div className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed max-h-[50vh] overflow-y-auto pr-1">
               {selectedActivity.template?.flashcard || 
                 "No specific preparation notes have been provided by the instructor for this quiz. Prepare yourself and click start below when ready!"}
             </div>
@@ -62,7 +62,7 @@ export function ActivityStartDialog({
             Cancel
           </Button>
           <Button 
-            className="bg-indigo-600 hover:bg-indigo-700 text-white"
+            className="bg-primary hover:bg-primary/90 text-primary-foreground"
             onClick={() => {
               const id = selectedActivity.id
               onClose()
