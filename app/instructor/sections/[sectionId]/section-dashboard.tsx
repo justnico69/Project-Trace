@@ -338,8 +338,8 @@ export function SectionDashboard({
       activityId: scheduleActivityId,
       isActive: scheduleIsActive,
       openMode: (scheduledOpenAt || scheduledCloseAt) ? 'auto' : 'manual',
-      scheduledOpenAt: scheduledOpenAt || null,
-      scheduledCloseAt: scheduledCloseAt || null,
+      scheduledOpenAt: scheduledOpenAt ? new Date(scheduledOpenAt).toISOString() : null,
+      scheduledCloseAt: scheduledCloseAt ? new Date(scheduledCloseAt).toISOString() : null,
       latePenalty: latePenalty,
     })
     if (res.success) {
