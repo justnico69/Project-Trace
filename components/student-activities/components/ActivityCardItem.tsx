@@ -63,14 +63,14 @@ export function ActivityCardItem({ activity, onStart }: ActivityCardItemProps) {
   return (
     <div className="bg-card rounded-xl p-4.5 border border-border/40 shadow-xs flex flex-col hover:border-border/80 hover:shadow-sm transition-all">
       <div className="flex justify-between items-start mb-1.5">
-        <h3 className="font-semibold text-base text-foreground tracking-tight">{activity.template.title}</h3>
+        <h3 className="font-semibold text-base text-foreground tracking-tight">{activity.template?.title || 'Untitled Activity'}</h3>
         {hasSubmitted && <CheckCircleIcon className="size-4.5 text-emerald-500 shrink-0 mt-0.5" />}
       </div>
       <p className="text-xs text-muted-foreground mb-3 line-clamp-2 leading-relaxed">
-        {activity.template.description || 'No description provided.'}
+        {activity.template?.description || 'No description provided.'}
       </p>
       <div className="text-[11px] font-medium text-muted-foreground/80 mb-4">
-        {activity.section.name}
+        {activity.section?.name || ''}
       </div>
       
       <div className="mt-auto pt-3 flex justify-between items-center gap-2">

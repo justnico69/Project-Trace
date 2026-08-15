@@ -38,6 +38,8 @@ model User {
   gradebookRecords GradebookRecord[]
   gradebookScores  GradebookScore[]
   agendaTemplates  AgendaTemplate[]
+
+  @@index([email])
 }
 
 model Course {
@@ -193,6 +195,7 @@ model PendingRegistration {
   updatedAt    DateTime @updatedAt
 
   @@index([sectionId, status])
+  @@index([email])
 }
 
 model ClassSession {
@@ -215,6 +218,7 @@ model ClassSession {
   attendances Attendance[]
 
   @@index([sectionId])
+  @@index([sectionId, isActive])
 }
 
 model Attendance {

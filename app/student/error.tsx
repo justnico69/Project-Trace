@@ -18,8 +18,15 @@ export default function StudentError({
     <div className="flex h-full flex-col items-center justify-center p-6 space-y-4">
       <h2 className="text-2xl font-bold">Something went wrong!</h2>
       <p className="text-red-500 font-mono text-sm max-w-2xl text-center bg-red-50 dark:bg-red-950/30 p-4 rounded-md border border-red-200 dark:border-red-900">
-        {error.message || 'An unexpected error occurred while loading the student portal.'}
+        {process.env.NODE_ENV === 'development'
+          ? (error.message || 'An unexpected error occurred while loading the student portal.')
+          : 'An unexpected error occurred in the student portal. Please try again.'}
       </p>
+      {error.digest && (
+        <span className="text-xs text-muted-foreground font-mono">
+          Error ID: {error.digest}
+        </span>
+      )}
       <Button onClick={() => reset()}>
         Try again
       </Button>

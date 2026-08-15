@@ -4,6 +4,7 @@ import {
   closestCenter,
   KeyboardSensor,
   PointerSensor,
+  TouchSensor,
   useSensor,
   useSensors,
   DragEndEvent
@@ -27,9 +28,22 @@ export function ParsonsQuestionViewer({
   onDragEnd
 }: ParsonsQuestionViewerProps) {
   const sensors = useSensors(
+    // PointerSensor handles desktop mouse and stylus input.
+    // We use a small distance constraint here so mouse drags feel snappy.
     useSensor(PointerSensor, {
       activationConstraint: {
-        distance: 5,
+        distance: 8,
+      },
+    }),
+    // TouchSensor is critical for Android browsers that do not fully implement
+    // the PointerEvents spec and instead emit TouchEvents. Without this sensor
+    // those devices silently fall back to native browser scroll.
+    // The delay + tolerance constraint tells the browser: "if the user holds
+    // still for 200ms, this is a drag intent — not a scroll."
+    useSensor(TouchSensor, {
+      activationConstraint: {
+        delay: 200,       // ms the user must hold before drag activates
+        tolerance: 8,    // px of movement allowed during the delay window
       },
     }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
@@ -39,7 +53,12 @@ export function ParsonsQuestionViewer({
 
   return (
     <div className="bg-muted/30 p-3 sm:p-4 rounded-xl border">
-      <p className="text-xs sm:text-sm text-muted-foreground mb-3 sm:mb-4">Drag and drop the lines of code to form the correct sequence.</p>
+      <p className="text-xs sm:text-sm text-muted-foreground mb-3 sm:mb-4">
+        Drag and drop the lines of code to form the correct sequence.{' '}
+        <span className="inline sm:hidden text-[11px] text-muted-foreground/70">
+          (Hold the ⠿ handle to drag)
+        </span>
+      </p>
       <DndContext 
         sensors={sensors}
         collisionDetection={closestCenter}

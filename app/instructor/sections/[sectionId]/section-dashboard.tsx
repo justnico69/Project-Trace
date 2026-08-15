@@ -74,6 +74,7 @@ function DateTimeInput({ value, onChange }: { value: string, onChange: (val: str
           className="px-2 text-muted-foreground hover:text-red-500 hover:bg-red-50"
           onClick={() => onChange('')}
           title="Clear Date & Time"
+          aria-label="Clear Date and Time"
           type="button"
         >
           <XIcon className="size-4" />
@@ -303,17 +304,22 @@ export function SectionDashboard({
   async function handleUploadRoster() {
     if (parsedStudents.length === 0) return
     setIsUploading(true)
-    const res = await uploadRosterAction({ sectionId: section.id, students: parsedStudents })
-    if (res.success) {
-      const data = res.data as any
-      toast.success(`${data.inserted} students enrolled in roster (${data.accountsCreated} accounts provisioned).`)
-      setUploadOpen(false)
-      setParsedStudents([])
-      router.refresh()
-    } else {
-      toast.error(res.error || 'Failed to upload roster.')
+    try {
+      const res = await uploadRosterAction({ sectionId: section.id, students: parsedStudents })
+      if (res.success) {
+        const data = res.data as any
+        toast.success(`${data.inserted} students enrolled in roster (${data.accountsCreated} accounts provisioned).`)
+        setUploadOpen(false)
+        setParsedStudents([])
+        router.refresh()
+      } else {
+        toast.error(res.error || 'Failed to upload roster.')
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'An unexpected error occurred while uploading the roster.')
+    } finally {
+      setIsUploading(false)
     }
-    setIsUploading(false)
   }
 
   function formatLocalDate(dateStr: string) {
@@ -334,106 +340,141 @@ export function SectionDashboard({
   async function handleSaveSchedule() {
     if (!scheduleActivityId) return
     setIsProcessing(true)
-    const res = await updateSectionActivityScheduleAction({
-      activityId: scheduleActivityId,
-      isActive: scheduleIsActive,
-      openMode: (scheduledOpenAt || scheduledCloseAt) ? 'auto' : 'manual',
-      scheduledOpenAt: scheduledOpenAt ? new Date(scheduledOpenAt).toISOString() : null,
-      scheduledCloseAt: scheduledCloseAt ? new Date(scheduledCloseAt).toISOString() : null,
-      latePenalty: latePenalty,
-    })
-    if (res.success) {
-      toast.success('Settings updated')
-      setScheduleActivityId(null)
-      router.refresh()
-    } else {
-      toast.error(res.error || 'Failed to update settings')
+    try {
+      const res = await updateSectionActivityScheduleAction({
+        activityId: scheduleActivityId,
+        isActive: scheduleIsActive,
+        openMode: (scheduledOpenAt || scheduledCloseAt) ? 'auto' : 'manual',
+        scheduledOpenAt: scheduledOpenAt ? new Date(scheduledOpenAt).toISOString() : null,
+        scheduledCloseAt: scheduledCloseAt ? new Date(scheduledCloseAt).toISOString() : null,
+        latePenalty: latePenalty,
+      })
+      if (res.success) {
+        toast.success('Settings updated')
+        setScheduleActivityId(null)
+        router.refresh()
+      } else {
+        toast.error(res.error || 'Failed to update settings')
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'An unexpected error occurred while updating settings.')
+    } finally {
+      setIsProcessing(false)
     }
-    setIsProcessing(false)
   }
 
   async function handleRemove(uid: string) {
     if (!window.confirm('Remove this student from the section?')) return
     setIsProcessing(true)
-    const res = await removeStudentFromSectionAction({ sectionId: section.id, studentId: uid })
-    if (res.success) {
-      toast.success('Student removed.')
-      router.refresh()
-    } else {
-      toast.error(res.error || 'Failed to remove')
+    try {
+      const res = await removeStudentFromSectionAction({ sectionId: section.id, studentId: uid })
+      if (res.success) {
+        toast.success('Student removed.')
+        router.refresh()
+      } else {
+        toast.error(res.error || 'Failed to remove')
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'An unexpected error occurred while removing the student.')
+    } finally {
+      setIsProcessing(false)
     }
-    setIsProcessing(false)
   }
 
   async function handleApprove(pendingId: string) {
     setIsProcessing(true)
-    const res = await approveStudentAction({ pendingId, sectionId: section.id })
-    if (res.success) {
-      toast.success('Student approved and registered.')
-      router.refresh()
-    } else {
-      toast.error(res.error || 'Failed to approve')
+    try {
+      const res = await approveStudentAction({ pendingId, sectionId: section.id })
+      if (res.success) {
+        toast.success('Student approved and registered.')
+        router.refresh()
+      } else {
+        toast.error(res.error || 'Failed to approve')
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'An unexpected error occurred while approving the registration.')
+    } finally {
+      setIsProcessing(false)
     }
-    setIsProcessing(false)
   }
 
   async function handleReject(pendingId: string) {
     if (!window.confirm('Reject this registration?')) return
     setIsProcessing(true)
-    const res = await rejectStudentAction({ pendingId })
-    if (res.success) {
-      toast.success('Registration rejected.')
-      router.refresh()
-    } else {
-      toast.error(res.error || 'Failed to reject')
+    try {
+      const res = await rejectStudentAction({ pendingId })
+      if (res.success) {
+        toast.success('Registration rejected.')
+        router.refresh()
+      } else {
+        toast.error(res.error || 'Failed to reject')
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'An unexpected error occurred while rejecting the registration.')
+    } finally {
+      setIsProcessing(false)
     }
-    setIsProcessing(false)
   }
 
   async function handleRemoveActivity(activityId: string) {
     setIsProcessing(true)
-    const res = await removeDeployedTemplateAction({ activityId })
-    if (res.success) {
-      toast.success('Deployment removed.')
-      router.refresh()
-    } else {
-      toast.error(res.error || 'Failed to remove')
+    try {
+      const res = await removeDeployedTemplateAction({ activityId })
+      if (res.success) {
+        toast.success('Deployment removed.')
+        router.refresh()
+      } else {
+        toast.error(res.error || 'Failed to remove')
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'An unexpected error occurred while removing the activity.')
+    } finally {
+      setIsProcessing(false)
     }
-    setIsProcessing(false)
   }
 
   async function handleAddResource(e: React.FormEvent) {
     e.preventDefault()
     setIsProcessing(true)
-    const res = await createResourceAction({
-      sectionId: section.id,
-      title: resourceTitle,
-      description: resourceDesc,
-      url: resourceUrl
-    })
-    if (res.success) {
-      toast.success('Resource added!')
-      setResourceTitle('')
-      setResourceDesc('')
-      setResourceUrl('')
-      router.refresh()
-    } else {
-      toast.error(res.error || 'Failed to add resource')
+    try {
+      const res = await createResourceAction({
+        sectionId: section.id,
+        title: resourceTitle,
+        description: resourceDesc,
+        url: resourceUrl
+      })
+      if (res.success) {
+        toast.success('Resource added!')
+        setResourceTitle('')
+        setResourceDesc('')
+        setResourceUrl('')
+        router.refresh()
+      } else {
+        toast.error(res.error || 'Failed to add resource')
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'An unexpected error occurred while adding the resource.')
+    } finally {
+      setIsProcessing(false)
     }
-    setIsProcessing(false)
   }
 
   async function handleDeleteResource(resourceId: string) {
     if (!window.confirm('Delete this resource?')) return
     setIsProcessing(true)
-    const res = await deleteResourceAction({ resourceId })
-    if (res.success) {
-      toast.success('Resource deleted')
-      router.refresh()
-    } else {
-      toast.error(res.error || 'Failed to delete')
+    try {
+      const res = await deleteResourceAction({ resourceId })
+      if (res.success) {
+        toast.success('Resource deleted')
+        router.refresh()
+      } else {
+        toast.error(res.error || 'Failed to delete')
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'An unexpected error occurred while deleting the resource.')
+    } finally {
+      setIsProcessing(false)
     }
-    setIsProcessing(false)
   }
 
   return (
@@ -536,6 +577,8 @@ export function SectionDashboard({
                               size="icon" 
                               className="text-muted-foreground hover:text-red-600 sm:opacity-0 group-hover:opacity-100 transition-opacity shrink-0 size-8"
                               onClick={() => handleDeleteResource(resource.id)}
+                              aria-label={`Delete resource ${resource.title}`}
+                              title="Delete resource"
                             >
                               <TrashIcon className="size-4" />
                             </Button>
@@ -744,6 +787,7 @@ export function SectionDashboard({
                                 className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 min-h-[32px] px-2" 
                                 onClick={() => handleRemove(r.studentId)} 
                                 disabled={isProcessing}
+                                aria-label={`Remove student ${r.studentId} from roster`}
                                 title="Remove from Roster"
                               >
                                 <TrashIcon className="size-4" />

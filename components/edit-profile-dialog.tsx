@@ -187,6 +187,7 @@ export function EditProfileDialog({ open, onOpenChange, user }: EditProfileDialo
                     size="sm"
                     className="absolute right-0 top-0 h-full px-3 text-muted-foreground hover:bg-transparent"
                     onClick={() => setShowCurrentPin(!showCurrentPin)}
+                    aria-label={showCurrentPin ? 'Hide current PIN' : 'Show current PIN'}
                   >
                     {showCurrentPin ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
                   </Button>
@@ -222,6 +223,7 @@ export function EditProfileDialog({ open, onOpenChange, user }: EditProfileDialo
                     size="sm"
                     className="absolute right-0 top-0 h-full px-3 text-muted-foreground hover:bg-transparent"
                     onClick={() => setShowNewPin(!showNewPin)}
+                    aria-label={showNewPin ? 'Hide new PIN' : 'Show new PIN'}
                   >
                     {showNewPin ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
                   </Button>
@@ -256,6 +258,7 @@ export function EditProfileDialog({ open, onOpenChange, user }: EditProfileDialo
                     size="sm"
                     className="absolute right-0 top-0 h-full px-3 text-muted-foreground hover:bg-transparent"
                     onClick={() => setShowConfirmPin(!showConfirmPin)}
+                    aria-label={showConfirmPin ? 'Hide confirm PIN' : 'Show confirm PIN'}
                   >
                     {showConfirmPin ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
                   </Button>

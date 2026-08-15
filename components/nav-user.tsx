@@ -54,13 +54,14 @@ export function NavUser({
     }
   }
 
-  const initials = user.name
+  const userName = user?.name || "User"
+  const initials = userName
     .split(" ")
     .filter(Boolean)
     .map((n) => n[0])
     .join("")
     .toUpperCase()
-    .slice(0, 2)
+    .slice(0, 2) || "U"
 
   return (
     <>
