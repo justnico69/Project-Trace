@@ -676,14 +676,14 @@ async function getSubmissions(
   const submissions = sectionIds
     ? await prisma.submission.findMany({
         where: { ...baseWhere, activity: { sectionId: { in: sectionIds } } },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ user: { name: 'asc' } }, { createdAt: 'desc' }],
         skip,
         take: pageSize,
         select: selectFields,
       })
     : await prisma.submission.findMany({
         where: baseWhere,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ user: { name: 'asc' } }, { createdAt: 'desc' }],
         skip,
         take: pageSize,
         select: selectFields,
@@ -733,6 +733,115 @@ export const getSubmissionsAction = createSafeAction(
   getSubmissionsSchema,
   ['INSTRUCTOR', 'SUPER_ADMIN'],
   getSubmissions,
+);
+
+// ---------------------------------------------------------------------------
+// 10b. getActivityScoresForCopyAction
+// Returns ALL roster students (alphabetical) with their raw earned points
+// for a specific activity. Students who didn't submit get score = 0.
+// Designed for one-click copy-paste into external class record spreadsheets.
+// ---------------------------------------------------------------------------
+const getActivityScoresForCopySchema = z.object({
+  activityId: z.string().uuid(),
+  sectionId: z.string().uuid(),
+});
+
+async function getActivityScoresForCopy(
+  input: z.infer<typeof getActivityScoresForCopySchema>,
+  _user: any,
+) {
+  const { activityId, sectionId } = input;
+  await requireSectionOwnership(sectionId, _user);
+
+  // 1. Get all roster students for the section
+  const rosterEntries = await prisma.roster.findMany({
+    where: { sectionId },
+    select: { studentId: true, name: true },
+  });
+
+  // 2. Resolve roster → User accounts (to match submissions by userId)
+  const rosterStudentIds = rosterEntries.map(r => r.studentId.trim());
+  const users = await prisma.user.findMany({
+    where: {
+      OR: [
+        { universityId: { in: rosterStudentIds } },
+        { id: { in: rosterStudentIds } },
+      ],
+      role: 'STUDENT',
+    },
+    select: { id: true, universityId: true, name: true },
+  });
+
+  // 3. Get the activity's template to calculate maxScore
+  const activity = await prisma.sectionActivity.findUnique({
+    where: { id: activityId },
+    select: {
+      template: {
+        select: { questions: true, title: true },
+      },
+    },
+  });
+
+  if (!activity) {
+    throw new ActionError('Activity not found.');
+  }
+
+  let questions: any[] = [];
+  try {
+    const rawQ = activity.template.questions;
+    if (typeof rawQ === 'string') questions = JSON.parse(rawQ);
+    else if (Array.isArray(rawQ)) questions = rawQ;
+  } catch { questions = []; }
+
+  const totalMaxScore = questions.length > 0
+    ? questions.reduce((acc: number, q: any) => acc + (typeof q?.maxScore === 'number' ? q.maxScore : 1), 0)
+    : 10;
+
+  // 4. Get all submissions for this activity
+  const submissions = await prisma.submission.findMany({
+    where: { activityId },
+    select: { userId: true, score: true },
+  });
+
+  const submissionMap = new Map(submissions.map(s => [s.userId, s.score]));
+
+  // 5. Build complete student list: roster name → user match → submission score
+  //    Create a lookup from universityId → User
+  const userByUnivId = new Map(users.map(u => [u.universityId, u]));
+
+  const studentScores = rosterEntries.map(roster => {
+    const rId = roster.studentId.trim();
+    const user = userByUnivId.get(rId);
+    const name = user?.name || roster.name || rId;
+    const universityId = user?.universityId || rId;
+
+    let earnedPoints = 0;
+    if (user && submissionMap.has(user.id)) {
+      const percentScore = submissionMap.get(user.id)!;
+      earnedPoints = Math.max(0, Math.round((percentScore / 100) * totalMaxScore));
+    }
+
+    return { universityId, name, earnedPoints };
+  });
+
+  // 6. Sort alphabetically by name
+  studentScores.sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+  );
+
+  return {
+    quizTitle: activity.template.title,
+    totalMaxScore,
+    totalStudents: studentScores.length,
+    submittedCount: submissions.length,
+    students: studentScores,
+  };
+}
+
+export const getActivityScoresForCopyAction = createSafeAction(
+  getActivityScoresForCopySchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  getActivityScoresForCopy,
 );
 
 // ---------------------------------------------------------------------------
