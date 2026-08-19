@@ -305,7 +305,7 @@ async function submitActivity(input: z.infer<typeof submitActivitySchema>, user:
       }
     } else if (q.type === 'ESSAY') {
       hasManualGrading = true;
-      // Essay contributes to totalMaxScore, but yields 0 earnedScore initially until manually graded.
+      // Contributes to totalMaxScore, but yields 0 earnedScore initially until manually graded.
     }
   }
 

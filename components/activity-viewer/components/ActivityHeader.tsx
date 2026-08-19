@@ -7,6 +7,7 @@ const PART_LABELS: Record<string, string> = {
   PARSON: "Parson's Problem",
   DEBUG: 'Debugging',
   ESSAY: 'Essay',
+  CODING_MANUAL: 'Coding Output',
 }
 
 interface ActivityHeaderProps {

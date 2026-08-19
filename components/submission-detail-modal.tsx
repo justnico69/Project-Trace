@@ -15,7 +15,14 @@ import { Card } from '@/components/ui/card'
 import { getSubmissionDetailAction, overrideSubmissionScoreAction } from '@/app/actions/gradebook'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
-import { AlertTriangleIcon, CheckCircleIcon, XCircleIcon, ClockIcon, Edit3Icon, HelpCircleIcon } from 'lucide-react'
+import { 
+  AlertTriangleIcon, 
+  CheckCircleIcon, 
+  XCircleIcon, 
+  ClockIcon, 
+  Edit3Icon, 
+  HelpCircleIcon
+} from 'lucide-react'
 
 interface SubmissionDetailModalProps {
   submissionId: string | null

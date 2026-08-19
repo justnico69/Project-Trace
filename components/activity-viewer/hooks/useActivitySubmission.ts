@@ -34,8 +34,8 @@ export function useActivitySubmission(
     return pLines
   })
 
-  const [answers, setAnswers] = React.useState<Record<string, string | number | string[]>>(() => {
-    const initialAnswers: Record<string, string | number | string[]> = {}
+  const [answers, setAnswers] = React.useState<Record<string, any>>(() => {
+    const initialAnswers: Record<string, any> = {}
     questions.forEach(q => {
       if (q.type === 'DEBUG') {
         initialAnswers[q.id] = q.buggyCode || ''

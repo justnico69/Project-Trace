@@ -93,7 +93,7 @@ export function GradebookTable({
                 Final Grade
               </th>
 
-              <th className="p-3 text-center min-w-[100px]">Rating</th>
+              <th className="p-3 text-center min-w-25">Rating</th>
             </tr>
           </thead>
           <tbody>
