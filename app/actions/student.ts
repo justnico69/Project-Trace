@@ -282,26 +282,26 @@ async function submitActivity(input: z.infer<typeof submitActivitySchema>, user:
 
     if (q.type === 'MCQ') {
       const studentAnswer = input.answers[q.id];
-      if (studentAnswer !== undefined && studentAnswer === q.correctIndex) {
+      if (studentAnswer !== undefined && studentAnswer !== null && Number(studentAnswer) === Number(q.correctIndex)) {
         earnedScore += qMax;
       }
     } else if (q.type === 'PARSON') {
       const studentAnswer = input.answers[q.id]; 
-      if (Array.isArray(studentAnswer)) {
-        const studentCode = studentAnswer.join('').replace(/\s+/g, '');
-        const expectedCode = (q.correctCode || '').replace(/\s+/g, '');
-        if (studentCode === expectedCode && expectedCode.length > 0) {
-          earnedScore += qMax;
-        }
+      const studentCode = Array.isArray(studentAnswer)
+        ? studentAnswer.join('').replace(/\s+/g, '')
+        : typeof studentAnswer === 'string'
+        ? studentAnswer.replace(/\s+/g, '')
+        : '';
+      const expectedCode = (q.correctCode || '').replace(/\s+/g, '');
+      if (studentCode.length > 0 && studentCode === expectedCode) {
+        earnedScore += qMax;
       }
     } else if (q.type === 'DEBUG') {
       const studentAnswer = input.answers[q.id];
-      if (typeof studentAnswer === 'string') {
-        const studentClean = studentAnswer.replace(/\s+/g, '');
-        const expectedClean = (q.correctedCode || '').replace(/\s+/g, '');
-        if (studentClean === expectedClean && expectedClean.length > 0) {
-          earnedScore += qMax;
-        }
+      const studentClean = typeof studentAnswer === 'string' ? studentAnswer.replace(/\s+/g, '') : '';
+      const expectedClean = (q.correctedCode || '').replace(/\s+/g, '');
+      if (studentClean.length > 0 && studentClean === expectedClean) {
+        earnedScore += qMax;
       }
     } else if (q.type === 'ESSAY') {
       hasManualGrading = true;

@@ -22,6 +22,107 @@ interface SubmissionDetailModalProps {
   onClose: () => void
 }
 
+function normalizeCodeLines(code: string): string {
+  return code
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .join('\n')
+}
+
+function ParsonAnswerDisplay({ answer, correctCode }: { answer: any; correctCode?: string }) {
+  const studentSeq = Array.isArray(answer)
+    ? answer.join('\n')
+    : typeof answer === 'string' && answer.trim()
+    ? answer
+    : ''
+  const correctSeq = correctCode || ''
+  const hasSubmitted = Boolean(studentSeq.trim())
+  const isCorrect = hasSubmitted && normalizeCodeLines(studentSeq) === normalizeCodeLines(correctSeq)
+
+  return (
+    <div className="space-y-3 mt-2">
+      <div className="flex items-center gap-2">
+        {isCorrect ? (
+          <Badge className="bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800 shadow-none text-xs font-semibold">
+            ✓ Correct Solution
+          </Badge>
+        ) : (
+          <Badge className="bg-red-500/15 text-red-700 dark:bg-red-500/20 dark:text-red-400 border-red-300 dark:border-red-800 shadow-none text-xs font-semibold">
+            ✕ Incorrect Solution
+          </Badge>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="space-y-1.5">
+          <span className="text-xs font-semibold text-muted-foreground block">
+            Student Code Block Sequence:
+          </span>
+          <pre className={`p-3 bg-zinc-900 text-zinc-100 rounded-lg text-xs font-mono overflow-x-auto h-full min-h-[100px] whitespace-pre-wrap border ${
+            isCorrect ? 'border-emerald-500/40' : 'border-zinc-800'
+          }`}>
+            {studentSeq || <em className="text-zinc-500 font-sans">No response submitted.</em>}
+          </pre>
+        </div>
+        <div className="space-y-1.5">
+          <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 block">
+            Correct Sequence:
+          </span>
+          <pre className="p-3 bg-zinc-900 text-zinc-100 border border-emerald-500/50 rounded-lg text-xs font-mono overflow-x-auto h-full min-h-[100px] whitespace-pre-wrap">
+            {correctSeq || <em className="text-zinc-500 font-sans">No solution provided.</em>}
+          </pre>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function DebugAnswerDisplay({ answer, correctedCode }: { answer: any; correctedCode?: string }) {
+  const studentCode = typeof answer === 'string' ? answer.trim() : ''
+  const expectedCode = (correctedCode || '').trim()
+  const hasSubmitted = Boolean(studentCode)
+  const isCorrect = hasSubmitted && normalizeCodeLines(studentCode) === normalizeCodeLines(expectedCode)
+
+  return (
+    <div className="space-y-3 mt-2">
+      <div className="flex items-center gap-2">
+        {isCorrect ? (
+          <Badge className="bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800 shadow-none text-xs font-semibold">
+            ✓ Correct Solution
+          </Badge>
+        ) : (
+          <Badge className="bg-red-500/15 text-red-700 dark:bg-red-500/20 dark:text-red-400 border-red-300 dark:border-red-800 shadow-none text-xs font-semibold">
+            ✕ Incorrect Solution
+          </Badge>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="space-y-1.5">
+          <span className="text-xs font-semibold text-muted-foreground block">
+            Student Code:
+          </span>
+          <pre className={`p-3 bg-zinc-900 text-zinc-100 rounded-lg text-xs font-mono overflow-x-auto h-full min-h-[100px] whitespace-pre-wrap border ${
+            isCorrect ? 'border-emerald-500/40' : 'border-zinc-800'
+          }`}>
+            {studentCode || <em className="text-zinc-500 font-sans">No code submitted.</em>}
+          </pre>
+        </div>
+        <div className="space-y-1.5">
+          <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 block">
+            Corrected Code:
+          </span>
+          <pre className="p-3 bg-zinc-900 text-zinc-100 border border-emerald-500/50 rounded-lg text-xs font-mono overflow-x-auto h-full min-h-[100px] whitespace-pre-wrap">
+            {expectedCode || <em className="text-zinc-500 font-sans">No solution provided.</em>}
+          </pre>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function SubmissionDetailModal({ submissionId, onClose }: SubmissionDetailModalProps) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
@@ -231,42 +332,12 @@ export function SubmissionDetailModal({ submissionId, onClose }: SubmissionDetai
 
                     {/* PARSON Display */}
                     {q.type === 'PARSON' && (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
-                        <div className="space-y-2">
-                          <span className="text-xs font-semibold text-muted-foreground block">Student Code Block Sequence:</span>
-                          <pre className="p-3 bg-zinc-900 text-zinc-100 rounded-lg text-xs font-mono overflow-x-auto h-full min-h-[100px] whitespace-pre-wrap">
-                            {Array.isArray(answer)
-                              ? answer.join('\n')
-                              : typeof answer === 'string' && answer.trim()
-                              ? answer
-                              : 'No response submitted.'}
-                          </pre>
-                        </div>
-                        <div className="space-y-2">
-                          <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 block">Correct Sequence:</span>
-                          <pre className="p-3 bg-emerald-950/30 text-emerald-300 rounded-lg text-xs font-mono overflow-x-auto h-full min-h-[100px] whitespace-pre-wrap">
-                            {q.correctCode || 'No solution provided.'}
-                          </pre>
-                        </div>
-                      </div>
+                      <ParsonAnswerDisplay answer={answer} correctCode={q.correctCode} />
                     )}
 
                     {/* DEBUG Display */}
                     {q.type === 'DEBUG' && (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
-                        <div className="space-y-2">
-                          <span className="text-xs font-semibold text-muted-foreground block">Student Code:</span>
-                          <pre className="p-3 bg-zinc-900 text-zinc-100 border border-zinc-800 rounded-lg text-xs font-mono overflow-x-auto h-full min-h-[100px] whitespace-pre-wrap">
-                            {typeof answer === 'string' && answer.trim() ? answer : 'No code submitted.'}
-                          </pre>
-                        </div>
-                        <div className="space-y-2">
-                          <span className="text-xs font-semibold text-green-700 dark:text-green-500 block">Corrected Code:</span>
-                          <pre className="p-3 bg-green-50/50 dark:bg-green-950/20 text-green-800 dark:text-green-400 border border-green-200 dark:border-green-900/50 rounded-lg text-xs font-mono overflow-x-auto h-full min-h-[100px] whitespace-pre-wrap">
-                            {q.correctedCode || 'No solution provided.'}
-                          </pre>
-                        </div>
-                      </div>
+                      <DebugAnswerDisplay answer={answer} correctedCode={q.correctedCode} />
                     )}
                   </div>
                 )

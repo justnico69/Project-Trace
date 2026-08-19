@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import {
   Table,
   TableBody,
@@ -37,6 +37,15 @@ export function SubmissionsTable({ submissions }: SubmissionsTableProps) {
   const router = useRouter()
   const [selectedSubmissionId, setSelectedSubmissionId] = useState<string | null>(null)
 
+  // Sort submissions alphabetically by student name (A-Z)
+  const sortedSubmissions = useMemo(() => {
+    return [...submissions].sort((a, b) => {
+      const nameA = a.user?.name || ''
+      const nameB = b.user?.name || ''
+      return nameA.localeCompare(nameB, undefined, { sensitivity: 'base' })
+    })
+  }, [submissions])
+
   if (submissions.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center">
@@ -71,7 +80,7 @@ export function SubmissionsTable({ submissions }: SubmissionsTableProps) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {submissions.map((sub) => {
+          {sortedSubmissions.map((sub) => {
             const vCount = sub.violationCount || (sub.focusLost ? 1 : 0)
             const suggestedDeduction = Math.floor(vCount / 3)
             const maxPts = sub.totalMaxScore || 10
@@ -103,8 +112,8 @@ export function SubmissionsTable({ submissions }: SubmissionsTableProps) {
                     </span>
                   </div>
                 </TableCell>
-                <TableCell className="text-muted-foreground text-sm">
-                  {new Date(sub.createdAt).toLocaleDateString()}
+                <TableCell className="text-muted-foreground text-sm whitespace-nowrap">
+                  {new Date(sub.createdAt).toLocaleDateString()}, {new Date(sub.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                 </TableCell>
                 <TableCell onClick={(e) => e.stopPropagation()}>
                   {vCount === 0 ? (

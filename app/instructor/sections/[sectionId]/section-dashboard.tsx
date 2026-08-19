@@ -15,7 +15,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import Papa from 'papaparse'
-import { UploadIcon, TrashIcon, CheckIcon, XIcon, FileTextIcon, ClockIcon, AlertTriangleIcon, ShieldAlertIcon } from 'lucide-react'
+import { UploadIcon, TrashIcon, CheckIcon, XIcon, FileTextIcon, ClockIcon, AlertTriangleIcon, ShieldAlertIcon, ClipboardCopyIcon, CopyCheckIcon } from 'lucide-react'
 import { uploadRosterAction, removeStudentFromSectionAction, approveStudentAction, rejectStudentAction, createResourceAction, deleteResourceAction } from '@/app/actions/instructor'
 import { deployTemplateAction, removeDeployedTemplateAction, updateSectionActivityScheduleAction } from '@/app/actions/templates'
 import { Input } from '@/components/ui/input'
@@ -24,7 +24,7 @@ import { useRouter } from 'next/navigation'
 import { AttendanceManager } from '@/components/attendance-manager'
 import { GradebookManager } from '@/components/gradebook-manager'
 import { SubmissionsTable } from '@/components/submissions-table'
-import { getSubmissionsAction } from '@/app/actions/instructor'
+import { getSubmissionsAction, getActivityScoresForCopyAction } from '@/app/actions/instructor'
 import {
   Pagination,
   PaginationContent,
@@ -114,6 +114,7 @@ export function SectionDashboard({
   const router = useRouter()
   const [isProcessing, setIsProcessing] = React.useState(false)
   const [deletingActivityId, setDeletingActivityId] = React.useState<string | null>(null)
+  const [removingStudent, setRemovingStudent] = React.useState<{ studentId: string; name: string } | null>(null)
   
   const [scheduleActivityId, setScheduleActivityId] = React.useState<string | null>(null)
   const [scheduleIsActive, setScheduleIsActive] = React.useState(false)
@@ -134,6 +135,8 @@ export function SectionDashboard({
   const [submissionsPage, setSubmissionsPage] = React.useState(1)
   const [submissionsTotalPages, setSubmissionsTotalPages] = React.useState(1)
   const [isLoadingSubmissions, setIsLoadingSubmissions] = React.useState(false)
+  const [isCopyingScores, setIsCopyingScores] = React.useState(false)
+  const [copiedScores, setCopiedScores] = React.useState(false)
 
   // Fetch submissions when dialog opens or page changes
   React.useEffect(() => {
@@ -276,6 +279,42 @@ export function SectionDashboard({
               contact: rawContact || undefined,
               gender: rawGender || undefined,
             })
+          } else {
+            // Fallback: Check if the entire line is a raw copied string from a PDF
+            // e.g. "2022305894 FLORES, John Vincent R BSCS 8/12/26 2:55 PM 4th Yr. M flores.johnvincent.ranara@gm ail.com (+63) 955 087-1726"
+            const fullLine = row.join(' ').trim()
+            const progMatch = fullLine.match(/\b(CITC-BSIT|BSIT|BSCS|BSIS|BSCE|BSEE|BSME|BSEMC|BSHM|BSTM|BSA|BSCpE|BSEd|BSED|BS[A-Za-z]+)\b/i)
+            
+            if (progMatch && progMatch.index !== undefined) {
+              const progIdx = progMatch.index
+              const program = progMatch[0]
+              const beforeProg = fullLine.slice(0, progIdx).trim()
+              const afterProg = fullLine.slice(progIdx + program.length).trim()
+              
+              const idMatch = beforeProg.match(/^(\d{4,12}|[A-Za-z0-9-]+)\s+(.*)$/)
+              if (idMatch) {
+                const studentId = idMatch[1].trim()
+                const name = idMatch[2].trim()
+                const genderMatch = afterProg.match(/\b([MF]|Male|Female)\b/i)
+                const gender = genderMatch ? genderMatch[1].toUpperCase()[0] : undefined
+                const levelMatch = afterProg.match(/(\d+(?:st|nd|rd|th)?\s*(?:Yr\.?|Year))/i)
+                const level = levelMatch ? levelMatch[1].trim() : undefined
+                const emailRaw = afterProg.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9\s.-]+\.[a-zA-Z]{2,})/)
+                const email = emailRaw ? emailRaw[1].replace(/\s+/g, '').trim() : undefined
+                const contactMatch = afterProg.match(/(\(?\+?63\)?\s*9[0-9\s-]{8,15}|\b09[0-9\s-]{8,12}\b)/)
+                const contact = contactMatch ? contactMatch[0].trim() : undefined
+
+                students.push({
+                  studentId,
+                  name: name || undefined,
+                  program,
+                  level,
+                  gender,
+                  email,
+                  contact,
+                })
+              }
+            }
           }
         }
 
@@ -363,16 +402,17 @@ export function SectionDashboard({
     }
   }
 
-  async function handleRemove(uid: string) {
-    if (!window.confirm('Remove this student from the section?')) return
+  async function handleConfirmRemoveStudent() {
+    if (!removingStudent) return
     setIsProcessing(true)
     try {
-      const res = await removeStudentFromSectionAction({ sectionId: section.id, studentId: uid })
+      const res = await removeStudentFromSectionAction({ sectionId: section.id, studentId: removingStudent.studentId })
       if (res.success) {
-        toast.success('Student removed.')
+        toast.success(`Removed ${removingStudent.name} from section.`)
+        setRemovingStudent(null)
         router.refresh()
       } else {
-        toast.error(res.error || 'Failed to remove')
+        toast.error(res.error || 'Failed to remove student')
       }
     } catch (err: any) {
       toast.error(err.message || 'An unexpected error occurred while removing the student.')
@@ -474,6 +514,36 @@ export function SectionDashboard({
       toast.error(err.message || 'An unexpected error occurred while deleting the resource.')
     } finally {
       setIsProcessing(false)
+    }
+  }
+
+  // Copy scores for pasting into external class record spreadsheets
+  async function handleCopyScores() {
+    if (!viewSubmissionsActivityId) return
+    setIsCopyingScores(true)
+    setCopiedScores(false)
+    try {
+      const res = await getActivityScoresForCopyAction({
+        activityId: viewSubmissionsActivityId,
+        sectionId: section.id,
+      })
+
+      if (res.success && res.data) {
+        const data = res.data as any
+        // Generate newline-separated scores (just the numbers, alphabetical order)
+        const scoresText = data.students.map((s: any) => s.earnedPoints).join('\n')
+        await navigator.clipboard.writeText(scoresText)
+        setCopiedScores(true)
+        toast.success(`Copied ${data.totalStudents} scores to clipboard (${data.submittedCount} submitted, ${data.totalStudents - data.submittedCount} = 0)`)
+        // Reset the "copied" indicator after 3 seconds
+        setTimeout(() => setCopiedScores(false), 3000)
+      } else {
+        toast.error((res as any).error || 'Failed to load scores')
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'An unexpected error occurred while copying scores.')
+    } finally {
+      setIsCopyingScores(false)
     }
   }
 
@@ -785,9 +855,9 @@ export function SectionDashboard({
                                 variant="ghost" 
                                 size="sm" 
                                 className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 min-h-[32px] px-2" 
-                                onClick={() => handleRemove(r.studentId)} 
+                                onClick={() => setRemovingStudent({ studentId: r.studentId, name: displayName })} 
                                 disabled={isProcessing}
-                                aria-label={`Remove student ${r.studentId} from roster`}
+                                aria-label={`Remove student ${displayName} (${r.studentId}) from roster`}
                                 title="Remove from Roster"
                               >
                                 <TrashIcon className="size-4" />
@@ -1100,6 +1170,50 @@ export function SectionDashboard({
         </DialogContent>
       </Dialog>
 
+      {/* Remove Student Confirmation Dialog */}
+      <Dialog 
+        open={removingStudent !== null} 
+        onOpenChange={(open) => {
+          if (!open) setRemovingStudent(null)
+        }}
+      >
+        <DialogContent className="sm:max-w-md rounded-lg shadow-none border bg-card p-6">
+          <DialogHeader className="space-y-1.5">
+            <DialogTitle className="text-lg font-semibold text-foreground">Remove Student from Roster?</DialogTitle>
+            <DialogDescription className="text-xs sm:text-sm text-muted-foreground">
+              Are you sure you want to remove this student from <strong>{section.name}</strong>?
+            </DialogDescription>
+          </DialogHeader>
+
+          {removingStudent && (
+            <div className="my-2 p-3.5 rounded-md border border-border/70 bg-muted/40 flex flex-col gap-1">
+              <span className="text-[11px] uppercase font-semibold text-muted-foreground tracking-wider">Student to Remove</span>
+              <p className="text-sm sm:text-base font-bold text-foreground">{removingStudent.name}</p>
+              <p className="text-xs font-mono text-muted-foreground">ID: {removingStudent.studentId}</p>
+            </div>
+          )}
+
+          <DialogFooter className="gap-2 sm:gap-0 mt-3">
+            <Button 
+              variant="outline" 
+              className="rounded-md shadow-none"
+              onClick={() => setRemovingStudent(null)}
+              disabled={isProcessing}
+            >
+              Cancel
+            </Button>
+            <Button 
+              variant="destructive" 
+              className="rounded-md shadow-none bg-red-600 hover:bg-red-700 text-white"
+              onClick={handleConfirmRemoveStudent}
+              disabled={isProcessing}
+            >
+              {isProcessing ? 'Removing...' : 'Yes, Remove Student'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* View Submissions Dialog */}
       <Dialog 
         open={viewSubmissionsActivityId !== null} 
@@ -1109,10 +1223,33 @@ export function SectionDashboard({
       >
         <DialogContent className="sm:max-w-4xl">
           <DialogHeader>
-            <DialogTitle>Student Submissions</DialogTitle>
-            <DialogDescription>
-              Review all student scores and warnings for this deployment.
-            </DialogDescription>
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <DialogTitle>Student Submissions</DialogTitle>
+                <DialogDescription>
+                  Review all student scores and warnings for this deployment.
+                </DialogDescription>
+              </div>
+              <Button
+                variant={copiedScores ? "default" : "outline"}
+                size="sm"
+                className={`shrink-0 gap-2 h-9 text-xs sm:text-sm transition-all ${
+                  copiedScores 
+                    ? 'bg-green-600 hover:bg-green-700 text-white border-green-600' 
+                    : ''
+                }`}
+                onClick={handleCopyScores}
+                disabled={isCopyingScores}
+              >
+                {isCopyingScores ? (
+                  <>Copying...</>
+                ) : copiedScores ? (
+                  <><CopyCheckIcon className="size-4" /> Copied!</>
+                ) : (
+                  <><ClipboardCopyIcon className="size-4" /> Copy Scores</>
+                )}
+              </Button>
+            </div>
           </DialogHeader>
           <div className="max-h-[60vh] overflow-auto py-4">
             {isLoadingSubmissions ? (

@@ -22,22 +22,6 @@ export function useActivitySubmission(
   violationCount: number = 0,
   externalSubmittingRef?: React.RefObject<boolean>
 ) {
-  const [answers, setAnswers] = React.useState<Record<string, string | number | string[]>>(() => {
-    const initialAnswers: Record<string, string | number | string[]> = {}
-    questions.forEach(q => {
-      if (q.type === 'DEBUG') {
-        initialAnswers[q.id] = q.buggyCode || ''
-      }
-    })
-    return initialAnswers
-  })
-
-  const [isSubmitting, setIsSubmitting] = React.useState(false)
-  const localSubmittingRef = React.useRef(false)
-  const isSubmittingRef = externalSubmittingRef || localSubmittingRef
-  const [resultScore, setResultScore] = React.useState<number | null>(null)
-  const [showResultModal, setShowResultModal] = React.useState(false)
-
   const [parsonLines, setParsonLines] = React.useState<Record<string, { id: string, content: string }[]>>(() => {
     const pLines: Record<string, { id: string, content: string }[]> = {}
     questions.forEach(q => {
@@ -49,6 +33,24 @@ export function useActivitySubmission(
     })
     return pLines
   })
+
+  const [answers, setAnswers] = React.useState<Record<string, string | number | string[]>>(() => {
+    const initialAnswers: Record<string, string | number | string[]> = {}
+    questions.forEach(q => {
+      if (q.type === 'DEBUG') {
+        initialAnswers[q.id] = q.buggyCode || ''
+      } else if (q.type === 'PARSON' && parsonLines[q.id]) {
+        initialAnswers[q.id] = parsonLines[q.id].map(l => l.content)
+      }
+    })
+    return initialAnswers
+  })
+
+  const [isSubmitting, setIsSubmitting] = React.useState(false)
+  const localSubmittingRef = React.useRef(false)
+  const isSubmittingRef = externalSubmittingRef || localSubmittingRef
+  const [resultScore, setResultScore] = React.useState<number | null>(null)
+  const [showResultModal, setShowResultModal] = React.useState(false)
 
   function handleMCQChange(qId: string, optIndex: number) {
     setAnswers(prev => ({ ...prev, [qId]: optIndex }))
