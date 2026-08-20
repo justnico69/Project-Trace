@@ -36,6 +36,7 @@ export function useTemplateManager(
     ESSAY: 600,
   })
   const [category, setCategory] = React.useState('')
+  const [isSecure, setIsSecure] = React.useState<boolean>(true)
 
   function resetBuilder() {
     setEditId(null)
@@ -46,6 +47,7 @@ export function useTemplateManager(
     setTimingMode('none')
     setTypeTimers({ MCQ: 180, PARSON: 300, DEBUG: 600, ESSAY: 600 })
     setCategory('')
+    setIsSecure(true)
     resetQuestions()
   }
 
@@ -67,6 +69,7 @@ export function useTemplateManager(
       setTimingMode((fullTemplate.timingMode || 'none') as any)
       setTypeTimers((fullTemplate.typeTimers || { MCQ: 180, PARSON: 300, DEBUG: 600, ESSAY: 600 }) as any)
       setCategory((fullTemplate as any).category || '')
+      setIsSecure((fullTemplate as any).isSecure ?? true)
       setQuestions((fullTemplate.questions as any) || [])
 
       const types = new Set<QuestionType>(((fullTemplate.questions as any) || []).map((q: Question) => q.type))
@@ -112,9 +115,9 @@ export function useTemplateManager(
     let res;
     const weekValue = week === '' ? null : week
     if (editId) {
-      res = await updateQuizTemplateAction({ templateId: editId, title, description, flashcard, week: weekValue, timingMode, typeTimers, category: category || null, questions })
+      res = await updateQuizTemplateAction({ templateId: editId, title, description, flashcard, week: weekValue, timingMode, typeTimers, category: category || null, isSecure, questions })
     } else {
-      res = await createQuizTemplateAction({ title, description, flashcard, week: weekValue, timingMode, typeTimers, category: category || null, questions })
+      res = await createQuizTemplateAction({ title, description, flashcard, week: weekValue, timingMode, typeTimers, category: category || null, isSecure, questions })
     }
 
     if (res.success) {
@@ -194,6 +197,8 @@ export function useTemplateManager(
     setTypeTimers,
     category,
     setCategory,
+    isSecure,
+    setIsSecure,
     groupedTemplates,
     openEdit,
     handleSave,

@@ -1221,9 +1221,9 @@ export function SectionDashboard({
           if (!open) setViewSubmissionsActivityId(null)
         }}
       >
-        <DialogContent className="sm:max-w-4xl">
+        <DialogContent className="w-[96vw] sm:max-w-4xl md:max-w-5xl lg:max-w-5xl xl:max-w-6xl max-h-[85vh] flex flex-col p-4 sm:p-6 overflow-hidden">
           <DialogHeader>
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <DialogTitle>Student Submissions</DialogTitle>
                 <DialogDescription>
@@ -1251,7 +1251,7 @@ export function SectionDashboard({
               </Button>
             </div>
           </DialogHeader>
-          <div className="max-h-[60vh] overflow-auto py-4">
+          <div className="flex-1 overflow-auto py-4">
             {isLoadingSubmissions ? (
               <p className="text-muted-foreground text-center py-8">Loading submissions...</p>
             ) : (

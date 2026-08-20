@@ -303,7 +303,7 @@ async function submitActivity(input: z.infer<typeof submitActivitySchema>, user:
       if (studentClean.length > 0 && studentClean === expectedClean) {
         earnedScore += qMax;
       }
-    } else if (q.type === 'ESSAY') {
+    } else if (q.type === 'ESSAY' || q.type === 'EXTERNAL_LINK') {
       hasManualGrading = true;
       // Contributes to totalMaxScore, but yields 0 earnedScore initially until manually graded.
     }

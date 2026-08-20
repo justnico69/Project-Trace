@@ -19,10 +19,11 @@ import { McqQuestionViewer } from './activity-viewer/components/question-viewers
 import { ParsonsQuestionViewer } from './activity-viewer/components/question-viewers/ParsonsQuestionViewer'
 import { MonacoDebugViewer } from './activity-viewer/components/question-viewers/MonacoDebugViewer'
 import { EssayQuestionViewer } from './activity-viewer/components/question-viewers/EssayQuestionViewer'
+import { ExternalLinkQuestionViewer } from './activity-viewer/components/question-viewers/ExternalLinkQuestionViewer'
 
 export interface Question {
   id: string
-  type: 'MCQ' | 'PARSON' | 'DEBUG' | 'ESSAY'
+  type: 'MCQ' | 'PARSON' | 'DEBUG' | 'ESSAY' | 'EXTERNAL_LINK'
   prompt: string
   options?: string[]
   correctIndex?: number
@@ -41,6 +42,7 @@ export interface QuizTemplate {
   description: string | null
   timingMode?: 'none' | 'per_type' | 'per_question'
   typeTimers?: Record<string, number>
+  isSecure?: boolean
   questions: Question[]
 }
 
@@ -67,6 +69,8 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
   const template = activity.template
   const questions = template.questions
 
+  const isSecure = template.isSecure !== false
+
   const [currentQuestionIndex, setCurrentQuestionIndex] = React.useState(0)
   const currentQuestion = questions[currentQuestionIndex]
   const isSubmittingRef = React.useRef(false)
@@ -78,7 +82,7 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
     setFocusLost,
     focusLostReported,
     violationCount,
-  } = useAntiCheatMonitor(isSubmittingRef)
+  } = useAntiCheatMonitor(isSubmittingRef, isSecure)
 
   const {
     answers,
@@ -94,7 +98,7 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
     isQuestionAnswered
   } = useActivitySubmission(activity, questions, focusLostReported, violationCount, isSubmittingRef)
 
-  useMobileQuizLock(startConfirmed && !showResultModal)
+  useMobileQuizLock(startConfirmed && !showResultModal && isSecure)
 
   const handleNextOrSubmit = React.useCallback(async () => {
     if (currentQuestionIndex < questions.length - 1) {
@@ -128,7 +132,7 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
   }
 
   if (!startConfirmed) {
-    return <StartConfirmationModal onStart={() => setStartConfirmed(true)} />
+    return <StartConfirmationModal onStart={() => setStartConfirmed(true)} isSecure={isSecure} />
   }
 
   if (!currentQuestion) return null
@@ -141,16 +145,22 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
     <div 
       className="max-w-4xl mx-auto space-y-4 sm:space-y-6 md:space-y-8 select-none pb-16 sm:pb-0"
       onCopy={(e) => {
-        e.preventDefault()
-        toast.error("Copying quiz content is disabled.")
+        if (isSecure) {
+          e.preventDefault()
+          toast.error("Copying quiz content is disabled.")
+        }
       }}
       onCut={(e) => {
-        e.preventDefault()
-        toast.error("Cutting content is disabled.")
+        if (isSecure) {
+          e.preventDefault()
+          toast.error("Cutting content is disabled.")
+        }
       }}
       onContextMenu={(e) => {
-        e.preventDefault()
-        toast.error("Right-click is disabled during the quiz.")
+        if (isSecure) {
+          e.preventDefault()
+          toast.error("Right-click is disabled during the quiz.")
+        }
       }}
     >
       <ActivityHeader 
@@ -201,6 +211,14 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
 
           {currentQuestion.type === 'ESSAY' && (
             <EssayQuestionViewer 
+              question={currentQuestion}
+              value={typeof answers[currentQuestion.id] === 'string' ? (answers[currentQuestion.id] as string) : ''}
+              onChange={(val) => handleTextChange(currentQuestion.id, val)}
+            />
+          )}
+
+          {currentQuestion.type === 'EXTERNAL_LINK' && (
+            <ExternalLinkQuestionViewer 
               question={currentQuestion}
               value={typeof answers[currentQuestion.id] === 'string' ? (answers[currentQuestion.id] as string) : ''}
               onChange={(val) => handleTextChange(currentQuestion.id, val)}

@@ -1,6 +1,9 @@
 import React from 'react'
 
-export function useAntiCheatMonitor(isSubmittingRef: React.RefObject<boolean>) {
+export function useAntiCheatMonitor(
+  isSubmittingRef: React.RefObject<boolean>,
+  isSecure: boolean = true
+) {
   const [startConfirmed, setStartConfirmed] = React.useState(false)
   const [focusLost, setFocusLost] = React.useState(false)
   const [focusLostReported, setFocusLostReported] = React.useState(false)
@@ -9,7 +12,7 @@ export function useAntiCheatMonitor(isSubmittingRef: React.RefObject<boolean>) {
   const lastViolationTimeRef = React.useRef(0)
 
   const recordViolation = React.useCallback(() => {
-    if (isSubmittingRef.current) return
+    if (isSubmittingRef.current || !isSecure) return
 
     const now = Date.now()
     // Debounce triggers within 1000ms to avoid double-counting blur + visibilitychange
@@ -19,10 +22,10 @@ export function useAntiCheatMonitor(isSubmittingRef: React.RefObject<boolean>) {
     setFocusLost(true)
     setFocusLostReported(true)
     setViolationCount(prev => prev + 1)
-  }, [isSubmittingRef])
+  }, [isSubmittingRef, isSecure])
 
   React.useEffect(() => {
-    if (!startConfirmed) return
+    if (!startConfirmed || !isSecure) return
 
     const handleBlur = () => {
       recordViolation()

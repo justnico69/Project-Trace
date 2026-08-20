@@ -8,7 +8,7 @@ import { useTemplateManager } from './template-manager/hooks/useTemplateManager'
 import { TemplateList } from './template-manager/components/TemplateList'
 import { TemplateEditorDialog } from './template-manager/components/TemplateEditorDialog'
 
-export type QuestionType = 'MCQ' | 'PARSON' | 'DEBUG' | 'ESSAY'
+export type QuestionType = 'MCQ' | 'PARSON' | 'DEBUG' | 'ESSAY' | 'EXTERNAL_LINK'
 
 export interface Question {
   id: string
@@ -33,6 +33,7 @@ export interface Template {
   week?: number | null
   timingMode?: 'none' | 'per_type' | 'per_question'
   typeTimers?: Record<string, number>
+  isSecure?: boolean
   questions?: Question[]
 }
 
@@ -83,6 +84,8 @@ export function TemplateManager({ templates, currentPage = 1, totalPages = 1 }: 
     setTypeTimers,
     category,
     setCategory,
+    isSecure,
+    setIsSecure,
     groupedTemplates,
     openEdit,
     handleSave,
@@ -123,6 +126,8 @@ export function TemplateManager({ templates, currentPage = 1, totalPages = 1 }: 
             setWeek={setWeek}
             category={category}
             setCategory={setCategory}
+            isSecure={isSecure}
+            setIsSecure={setIsSecure}
             description={description}
             setDescription={setDescription}
             flashcard={flashcard}
