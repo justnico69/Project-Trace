@@ -1,8 +1,11 @@
 'use client'
 
-import React from 'react'
+import React, { useMemo } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { BookOpenIcon } from 'lucide-react'
+
+// Calculator
+import { calculateAllStudentGrades } from '@/lib/grade-calculator'
 
 // Hooks
 import { useGradebookSettings } from './gradebook/hooks/useGradebookSettings'
@@ -93,6 +96,19 @@ export function GradebookManager({
     handleOverrideFinalGrade,
     handleUpdateScore
   } = useGradebookRecords(sectionId, initialRecords, initialScores)
+
+  const studentCalculations = useMemo(() => {
+    return calculateAllStudentGrades(
+      students,
+      settings,
+      records,
+      sessions,
+      submissions,
+      columns,
+      scores,
+      deployedActivities
+    )
+  }, [students, settings, records, sessions, submissions, columns, scores, deployedActivities])
 
   const getPassingThreshold = (max: number): number => {
     if (max === 10) return 7

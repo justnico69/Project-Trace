@@ -1,18 +1,24 @@
 import { useMemo } from 'react'
 import { Input } from '@/components/ui/input'
-import { getUSTPGrade } from '@/lib/grade-calculator'
+import {
+  getUSTPGrade,
+  CalculatedStudentGrade,
+  StudentInfo,
+  GradebookRecordData,
+  GradebookColumnData
+} from '@/lib/grade-calculator'
 
 interface GradebookRowProps {
-  student: any
-  calc: any
-  record: any
-  midtermColumns: any[]
-  finalColumns: any[]
+  student: StudentInfo
+  calc: CalculatedStudentGrade
+  record?: GradebookRecordData
+  midtermColumns: GradebookColumnData[]
+  finalColumns: GradebookColumnData[]
   isSaving: boolean
   onUpdateRecord: (studentId: string, field: string, value: number | null) => void
   onUpdateScore: (studentId: string, columnId: string, score: number | null) => void
   onOverrideFinal: (studentId: string, value: string | null) => void
-  onOpenDetails: (studentId: string, type: 'attendance'|'quizzes', period: 'MIDTERM'|'FINAL') => void
+  onOpenDetails: (studentId: string, type: 'attendance' | 'quizzes', period: 'MIDTERM' | 'FINAL') => void
   getDynamicScoreStyle: (score: number | null | undefined, max: number) => string
 }
 
@@ -22,7 +28,7 @@ export function GradebookRow({
   record,
   midtermColumns,
   finalColumns,
-  isSaving,
+  isSaving: _isSaving,
   onUpdateRecord,
   onUpdateScore,
   onOverrideFinal,

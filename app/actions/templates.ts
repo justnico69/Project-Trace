@@ -14,6 +14,7 @@ const createQuizTemplateSchema = z.object({
   timingMode: z.string().optional(),
   typeTimers: z.any().optional(),
   category: z.string().optional().nullable(),
+  isSecure: z.boolean().optional().default(true),
 });
 
 async function createQuizTemplate(
@@ -30,6 +31,7 @@ async function createQuizTemplate(
       typeTimers: input.typeTimers || null,
       questions: input.questions,
       category: input.category || null,
+      isSecure: input.isSecure ?? true,
       instructorId: user.userId,
     },
   });
@@ -68,6 +70,7 @@ async function getQuizTemplates(
       timingMode: true,
       typeTimers: true,
       questions: true,
+      isSecure: true,
       createdAt: true,
       updatedAt: true,
     }
@@ -215,6 +218,7 @@ const updateQuizTemplateSchema = z.object({
   timingMode: z.string().optional(),
   typeTimers: z.any().optional(),
   category: z.string().optional().nullable(),
+  isSecure: z.boolean().optional().default(true),
   questions: z.array(z.any()), // Array of question JSON objects
 });
 
@@ -234,6 +238,7 @@ async function updateQuizTemplate(
       timingMode: input.timingMode || 'none',
       typeTimers: input.typeTimers || null,
       category: input.category || null,
+      isSecure: input.isSecure ?? true,
       questions: input.questions,
     },
   });

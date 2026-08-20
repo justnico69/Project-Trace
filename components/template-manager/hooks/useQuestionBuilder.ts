@@ -69,6 +69,8 @@ export function useQuestionBuilder() {
       specificFields = { buggyCode: '', correctedCode: '', errorOutput: '', errorLine: 1 }
     } else if (type === 'ESSAY') {
       specificFields = { maxScore: 10 }
+    } else if (type === 'EXTERNAL_LINK') {
+      specificFields = { maxScore: 10 }
     }
 
     setQuestions([...questions, { ...baseQ, ...specificFields } as Question])

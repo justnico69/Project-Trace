@@ -120,6 +120,7 @@ model QuizTemplate {
   instructorId String
   questions    Json
   category     String? // e.g. "QUIZ" | "PRELIM" | "MIDTERM" | "FINAL"
+  isSecure     Boolean  @default(true) // If false, disables anti-cheat monitor and fullscreen lock
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

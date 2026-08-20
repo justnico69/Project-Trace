@@ -20,6 +20,7 @@ const PART_LABELS: Record<QuestionType, string> = {
   PARSON: "Parson's Problem",
   DEBUG: 'Debugging',
   ESSAY: 'Essay',
+  EXTERNAL_LINK: 'Document / Link',
 }
 
 interface TemplateEditorDialogProps {
@@ -32,6 +33,8 @@ interface TemplateEditorDialogProps {
   setWeek: (w: number | '') => void
   category: string
   setCategory: (c: string) => void
+  isSecure: boolean
+  setIsSecure: (s: boolean) => void
   description: string
   setDescription: (d: string) => void
   flashcard: string
@@ -69,6 +72,8 @@ export function TemplateEditorDialog({
   setWeek,
   category,
   setCategory,
+  isSecure,
+  setIsSecure,
   description,
   setDescription,
   flashcard,
@@ -95,7 +100,7 @@ export function TemplateEditorDialog({
   onSave,
   isSaving
 }: TemplateEditorDialogProps) {
-  const availablePartsToAdd = (['PARSON', 'DEBUG', 'ESSAY'] as QuestionType[]).filter(p => !enabledParts.includes(p))
+  const availablePartsToAdd = (['PARSON', 'DEBUG', 'ESSAY', 'EXTERNAL_LINK'] as QuestionType[]).filter(p => !enabledParts.includes(p))
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -254,6 +259,28 @@ export function TemplateEditorDialog({
                   ))}
                 </div>
               )}
+            </div>
+
+            {/* Security Settings */}
+            <div className="space-y-4 pt-4 border-t">
+              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Security & Environment</h3>
+              <div className="space-y-3 bg-muted/30 p-4 rounded-xl border">
+                <label className="flex items-start gap-2.5 text-sm cursor-pointer select-none">
+                  <input 
+                    type="checkbox" 
+                    className="size-4 mt-0.5 rounded border-gray-300 text-primary focus:ring-primary" 
+                    checked={isSecure} 
+                    onChange={e => setIsSecure(e.target.checked)} 
+                  />
+                  <div className="space-y-0.5">
+                    <span className="font-medium text-foreground block">Enforce Secure Exam Protocols</span>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      Monitors tab-swapping, fullscreen mode, and disables copy/paste. 
+                      <strong className="block text-amber-600 dark:text-amber-400 mt-1">Uncheck this if students need to leave the browser to use external IDEs or submit Google Doc links.</strong>
+                    </p>
+                  </div>
+                </label>
+              </div>
             </div>
           </div>
         </div>

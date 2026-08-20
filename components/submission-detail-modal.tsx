@@ -15,7 +15,16 @@ import { Card } from '@/components/ui/card'
 import { getSubmissionDetailAction, overrideSubmissionScoreAction } from '@/app/actions/gradebook'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
-import { AlertTriangleIcon, CheckCircleIcon, XCircleIcon, ClockIcon, Edit3Icon, HelpCircleIcon } from 'lucide-react'
+import { 
+  AlertTriangleIcon, 
+  CheckCircleIcon, 
+  XCircleIcon, 
+  ClockIcon, 
+  Edit3Icon, 
+  HelpCircleIcon,
+  ExternalLinkIcon,
+  LinkIcon
+} from 'lucide-react'
 
 interface SubmissionDetailModalProps {
   submissionId: string | null
@@ -31,6 +40,23 @@ function normalizeCodeLines(code: string): string {
     .join('\n')
 }
 
+function formatQuestionTypeBadge(type: string): string {
+  switch (type) {
+    case 'MCQ':
+      return 'Multiple Choice'
+    case 'PARSON':
+      return "Parson's Problem"
+    case 'DEBUG':
+      return 'Debugging'
+    case 'ESSAY':
+      return 'Essay'
+    case 'EXTERNAL_LINK':
+      return 'Document / Link'
+    default:
+      return type
+  }
+}
+
 function ParsonAnswerDisplay({ answer, correctCode }: { answer: any; correctCode?: string }) {
   const studentSeq = Array.isArray(answer)
     ? answer.join('\n')
@@ -42,7 +68,7 @@ function ParsonAnswerDisplay({ answer, correctCode }: { answer: any; correctCode
   const isCorrect = hasSubmitted && normalizeCodeLines(studentSeq) === normalizeCodeLines(correctSeq)
 
   return (
-    <div className="space-y-3 mt-2">
+    <div className="space-y-3 mt-2 min-w-0">
       <div className="flex items-center gap-2">
         {isCorrect ? (
           <Badge className="bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800 shadow-none text-xs font-semibold">
@@ -55,22 +81,22 @@ function ParsonAnswerDisplay({ answer, correctCode }: { answer: any; correctCode
         )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="space-y-1.5">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 min-w-0">
+        <div className="space-y-1.5 min-w-0">
           <span className="text-xs font-semibold text-muted-foreground block">
             Student Code Block Sequence:
           </span>
-          <pre className={`p-3 bg-zinc-900 text-zinc-100 rounded-lg text-xs font-mono overflow-x-auto h-full min-h-[100px] whitespace-pre-wrap border ${
+          <pre className={`p-3 bg-zinc-900 text-zinc-100 rounded-lg text-xs font-mono overflow-x-auto min-w-0 h-full min-h-[100px] whitespace-pre-wrap break-words border ${
             isCorrect ? 'border-emerald-500/40' : 'border-zinc-800'
           }`}>
             {studentSeq || <em className="text-zinc-500 font-sans">No response submitted.</em>}
           </pre>
         </div>
-        <div className="space-y-1.5">
+        <div className="space-y-1.5 min-w-0">
           <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 block">
             Correct Sequence:
           </span>
-          <pre className="p-3 bg-zinc-900 text-zinc-100 border border-emerald-500/50 rounded-lg text-xs font-mono overflow-x-auto h-full min-h-[100px] whitespace-pre-wrap">
+          <pre className="p-3 bg-zinc-900 text-zinc-100 border border-emerald-500/50 rounded-lg text-xs font-mono overflow-x-auto min-w-0 h-full min-h-[100px] whitespace-pre-wrap break-words">
             {correctSeq || <em className="text-zinc-500 font-sans">No solution provided.</em>}
           </pre>
         </div>
@@ -86,7 +112,7 @@ function DebugAnswerDisplay({ answer, correctedCode }: { answer: any; correctedC
   const isCorrect = hasSubmitted && normalizeCodeLines(studentCode) === normalizeCodeLines(expectedCode)
 
   return (
-    <div className="space-y-3 mt-2">
+    <div className="space-y-3 mt-2 min-w-0">
       <div className="flex items-center gap-2">
         {isCorrect ? (
           <Badge className="bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800 shadow-none text-xs font-semibold">
@@ -99,25 +125,66 @@ function DebugAnswerDisplay({ answer, correctedCode }: { answer: any; correctedC
         )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="space-y-1.5">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 min-w-0">
+        <div className="space-y-1.5 min-w-0">
           <span className="text-xs font-semibold text-muted-foreground block">
             Student Code:
           </span>
-          <pre className={`p-3 bg-zinc-900 text-zinc-100 rounded-lg text-xs font-mono overflow-x-auto h-full min-h-[100px] whitespace-pre-wrap border ${
+          <pre className={`p-3 bg-zinc-900 text-zinc-100 rounded-lg text-xs font-mono overflow-x-auto min-w-0 h-full min-h-[100px] whitespace-pre-wrap break-words border ${
             isCorrect ? 'border-emerald-500/40' : 'border-zinc-800'
           }`}>
             {studentCode || <em className="text-zinc-500 font-sans">No code submitted.</em>}
           </pre>
         </div>
-        <div className="space-y-1.5">
+        <div className="space-y-1.5 min-w-0">
           <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 block">
             Corrected Code:
           </span>
-          <pre className="p-3 bg-zinc-900 text-zinc-100 border border-emerald-500/50 rounded-lg text-xs font-mono overflow-x-auto h-full min-h-[100px] whitespace-pre-wrap">
+          <pre className="p-3 bg-zinc-900 text-zinc-100 border border-emerald-500/50 rounded-lg text-xs font-mono overflow-x-auto min-w-0 h-full min-h-[100px] whitespace-pre-wrap break-words">
             {expectedCode || <em className="text-zinc-500 font-sans">No solution provided.</em>}
           </pre>
         </div>
+      </div>
+    </div>
+  )
+}
+
+function ExternalLinkAnswerDisplay({ answer }: { answer: any }) {
+  const url = typeof answer === 'string' ? answer.trim() : ''
+  const isUrl = url.startsWith('http://') || url.startsWith('https://')
+
+  return (
+    <div className="space-y-2 mt-2 min-w-0">
+      <div className="flex items-center gap-2">
+        <Badge className="bg-amber-500/15 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400 border-amber-300 dark:border-amber-800 shadow-none text-xs font-semibold">
+          Manual Review Required
+        </Badge>
+      </div>
+
+      <div className="p-3.5 bg-muted/30 rounded-lg border space-y-2 min-w-0">
+        <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+          <LinkIcon className="size-3.5" /> Submitted Document / Output Link:
+        </span>
+        {url ? (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-background p-3 rounded-md border min-w-0">
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-mono text-foreground break-all select-all leading-relaxed">{url}</p>
+            </div>
+            {isUrl && (
+              <Button
+                variant="default"
+                size="sm"
+                className="h-8 px-3 text-xs gap-1.5 shrink-0 font-medium w-full sm:w-auto"
+                onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}
+              >
+                <ExternalLinkIcon className="size-3.5" />
+                Open Document
+              </Button>
+            )}
+          </div>
+        ) : (
+          <em className="text-xs text-muted-foreground">No document link submitted.</em>
+        )}
       </div>
     </div>
   )
@@ -192,12 +259,12 @@ export function SubmissionDetailModal({ submissionId, onClose }: SubmissionDetai
 
   return (
     <Dialog open={!!submissionId} onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent className="w-[95vw] max-w-5xl max-h-[90vh] overflow-y-auto p-4 sm:p-6">
+      <DialogContent className="w-[96vw] sm:max-w-4xl md:max-w-5xl lg:max-w-5xl xl:max-w-6xl max-h-[90vh] overflow-y-auto overflow-x-hidden p-4 sm:p-6 space-y-6">
         <DialogHeader>
-          <DialogTitle className="text-xl flex items-center justify-between">
+          <DialogTitle className="text-lg sm:text-xl font-bold flex items-center justify-between">
             <span>Student Submission Review</span>
           </DialogTitle>
-          <DialogDescription className="text-xs text-muted-foreground">
+          <DialogDescription className="text-xs sm:text-sm text-muted-foreground">
             Review detailed student answers, essay responses, and override scores.
           </DialogDescription>
         </DialogHeader>
@@ -207,12 +274,12 @@ export function SubmissionDetailModal({ submissionId, onClose }: SubmissionDetai
             Loading student submission answers...
           </div>
         ) : detail ? (
-          <div className="space-y-6 mt-2">
+          <div className="space-y-6 mt-2 min-w-0">
             {/* Top Summary Banner */}
-            <div className="p-4 bg-muted/20 rounded-xl border border-border/40 space-y-3">
+            <div className="p-4 bg-muted/20 rounded-xl border border-border/40 space-y-3 min-w-0">
               <div className="flex flex-wrap justify-between items-start gap-4">
-                <div>
-                  <h3 className="font-bold text-base text-foreground">{detail.studentName}</h3>
+                <div className="min-w-0">
+                  <h3 className="font-bold text-base text-foreground truncate">{detail.studentName}</h3>
                   <p className="text-xs font-mono text-muted-foreground">ID: {detail.universityId}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">Quiz: <strong>{detail.quizTitle}</strong></p>
                 </div>
@@ -247,7 +314,7 @@ export function SubmissionDetailModal({ submissionId, onClose }: SubmissionDetai
               </div>
 
               {/* Security Audit Flag & Conduct Hint */}
-              <div className="pt-2 border-t border-border/40 flex items-center justify-between text-xs">
+              <div className="pt-2 border-t border-border/40 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2">
                   <span className="text-muted-foreground font-medium">Security Audit:</span>
                   {detail.violationCount === 0 ? (
@@ -270,7 +337,7 @@ export function SubmissionDetailModal({ submissionId, onClose }: SubmissionDetai
             </div>
 
             {/* Questions & Answers Breakdown */}
-            <div className="space-y-4">
+            <div className="space-y-4 min-w-0">
               <h4 className="font-semibold text-sm text-foreground flex items-center gap-2">
                 <span>Submitted Answers</span>
                 <span className="text-xs font-normal text-muted-foreground">({detail.questions.length} questions)</span>
@@ -282,17 +349,17 @@ export function SubmissionDetailModal({ submissionId, onClose }: SubmissionDetai
                 const maxScore = q.maxScore || 1
 
                 return (
-                  <div key={q.id || absoluteIdx} className="p-4 space-y-3 bg-card rounded-xl border border-border/40 shadow-2xs">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
+                  <div key={q.id || absoluteIdx} className="p-4 space-y-3 bg-card rounded-xl border border-border/40 shadow-2xs min-w-0">
+                    <div className="flex items-start justify-between gap-3 min-w-0">
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-bold text-xs text-muted-foreground">Q{absoluteIdx + 1}.</span>
-                          <Badge variant="outline" className="text-[10px] uppercase font-mono">
-                            {q.type}
+                          <Badge variant="secondary" className="text-[11px] font-medium bg-muted text-foreground">
+                            {formatQuestionTypeBadge(q.type)}
                           </Badge>
                           <span className="text-xs text-muted-foreground">({maxScore} {maxScore === 1 ? 'pt' : 'pts'})</span>
                         </div>
-                        <p className="font-medium text-sm text-foreground">{q.prompt}</p>
+                        <p className="font-medium text-sm text-foreground break-words">{q.prompt}</p>
                       </div>
                     </div>
 
@@ -338,6 +405,11 @@ export function SubmissionDetailModal({ submissionId, onClose }: SubmissionDetai
                     {/* DEBUG Display */}
                     {q.type === 'DEBUG' && (
                       <DebugAnswerDisplay answer={answer} correctedCode={q.correctedCode} />
+                    )}
+
+                    {/* EXTERNAL_LINK Display */}
+                    {q.type === 'EXTERNAL_LINK' && (
+                      <ExternalLinkAnswerDisplay answer={answer} />
                     )}
                   </div>
                 )

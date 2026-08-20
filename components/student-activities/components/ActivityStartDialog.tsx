@@ -41,17 +41,31 @@ export function ActivityStartDialog({
             </div>
           </div>
 
-          <div className="bg-amber-50/50 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/50 rounded-lg p-4 flex gap-3 items-start">
-            <AlertTriangleIcon className="size-5 text-amber-600 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <h5 className="font-semibold text-amber-900 dark:text-amber-300 text-sm">
-                Secure Session Warning
-              </h5>
-              <p className="text-xs text-amber-800 dark:text-amber-400 leading-normal">
-                This quiz runs in a secure environment. Clicking start will lock your screen into **Fullscreen Mode**. Exiting fullscreen or swapping tabs will lock your exam and flag your submission for review.
-              </p>
+          {selectedActivity.template?.isSecure !== false ? (
+            <div className="bg-amber-50/50 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/50 rounded-lg p-4 flex gap-3 items-start">
+              <AlertTriangleIcon className="size-5 text-amber-600 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <h5 className="font-semibold text-amber-900 dark:text-amber-300 text-sm">
+                  Secure Session Warning
+                </h5>
+                <p className="text-xs text-amber-800 dark:text-amber-400 leading-normal">
+                  This quiz runs in a secure environment. Clicking start will lock your screen into **Fullscreen Mode**. Exiting fullscreen or swapping tabs will lock your exam and flag your submission for review.
+                </p>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/50 rounded-lg p-4 flex gap-3 items-start">
+              <BookOpenIcon className="size-5 text-blue-600 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <h5 className="font-semibold text-blue-900 dark:text-blue-300 text-sm">
+                  Open Assignment Mode
+                </h5>
+                <p className="text-xs text-blue-800 dark:text-blue-400 leading-normal">
+                  This activity is open-ended. Strict anti-cheat monitoring and fullscreen locks are disabled. You may switch tabs to access your online document or external IDE.
+                </p>
+              </div>
+            </div>
+          )}
         </div>
 
         <DialogFooter className="gap-2 sm:gap-0">

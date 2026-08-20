@@ -8,12 +8,14 @@ import { McqQuestionEditor } from './question-editors/McqQuestionEditor'
 import { ParsonsQuestionEditor } from './question-editors/ParsonsQuestionEditor'
 import { DebugQuestionEditor } from './question-editors/DebugQuestionEditor'
 import { EssayQuestionEditor } from './question-editors/EssayQuestionEditor'
+import { ExternalLinkQuestionEditor } from './question-editors/ExternalLinkQuestionEditor'
 
 const PART_LABELS: Record<QuestionType, string> = {
   MCQ: 'Multiple Choice',
   PARSON: "Parson's Problem",
   DEBUG: 'Debugging',
   ESSAY: 'Essay',
+  EXTERNAL_LINK: 'Document / Link',
 }
 
 interface QuestionListEditorProps {
@@ -133,6 +135,9 @@ export function QuestionListEditor({
                 )}
                 {q.type === 'ESSAY' && (
                   <EssayQuestionEditor question={q} onUpdateQuestion={updateQuestion} />
+                )}
+                {q.type === 'EXTERNAL_LINK' && (
+                  <ExternalLinkQuestionEditor question={q} onUpdateQuestion={updateQuestion} />
                 )}
               </div>
             ))}

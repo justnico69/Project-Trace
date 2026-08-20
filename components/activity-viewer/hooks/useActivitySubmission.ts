@@ -34,8 +34,8 @@ export function useActivitySubmission(
     return pLines
   })
 
-  const [answers, setAnswers] = React.useState<Record<string, string | number | string[]>>(() => {
-    const initialAnswers: Record<string, string | number | string[]> = {}
+  const [answers, setAnswers] = React.useState<Record<string, any>>(() => {
+    const initialAnswers: Record<string, any> = {}
     questions.forEach(q => {
       if (q.type === 'DEBUG') {
         initialAnswers[q.id] = q.buggyCode || ''
@@ -150,7 +150,7 @@ export function useActivitySubmission(
     const ans = answers[q.id]
     if (ans === undefined || ans === null || ans === '') return false
     if (q.type === 'MCQ') return typeof ans === 'number'
-    if (q.type === 'ESSAY') return typeof ans === 'string' && ans.trim().length > 0
+    if (q.type === 'ESSAY' || q.type === 'EXTERNAL_LINK') return typeof ans === 'string' && ans.trim().length > 0
     if (q.type === 'DEBUG') return typeof ans === 'string' && ans !== q.buggyCode
     if (q.type === 'PARSON') return Array.isArray(ans) && ans.length > 0
     return true

@@ -7,11 +7,62 @@ import { useIsMobile } from '@/hooks/use-mobile'
 
 interface StartConfirmationModalProps {
   onStart: () => void
+  isSecure?: boolean
 }
 
-export function StartConfirmationModal({ onStart }: StartConfirmationModalProps) {
+export function StartConfirmationModal({ onStart, isSecure = true }: StartConfirmationModalProps) {
   const router = useRouter()
   const isMobile = useIsMobile()
+
+  if (!isSecure) {
+    return (
+      <div className="max-w-xl mx-auto my-4 sm:my-8 md:my-12 border rounded-xl bg-card shadow-lg overflow-hidden select-none">
+        <div className="bg-primary/10 border-b border-primary/20 p-5 sm:p-8 text-center text-foreground space-y-2 sm:space-y-3">
+          <ShieldCheckIcon className="size-12 sm:size-16 mx-auto text-primary" />
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight">Open Assignment Protocol</h2>
+          <p className="text-muted-foreground text-xs sm:text-sm">
+            This activity is open-ended. You may use external IDEs, Google Docs, and web resources.
+          </p>
+        </div>
+        
+        <div className="p-4 sm:p-8 space-y-4 sm:space-y-6">
+          <div className="space-y-3 sm:space-y-4">
+            <h3 className="font-semibold text-base sm:text-lg border-b pb-2">Activity Guidelines:</h3>
+            <ul className="space-y-2.5 sm:space-y-3 text-xs sm:text-sm text-muted-foreground">
+              <li className="flex items-start gap-2.5">
+                <span className="text-emerald-500 font-bold shrink-0 mt-0.5">✓</span>
+                <span><strong>Tab & App Switching Allowed</strong>: You can switch windows to write code, create documents, or take screenshots.</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <span className="text-emerald-500 font-bold shrink-0 mt-0.5">✓</span>
+                <span><strong>Clipboard Enabled</strong>: Pasting links and text into answers is fully allowed.</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <span className="text-emerald-500 font-bold shrink-0 mt-0.5">✓</span>
+                <span><strong>No Fullscreen Lock</strong>: Browser remains in normal windowed mode.</span>
+              </li>
+            </ul>
+          </div>
+
+          <div className="pt-3 border-t flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3">
+            <Button 
+              variant="outline"
+              onClick={() => router.push('/student')}
+              className="w-full sm:w-auto"
+            >
+              Cancel
+            </Button>
+            <Button 
+              className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold flex items-center justify-center gap-1.5 w-full sm:w-auto"
+              onClick={onStart}
+            >
+              <ShieldCheckIcon className="size-4" /> Begin Assignment
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="max-w-xl mx-auto my-4 sm:my-8 md:my-12 border rounded-xl bg-card shadow-lg overflow-hidden select-none">
