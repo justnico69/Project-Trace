@@ -21,6 +21,8 @@ import { MonacoDebugViewer } from './activity-viewer/components/question-viewers
 import { EssayQuestionViewer } from './activity-viewer/components/question-viewers/EssayQuestionViewer'
 import { ExternalLinkQuestionViewer } from './activity-viewer/components/question-viewers/ExternalLinkQuestionViewer'
 
+import { ActivityDraftData } from './activity-viewer/hooks/useActivitySubmission'
+
 export interface Question {
   id: string
   type: 'MCQ' | 'PARSON' | 'DEBUG' | 'ESSAY' | 'EXTERNAL_LINK'
@@ -63,9 +65,10 @@ export interface SectionActivity {
 
 interface ActivityViewerProps {
   activity: SectionActivity
+  initialDraft?: ActivityDraftData | null
 }
 
-export function ActivityViewer({ activity }: ActivityViewerProps) {
+export function ActivityViewer({ activity, initialDraft }: ActivityViewerProps) {
   const template = activity.template
   const questions = template.questions
 
@@ -82,7 +85,7 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
     setFocusLost,
     focusLostReported,
     violationCount,
-  } = useAntiCheatMonitor(isSubmittingRef, isSecure)
+  } = useAntiCheatMonitor(isSubmittingRef, isSecure, initialDraft?.violationCount || 0, activity.id)
 
   const {
     answers,
@@ -96,7 +99,7 @@ export function ActivityViewer({ activity }: ActivityViewerProps) {
     handleEditorMount,
     handleSubmit,
     isQuestionAnswered
-  } = useActivitySubmission(activity, questions, focusLostReported, violationCount, isSubmittingRef)
+  } = useActivitySubmission(activity, questions, focusLostReported, violationCount, isSubmittingRef, initialDraft)
 
   useMobileQuizLock(startConfirmed && !showResultModal && isSecure)
 

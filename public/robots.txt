@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+
+# Prevent indexing of instructor and admin areas
+Disallow: /instructor/
+Disallow: /admin/
+Disallow: /api/
+Disallow: /student/activity/
+
+# Sitemap (Add your domain when you have one)
+# Sitemap: https://trace-portal.edu/sitemap.xml

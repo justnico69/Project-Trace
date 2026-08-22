@@ -1,5 +1,5 @@
 import React from 'react'
-import { submitActivityAction } from '@/app/actions/student'
+import { submitActivityAction, saveActivityDraftAction } from '@/app/actions/student'
 import { toast } from 'sonner'
 import Editor from '@monaco-editor/react'
 import { DragEndEvent } from '@dnd-kit/core'
@@ -15,14 +15,42 @@ function shuffleArray<T>(array: T[]): T[] {
   return newArr
 }
 
+export interface ActivityDraftData {
+  answers?: Record<string, any>
+  parsonLines?: Record<string, { id: string, content: string }[]>
+  violationCount?: number
+}
+
 export function useActivitySubmission(
   activity: SectionActivity,
   questions: Question[],
   focusLostReported: boolean,
   violationCount: number = 0,
-  externalSubmittingRef?: React.RefObject<boolean>
+  externalSubmittingRef?: React.RefObject<boolean>,
+  initialDraft?: ActivityDraftData | null
 ) {
+  const activityId = activity.id
+
   const [parsonLines, setParsonLines] = React.useState<Record<string, { id: string, content: string }[]>>(() => {
+    // 1. Check server draft
+    if (initialDraft?.parsonLines && Object.keys(initialDraft.parsonLines).length > 0) {
+      return initialDraft.parsonLines
+    }
+
+    // 2. Check local fallback
+    if (typeof window !== 'undefined') {
+      try {
+        const local = localStorage.getItem(`trace_parson_${activityId}`)
+        if (local) {
+          const parsed = JSON.parse(local)
+          if (parsed && typeof parsed === 'object') return parsed
+        }
+      } catch {
+        // Ignore JSON parse errors
+      }
+    }
+
+    // 3. Generate initial shuffled lines
     const pLines: Record<string, { id: string, content: string }[]> = {}
     questions.forEach(q => {
       if (q.type === 'PARSON' && q.correctCode) {
@@ -35,6 +63,7 @@ export function useActivitySubmission(
   })
 
   const [answers, setAnswers] = React.useState<Record<string, any>>(() => {
+    // 1. Base defaults for questions
     const initialAnswers: Record<string, any> = {}
     questions.forEach(q => {
       if (q.type === 'DEBUG') {
@@ -43,6 +72,27 @@ export function useActivitySubmission(
         initialAnswers[q.id] = parsonLines[q.id].map(l => l.content)
       }
     })
+
+    // 2. Merge server draft
+    if (initialDraft?.answers && Object.keys(initialDraft.answers).length > 0) {
+      return { ...initialAnswers, ...initialDraft.answers }
+    }
+
+    // 3. Merge local fallback
+    if (typeof window !== 'undefined') {
+      try {
+        const local = localStorage.getItem(`trace_answers_${activityId}`)
+        if (local) {
+          const parsed = JSON.parse(local)
+          if (parsed && typeof parsed === 'object') {
+            return { ...initialAnswers, ...parsed }
+          }
+        }
+      } catch {
+        // Ignore JSON parse errors
+      }
+    }
+
     return initialAnswers
   })
 
@@ -51,6 +101,50 @@ export function useActivitySubmission(
   const isSubmittingRef = externalSubmittingRef || localSubmittingRef
   const [resultScore, setResultScore] = React.useState<number | null>(null)
   const [showResultModal, setShowResultModal] = React.useState(false)
+
+  // Track changes to prevent unnecessary network autosave requests
+  const isDirtyRef = React.useRef(false)
+  const lastSavedPayloadRef = React.useRef<string>('')
+
+  // Client-side quick cache to localStorage whenever answers or parsonLines change
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || showResultModal) return
+    try {
+      localStorage.setItem(`trace_answers_${activityId}`, JSON.stringify(answers))
+      localStorage.setItem(`trace_parson_${activityId}`, JSON.stringify(parsonLines))
+    } catch {
+      // Ignore storage errors
+    }
+  }, [answers, parsonLines, activityId, showResultModal])
+
+  // Server-side debounced Auto-Save (every 3 seconds of idle or change)
+  React.useEffect(() => {
+    if (showResultModal || isSubmittingRef.current) return
+
+    const currentPayload = JSON.stringify({ answers, parsonLines, violationCount })
+    if (currentPayload === lastSavedPayloadRef.current) return
+
+    isDirtyRef.current = true
+
+    const timeoutId = setTimeout(async () => {
+      if (!isDirtyRef.current || isSubmittingRef.current || showResultModal) return
+
+      try {
+        await saveActivityDraftAction({
+          activityId,
+          answers,
+          parsonLines,
+          violationCount,
+        })
+        lastSavedPayloadRef.current = currentPayload
+        isDirtyRef.current = false
+      } catch (err) {
+        console.error('Failed to auto-save activity draft:', err)
+      }
+    }, 3000)
+
+    return () => clearTimeout(timeoutId)
+  }, [answers, parsonLines, violationCount, activityId, showResultModal, isSubmittingRef])
 
   function handleMCQChange(qId: string, optIndex: number) {
     setAnswers(prev => ({ ...prev, [qId]: optIndex }))
@@ -137,6 +231,17 @@ export function useActivitySubmission(
     })
 
     if (res.success) {
+      // Clear client storage caches upon successful submission
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.removeItem(`trace_answers_${activityId}`)
+          localStorage.removeItem(`trace_parson_${activityId}`)
+          localStorage.removeItem(`trace_violations_${activityId}`)
+        } catch {
+          // Ignore storage errors
+        }
+      }
+
       setResultScore(res.data.score)
       setShowResultModal(true)
     } else {
@@ -172,3 +277,4 @@ export function useActivitySubmission(
     isQuestionAnswered
   }
 }
+

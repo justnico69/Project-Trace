@@ -1,5 +1,6 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { createSafeAction, ActionError } from '@/lib/safe-action';
 import { prisma } from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
@@ -816,12 +817,14 @@ async function getActivityScoresForCopy(
     const universityId = user?.universityId || rId;
 
     let earnedPoints = 0;
+    let hasSubmitted = false;
     if (user && submissionMap.has(user.id)) {
+      hasSubmitted = true;
       const percentScore = submissionMap.get(user.id)!;
       earnedPoints = Math.max(0, Math.round((percentScore / 100) * totalMaxScore));
     }
 
-    return { universityId, name, earnedPoints };
+    return { universityId, name, earnedPoints, hasSubmitted };
   });
 
   // 6. Sort alphabetically by name
@@ -1475,3 +1478,66 @@ export const deleteResourceAction = createSafeAction(
   ['INSTRUCTOR', 'SUPER_ADMIN'],
   deleteResource,
 );
+
+// ---------------------------------------------------------------------------
+// 21. resetSubmissionAction (Reset student quiz attempt)
+// ---------------------------------------------------------------------------
+const resetSubmissionSchema = z.object({
+  submissionId: z.string().uuid(),
+});
+
+async function resetSubmission(input: z.infer<typeof resetSubmissionSchema>, user: any) {
+  const submission = await prisma.submission.findUnique({
+    where: { id: input.submissionId },
+    include: {
+      activity: {
+        select: {
+          id: true,
+          sectionId: true,
+        },
+      },
+      user: {
+        select: {
+          id: true,
+          name: true,
+          universityId: true,
+        },
+      },
+    },
+  });
+
+  if (!submission) {
+    throw new ActionError('Submission not found.');
+  }
+
+  await requireSectionOwnership(submission.activity.sectionId, user);
+
+  await prisma.$transaction(async (tx) => {
+    // 1. Delete submission
+    await tx.submission.delete({
+      where: { id: input.submissionId },
+    });
+
+    // 2. Delete any lingering draft for this user & activity
+    await tx.submissionDraft.deleteMany({
+      where: {
+        userId: submission.userId,
+        activityId: submission.activityId,
+      },
+    });
+  });
+
+  revalidatePath(`/instructor/sections/${submission.activity.sectionId}`);
+  return {
+    success: true,
+    studentName: submission.user.name,
+    universityId: submission.user.universityId,
+  };
+}
+
+export const resetSubmissionAction = createSafeAction(
+  resetSubmissionSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  resetSubmission,
+);
+

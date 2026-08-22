@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
 import { getSubmissionDetailAction, overrideSubmissionScoreAction } from '@/app/actions/gradebook'
+import { resetSubmissionAction } from '@/app/actions/instructor'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { 
@@ -23,12 +24,14 @@ import {
   Edit3Icon, 
   HelpCircleIcon,
   ExternalLinkIcon,
-  LinkIcon
+  LinkIcon,
+  RotateCcwIcon
 } from 'lucide-react'
 
 interface SubmissionDetailModalProps {
   submissionId: string | null
   onClose: () => void
+  onReset?: () => void
 }
 
 function normalizeCodeLines(code: string): string {
@@ -190,22 +193,26 @@ function ExternalLinkAnswerDisplay({ answer }: { answer: any }) {
   )
 }
 
-export function SubmissionDetailModal({ submissionId, onClose }: SubmissionDetailModalProps) {
+export function SubmissionDetailModal({ submissionId, onClose, onReset }: SubmissionDetailModalProps) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [detail, setDetail] = useState<any>(null)
   const [rawPoints, setRawPoints] = useState<string>('')
   const [isSaving, setIsSaving] = useState(false)
+  const [isResetting, setIsResetting] = useState(false)
+  const [showResetConfirm, setShowResetConfirm] = useState(false)
   const [currentPage, setCurrentPage] = useState(0)
   const questionsPerPage = 5
 
   useEffect(() => {
     if (!submissionId) {
       setDetail(null)
+      setShowResetConfirm(false)
       return
     }
 
     setCurrentPage(0)
+    setShowResetConfirm(false)
 
     async function loadData() {
       setLoading(true)
@@ -254,6 +261,23 @@ export function SubmissionDetailModal({ submissionId, onClose }: SubmissionDetai
     }
   }
 
+  async function handleResetSubmission() {
+    if (!detail) return
+    setIsResetting(true)
+    const res = await resetSubmissionAction({ submissionId: detail.submissionId })
+    setIsResetting(false)
+    setShowResetConfirm(false)
+
+    if (res.success) {
+      toast.success(`Submission for ${res.data.studentName} has been reset. The student can now retake this activity.`)
+      onReset?.()
+      onClose()
+      router.refresh()
+    } else {
+      toast.error(res.error || 'Failed to reset submission')
+    }
+  }
+
   const totalPages = detail ? Math.ceil((detail.questions?.length || 0) / questionsPerPage) : 0
   const currentQuestions = detail ? detail.questions?.slice(currentPage * questionsPerPage, (currentPage + 1) * questionsPerPage) : []
 
@@ -284,32 +308,83 @@ export function SubmissionDetailModal({ submissionId, onClose }: SubmissionDetai
                   <p className="text-xs text-muted-foreground mt-0.5">Quiz: <strong>{detail.quizTitle}</strong></p>
                 </div>
 
-                {/* Score Override Card */}
-                <div className="bg-muted/40 p-3 rounded-lg space-y-1.5 min-w-[220px]">
-                  <div className="text-xs font-semibold text-foreground flex items-center justify-between">
-                    <span>Final Raw Score</span>
-                    <span className="text-[11px] text-muted-foreground">({Math.round(detail.score)}%)</span>
+                {/* Score Override & Reset Card */}
+                <div className="flex flex-col gap-2 min-w-[240px]">
+                  <div className="bg-muted/40 p-3 rounded-lg space-y-1.5">
+                    <div className="text-xs font-semibold text-foreground flex items-center justify-between">
+                      <span>Final Raw Score</span>
+                      <span className="text-[11px] text-muted-foreground">({Math.round(detail.score)}%)</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="number"
+                        min={0}
+                        max={detail.totalMaxScore}
+                        step={0.5}
+                        value={rawPoints}
+                        onChange={(e) => setRawPoints(e.target.value)}
+                        className="h-8 w-20 text-xs font-bold"
+                      />
+                      <span className="text-xs text-muted-foreground font-semibold">/ {detail.totalMaxScore} pts</span>
+                      <Button
+                        size="sm"
+                        className="h-8 px-3 text-xs ml-auto"
+                        onClick={handleSaveScore}
+                        disabled={isSaving}
+                      >
+                        {isSaving ? 'Saving...' : 'Save'}
+                      </Button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      type="number"
-                      min={0}
-                      max={detail.totalMaxScore}
-                      step={0.5}
-                      value={rawPoints}
-                      onChange={(e) => setRawPoints(e.target.value)}
-                      className="h-8 w-20 text-xs font-bold"
-                    />
-                    <span className="text-xs text-muted-foreground font-semibold">/ {detail.totalMaxScore} pts</span>
+
+                  {/* Reset Attempt Section */}
+                  {showResetConfirm ? (
+                    <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg space-y-2 text-xs">
+                      <p className="font-semibold text-red-600 dark:text-red-400">
+                        Reset {detail.studentName}&apos;s submission?
+                      </p>
+                      <p className="text-[11px] text-muted-foreground leading-tight">
+                        This permanently removes this submission record and allows the student to re-take or re-submit their activity.
+                      </p>
+                      <div className="flex items-center justify-end gap-2 pt-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 px-2.5 text-xs"
+                          onClick={() => setShowResetConfirm(false)}
+                          disabled={isResetting}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          className="h-7 px-2.5 text-xs gap-1"
+                          onClick={handleResetSubmission}
+                          disabled={isResetting}
+                        >
+                          {isResetting ? (
+                            'Resetting...'
+                          ) : (
+                            <>
+                              <RotateCcwIcon className="size-3" />
+                              Confirm Reset
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
                     <Button
+                      variant="outline"
                       size="sm"
-                      className="h-8 px-3 text-xs ml-auto"
-                      onClick={handleSaveScore}
-                      disabled={isSaving}
+                      className="h-8 text-xs text-red-600 dark:text-red-400 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30 border-red-200 dark:border-red-900/50 gap-1.5 justify-center w-full"
+                      onClick={() => setShowResetConfirm(true)}
                     >
-                      {isSaving ? 'Saving...' : 'Save'}
+                      <RotateCcwIcon className="size-3.5" />
+                      Reset Student Attempt
                     </Button>
-                  </div>
+                  )}
                 </div>
               </div>
 

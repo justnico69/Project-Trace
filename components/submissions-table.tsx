@@ -31,9 +31,10 @@ interface Submission {
 
 interface SubmissionsTableProps {
   submissions: Submission[]
+  onSubmissionReset?: () => void
 }
 
-export function SubmissionsTable({ submissions }: SubmissionsTableProps) {
+export function SubmissionsTable({ submissions, onSubmissionReset }: SubmissionsTableProps) {
   const router = useRouter()
   const [selectedSubmissionId, setSelectedSubmissionId] = useState<string | null>(null)
 
@@ -150,6 +151,7 @@ export function SubmissionsTable({ submissions }: SubmissionsTableProps) {
       <SubmissionDetailModal
         submissionId={selectedSubmissionId}
         onClose={() => setSelectedSubmissionId(null)}
+        onReset={onSubmissionReset}
       />
     </>
   )

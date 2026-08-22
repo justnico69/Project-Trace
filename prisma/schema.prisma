@@ -30,6 +30,7 @@ model User {
   updatedAt       DateTime  @updatedAt
 
   submissions      Submission[]
+  submissionDrafts SubmissionDraft[]
   sections         Section[]         @relation("InstructorSections")
   templates        QuizTemplate[]
   attendances      Attendance[]
@@ -162,6 +163,7 @@ model SectionActivity {
   template        QuizTemplate     @relation(fields: [templateId], references: [id], onDelete: Cascade)
   gradebookColumn GradebookColumn? @relation(fields: [gradebookColumnId], references: [id], onDelete: SetNull)
   submissions     Submission[]
+  drafts          SubmissionDraft[]
 
   @@index([sectionId])
   @@index([templateId])
@@ -182,6 +184,24 @@ model Submission {
 
   @@unique([userId, activityId])
   @@index([activityId])
+}
+
+model SubmissionDraft {
+  id             String   @id @default(uuid())
+  userId         String
+  activityId     String
+  answers        Json
+  parsonLines    Json?
+  violationCount Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activity SectionActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, activityId])
+  @@index([activityId])
+  @@index([userId])
 }
 
 model PendingRegistration {
