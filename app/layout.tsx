@@ -15,8 +15,17 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Project TRACE",
-  description: "AI-Resistant Programming Assessment Portal",
+  title: {
+    template: "%s | Project TRACE",
+    default: "Project TRACE - AI-Resistant Programming Assessment Portal",
+  },
+  description: "Secure, real-time programming assessment portal for educators and students. Features anti-cheat monitoring and live execution.",
+  keywords: ["programming", "assessment", "education", "coding", "LMS", "anti-cheat"],
+  authors: [{ name: "Project TRACE Team" }],
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export default function RootLayout({

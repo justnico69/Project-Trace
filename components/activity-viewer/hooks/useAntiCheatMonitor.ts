@@ -2,12 +2,27 @@ import React from 'react'
 
 export function useAntiCheatMonitor(
   isSubmittingRef: React.RefObject<boolean>,
-  isSecure: boolean = true
+  isSecure: boolean = true,
+  initialViolationCount: number = 0,
+  activityId?: string
 ) {
   const [startConfirmed, setStartConfirmed] = React.useState(false)
   const [focusLost, setFocusLost] = React.useState(false)
-  const [focusLostReported, setFocusLostReported] = React.useState(false)
-  const [violationCount, setViolationCount] = React.useState(0)
+  const [focusLostReported, setFocusLostReported] = React.useState(() => initialViolationCount > 0)
+  const [violationCount, setViolationCount] = React.useState(() => {
+    if (typeof window !== 'undefined' && activityId) {
+      try {
+        const local = localStorage.getItem(`trace_violations_${activityId}`)
+        if (local !== null) {
+          const parsed = parseInt(local, 10)
+          if (!isNaN(parsed)) return Math.max(parsed, initialViolationCount)
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    return initialViolationCount
+  })
 
   const lastViolationTimeRef = React.useRef(0)
 
@@ -21,8 +36,18 @@ export function useAntiCheatMonitor(
 
     setFocusLost(true)
     setFocusLostReported(true)
-    setViolationCount(prev => prev + 1)
-  }, [isSubmittingRef, isSecure])
+    setViolationCount(prev => {
+      const next = prev + 1
+      if (typeof window !== 'undefined' && activityId) {
+        try {
+          localStorage.setItem(`trace_violations_${activityId}`, next.toString())
+        } catch {
+          // Ignore storage errors
+        }
+      }
+      return next
+    })
+  }, [isSubmittingRef, isSecure, activityId])
 
   React.useEffect(() => {
     if (!startConfirmed || !isSecure) return
@@ -52,7 +77,7 @@ export function useAntiCheatMonitor(
       document.removeEventListener('visibilitychange', handleVisibilityChange)
       document.removeEventListener('fullscreenchange', handleFullscreenChange)
     }
-  }, [startConfirmed, recordViolation])
+  }, [startConfirmed, isSecure, recordViolation])
 
   return {
     startConfirmed,

@@ -138,32 +138,27 @@ export function SectionDashboard({
   const [isCopyingScores, setIsCopyingScores] = React.useState(false)
   const [copiedScores, setCopiedScores] = React.useState(false)
 
+  const fetchSubmissions = React.useCallback(async () => {
+    if (!viewSubmissionsActivityId) return
+    setIsLoadingSubmissions(true)
+    const res = await getSubmissionsAction({ 
+      activityId: viewSubmissionsActivityId || undefined,
+      page: submissionsPage, 
+      pageSize: 15
+    })
+    if (res.success && res.data) {
+      setSubmissionsData((res.data as any).data)
+      setSubmissionsTotalPages((res.data as any).totalPages)
+    } else {
+      toast.error((res as any).error || 'Failed to load submissions')
+    }
+    setIsLoadingSubmissions(false)
+  }, [viewSubmissionsActivityId, submissionsPage])
+
   // Fetch submissions when dialog opens or page changes
   React.useEffect(() => {
-    if (!viewSubmissionsActivityId) return
-    let active = true
-
-    async function load() {
-      setIsLoadingSubmissions(true)
-      const res = await getSubmissionsAction({ 
-        activityId: viewSubmissionsActivityId || undefined,
-        page: submissionsPage, 
-        pageSize: 15
-      })
-      if (active) {
-        if (res.success && res.data) {
-          setSubmissionsData((res.data as any).data)
-          setSubmissionsTotalPages((res.data as any).totalPages)
-        } else {
-          toast.error((res as any).error || 'Failed to load submissions')
-        }
-        setIsLoadingSubmissions(false)
-      }
-    }
-    
-    load()
-    return () => { active = false }
-  }, [viewSubmissionsActivityId, submissionsPage])
+    fetchSubmissions()
+  }, [fetchSubmissions])
   // Upload Roster state
   interface ParsedStudentEntry {
     studentId: string
@@ -517,7 +512,7 @@ export function SectionDashboard({
     }
   }
 
-  // Copy scores for pasting into external class record spreadsheets
+  // Copy scores for pasting into external class record spreadsheets or docs
   async function handleCopyScores() {
     if (!viewSubmissionsActivityId) return
     setIsCopyingScores(true)
@@ -530,12 +525,22 @@ export function SectionDashboard({
 
       if (res.success && res.data) {
         const data = res.data as any
-        // Generate newline-separated scores (just the numbers, alphabetical order)
+        
+        // Plain text for Google Sheets / Excel
         const scoresText = data.students.map((s: any) => s.earnedPoints).join('\n')
-        await navigator.clipboard.writeText(scoresText)
+        
+        // HTML table format for Google Docs table pasting
+        const scoresHtml = `<table>${data.students.map((s: any) => `<tr><td>${s.earnedPoints}</td></tr>`).join('')}</table>`
+
+        const clipboardItem = new ClipboardItem({
+          'text/plain': new Blob([scoresText], { type: 'text/plain' }),
+          'text/html': new Blob([scoresHtml], { type: 'text/html' })
+        })
+
+        await navigator.clipboard.write([clipboardItem])
+        
         setCopiedScores(true)
         toast.success(`Copied ${data.totalStudents} scores to clipboard (${data.submittedCount} submitted, ${data.totalStudents - data.submittedCount} = 0)`)
-        // Reset the "copied" indicator after 3 seconds
         setTimeout(() => setCopiedScores(false), 3000)
       } else {
         toast.error((res as any).error || 'Failed to load scores')
@@ -544,6 +549,50 @@ export function SectionDashboard({
       toast.error(err.message || 'An unexpected error occurred while copying scores.')
     } finally {
       setIsCopyingScores(false)
+    }
+  }
+
+  const [isCopyingAttendance, setIsCopyingAttendance] = React.useState(false)
+  const [copiedAttendance, setCopiedAttendance] = React.useState(false)
+
+  // Copy attendance (checks/crosses) for pasting into external class record spreadsheets or docs
+  async function handleCopyAttendance() {
+    if (!viewSubmissionsActivityId) return
+    setIsCopyingAttendance(true)
+    setCopiedAttendance(false)
+    try {
+      const res = await getActivityScoresForCopyAction({
+        activityId: viewSubmissionsActivityId,
+        sectionId: section.id,
+      })
+
+      if (res.success && res.data) {
+        const data = res.data as any
+        
+        // Plain text for Google Sheets / Excel
+        const attendanceText = data.students.map((s: any) => s.hasSubmitted ? '✔' : '✘').join('\n')
+        
+        // HTML table format for Google Docs table pasting
+        const attendanceHtml = `<table>${data.students.map((s: any) => `<tr><td>${s.hasSubmitted ? '✔' : '✘'}</td></tr>`).join('')}</table>`
+
+        // Write both formats to the clipboard
+        const clipboardItem = new ClipboardItem({
+          'text/plain': new Blob([attendanceText], { type: 'text/plain' }),
+          'text/html': new Blob([attendanceHtml], { type: 'text/html' })
+        })
+        
+        await navigator.clipboard.write([clipboardItem])
+        
+        setCopiedAttendance(true)
+        toast.success(`Copied ${data.totalStudents} attendance checks to clipboard`)
+        setTimeout(() => setCopiedAttendance(false), 3000)
+      } else {
+        toast.error((res as any).error || 'Failed to load attendance')
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'An unexpected error occurred while copying attendance.')
+    } finally {
+      setIsCopyingAttendance(false)
     }
   }
 
@@ -1230,25 +1279,46 @@ export function SectionDashboard({
                   Review all student scores and warnings for this deployment.
                 </DialogDescription>
               </div>
-              <Button
-                variant={copiedScores ? "default" : "outline"}
-                size="sm"
-                className={`shrink-0 gap-2 h-9 text-xs sm:text-sm transition-all ${
-                  copiedScores 
-                    ? 'bg-green-600 hover:bg-green-700 text-white border-green-600' 
-                    : ''
-                }`}
-                onClick={handleCopyScores}
-                disabled={isCopyingScores}
-              >
-                {isCopyingScores ? (
-                  <>Copying...</>
-                ) : copiedScores ? (
-                  <><CopyCheckIcon className="size-4" /> Copied!</>
-                ) : (
-                  <><ClipboardCopyIcon className="size-4" /> Copy Scores</>
-                )}
-              </Button>
+              <div className="flex gap-2">
+                <Button
+                  variant={copiedAttendance ? "default" : "outline"}
+                  size="sm"
+                  className={`shrink-0 gap-2 h-9 text-xs sm:text-sm transition-all ${
+                    copiedAttendance 
+                      ? 'bg-blue-600 hover:bg-blue-700 text-white border-blue-600' 
+                      : ''
+                  }`}
+                  onClick={handleCopyAttendance}
+                  disabled={isCopyingAttendance}
+                >
+                  {isCopyingAttendance ? (
+                    <>Copying...</>
+                  ) : copiedAttendance ? (
+                    <><CopyCheckIcon className="size-4" /> Copied!</>
+                  ) : (
+                    <><ClipboardCopyIcon className="size-4" /> Copy Attendance</>
+                  )}
+                </Button>
+                <Button
+                  variant={copiedScores ? "default" : "outline"}
+                  size="sm"
+                  className={`shrink-0 gap-2 h-9 text-xs sm:text-sm transition-all ${
+                    copiedScores 
+                      ? 'bg-green-600 hover:bg-green-700 text-white border-green-600' 
+                      : ''
+                  }`}
+                  onClick={handleCopyScores}
+                  disabled={isCopyingScores}
+                >
+                  {isCopyingScores ? (
+                    <>Copying...</>
+                  ) : copiedScores ? (
+                    <><CopyCheckIcon className="size-4" /> Copied!</>
+                  ) : (
+                    <><ClipboardCopyIcon className="size-4" /> Copy Scores</>
+                  )}
+                </Button>
+              </div>
             </div>
           </DialogHeader>
           <div className="flex-1 overflow-auto py-4">
@@ -1256,7 +1326,7 @@ export function SectionDashboard({
               <p className="text-muted-foreground text-center py-8">Loading submissions...</p>
             ) : (
               <>
-                <SubmissionsTable submissions={submissionsData} />
+                <SubmissionsTable submissions={submissionsData} onSubmissionReset={fetchSubmissions} />
                 
                 {submissionsTotalPages > 1 && (
                   <div className="pt-4">

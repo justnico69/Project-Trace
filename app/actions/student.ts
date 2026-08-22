@@ -2,6 +2,7 @@
 
 import { createSafeAction } from '@/lib/safe-action';
 import { prisma } from '@/lib/prisma';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { ActionError } from '@/lib/safe-action';
 import { requireStudentAccessToActivity } from '@/lib/auth/ownership';
@@ -365,6 +366,14 @@ async function submitActivity(input: z.infer<typeof submitActivitySchema>, user:
       console.error('Error auto-marking quiz attendance:', err);
     }
 
+    // Clean up any in-progress draft for this activity
+    await tx.submissionDraft.deleteMany({
+      where: {
+        userId: user.userId,
+        activityId: input.activityId,
+      },
+    });
+
     return newSubmission;
   });
 
@@ -379,6 +388,76 @@ export const submitActivityAction = createSafeAction(
   ['STUDENT'],
   submitActivity,
 );
+
+// ---------------------------------------------------------------------------
+// saveActivityDraftAction (Auto-save in-progress answers & violations)
+// ---------------------------------------------------------------------------
+const saveActivityDraftSchema = z.object({
+  activityId: z.string().min(1),
+  answers: z.record(z.string(), z.any()),
+  parsonLines: z.record(z.string(), z.any()).optional(),
+  violationCount: z.number().min(0).max(100).default(0),
+});
+
+async function saveActivityDraft(input: z.infer<typeof saveActivityDraftSchema>, user: any) {
+  // 1. Guard against payload abuse
+  const rawSize = JSON.stringify(input.answers).length + (input.parsonLines ? JSON.stringify(input.parsonLines).length : 0);
+  if (rawSize > 100_000) {
+    throw new ActionError('Draft payload size exceeds allowable limit.');
+  }
+
+  // 2. Verify student access
+  await requireStudentAccessToActivity(input.activityId, user);
+
+  // 3. Reject if already submitted
+  const existingSubmission = await prisma.submission.findUnique({
+    where: {
+      userId_activityId: {
+        userId: user.userId,
+        activityId: input.activityId,
+      },
+    },
+    select: { id: true },
+  });
+
+  if (existingSubmission) {
+    throw new ActionError('Activity has already been submitted.');
+  }
+
+  // 4. Upsert draft atomically
+  const draft = await prisma.submissionDraft.upsert({
+    where: {
+      userId_activityId: {
+        userId: user.userId,
+        activityId: input.activityId,
+      },
+    },
+    create: {
+      userId: user.userId,
+      activityId: input.activityId,
+      answers: input.answers,
+      parsonLines: input.parsonLines ? input.parsonLines : Prisma.DbNull,
+      violationCount: input.violationCount,
+    },
+    update: {
+      answers: input.answers,
+      parsonLines: input.parsonLines ? input.parsonLines : Prisma.DbNull,
+      violationCount: input.violationCount,
+    },
+    select: {
+      updatedAt: true,
+    },
+  });
+
+  return { success: true, savedAt: draft.updatedAt };
+}
+
+export const saveActivityDraftAction = createSafeAction(
+  saveActivityDraftSchema,
+  ['STUDENT'],
+  saveActivityDraft,
+);
+
 
 // ---------------------------------------------------------------------------
 // getActiveStudentSessionsAction
