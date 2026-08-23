@@ -2,6 +2,7 @@ import React from 'react'
 
 export function useStudentActivitiesGrid(activities: any[]) {
   const [selectedActivity, setSelectedActivity] = React.useState<any | null>(null)
+  const [reviewActivityId, setReviewActivityId] = React.useState<string | null>(null)
 
   const groupedActivities = React.useMemo(() => {
     const grouped = activities.reduce((acc, activity) => {
@@ -35,6 +36,8 @@ export function useStudentActivitiesGrid(activities: any[]) {
   return {
     selectedActivity,
     setSelectedActivity,
+    reviewActivityId,
+    setReviewActivityId,
     sortedGroups: groupedActivities,
   }
 }

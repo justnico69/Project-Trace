@@ -1,14 +1,15 @@
 import React from 'react'
 import { Button } from '@/components/ui/button'
-import { CheckCircleIcon, CalendarIcon, AlertTriangleIcon } from 'lucide-react'
+import { CheckCircleIcon, CalendarIcon, AlertTriangleIcon, FileTextIcon } from 'lucide-react'
 import { format, isBefore, isAfter } from 'date-fns'
 
 interface ActivityCardItemProps {
   activity: any
   onStart: (activity: any) => void
+  onReview?: (activity: any) => void
 }
 
-export function ActivityCardItem({ activity, onStart }: ActivityCardItemProps) {
+export function ActivityCardItem({ activity, onStart, onReview }: ActivityCardItemProps) {
   const hasSubmitted = activity.submissions && activity.submissions.length > 0
   const submission = hasSubmitted ? activity.submissions[0] : null
   const score = submission ? submission.score : null
@@ -75,21 +76,35 @@ export function ActivityCardItem({ activity, onStart }: ActivityCardItemProps) {
       
       <div className="mt-auto pt-3 flex justify-between items-center gap-2">
         {hasSubmitted ? (
-          needsReview ? (
-            <div className="flex items-center gap-1.5 font-semibold text-xs text-amber-600 dark:text-amber-400" title="Review needed due to 3 or more focus exits">
-              <AlertTriangleIcon className="size-3.5" />
-              <span>Under Review ({violationCount} Exits)</span>
-            </div>
-          ) : (
-            <div className="flex items-center gap-1.5 font-semibold text-xs text-emerald-600 dark:text-emerald-400">
-              <span>Score: {rawScore} / {totalMaxScore}</span>
-              {violationCount > 0 && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 font-normal">
-                  {violationCount} Exit{violationCount > 1 ? 's' : ''} (Warned)
-                </span>
-              )}
-            </div>
-          )
+          <div className="flex items-center justify-between gap-2 w-full">
+            {needsReview ? (
+              <div className="flex items-center gap-1.5 font-semibold text-xs text-amber-600 dark:text-amber-400" title="Review needed due to 3 or more focus exits">
+                <AlertTriangleIcon className="size-3.5 shrink-0" />
+                <span className="truncate">Under Review ({violationCount} Exits)</span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 font-semibold text-xs text-emerald-600 dark:text-emerald-400">
+                <span>Score: {rawScore} / {totalMaxScore}</span>
+                {violationCount > 0 && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 font-normal shrink-0">
+                    {violationCount} Exit{violationCount > 1 ? 's' : ''} (Warned)
+                  </span>
+                )}
+              </div>
+            )}
+
+            {onReview && (
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="h-8 text-xs px-2.5 shrink-0 hover:bg-muted/80 gap-1.5 border-border/70"
+                onClick={() => onReview(activity)}
+              >
+                <FileTextIcon className="size-3.5 text-muted-foreground" />
+                <span>Review</span>
+              </Button>
+            )}
+          </div>
         ) : (
           <div className={`flex items-center text-xs font-medium ${isLocked ? 'text-muted-foreground/70' : 'text-blue-600 dark:text-blue-400'}`}>
             <CalendarIcon className="size-3.5 mr-1.5 shrink-0" /> 

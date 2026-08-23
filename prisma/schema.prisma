@@ -156,6 +156,7 @@ model SectionActivity {
   scheduledCloseAt  DateTime?
   latePenalty               Float     @default(0) // Percentage penalty (e.g. 10.5 for 10.5%)
   dueDate                   DateTime?
+  isFeedbackPublished       Boolean   @default(false) // Manual override to release detailed submission feedback
   gradebookColumnId         String?
   createdAt                 DateTime  @default(now())
 

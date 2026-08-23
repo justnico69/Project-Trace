@@ -5,3 +5,4 @@ if (!process.env.JWT_SECRET) {
 import './rate-limit.test';
 import './jwt.test';
 import './observability.test';
+import './grading.test';

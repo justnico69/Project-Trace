@@ -7,11 +7,13 @@ interface ActivityGroupSectionProps {
     activities: any[]
   }
   onStartActivity: (activity: any) => void
+  onReviewActivity?: (activity: any) => void
 }
 
 export function ActivityGroupSection({
   group,
-  onStartActivity
+  onStartActivity,
+  onReviewActivity,
 }: ActivityGroupSectionProps) {
   return (
     <div className="space-y-4">
@@ -24,6 +26,7 @@ export function ActivityGroupSection({
             key={activity.id}
             activity={activity}
             onStart={onStartActivity}
+            onReview={onReviewActivity}
           />
         ))}
       </div>

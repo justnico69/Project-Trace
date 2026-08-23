@@ -259,6 +259,7 @@ const updateSectionActivityScheduleSchema = z.object({
   scheduledOpenAt: z.string().nullable().optional(),
   scheduledCloseAt: z.string().nullable().optional(),
   latePenalty: z.number().min(0).max(100).optional(),
+  isFeedbackPublished: z.boolean().optional(),
 });
 
 async function updateSectionActivitySchedule(
@@ -275,6 +276,7 @@ async function updateSectionActivitySchedule(
       scheduledOpenAt: input.scheduledOpenAt ? new Date(input.scheduledOpenAt) : null,
       scheduledCloseAt: input.scheduledCloseAt ? new Date(input.scheduledCloseAt) : null,
       latePenalty: input.latePenalty || 0,
+      ...(input.isFeedbackPublished !== undefined ? { isFeedbackPublished: input.isFeedbackPublished } : {}),
     },
   });
   return activity;
