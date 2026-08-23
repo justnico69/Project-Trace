@@ -529,18 +529,10 @@ export function SectionDashboard({
       if (res.success && res.data) {
         const data = res.data as any
         
-        // Plain text for Google Sheets / Excel
-        const scoresText = data.students.map((s: any) => s.earnedPoints).join('\n')
-        
-        // HTML table format for Google Docs table pasting (with borders to prevent them from disappearing)
-        const scoresHtml = `<table style="border-collapse: collapse;">${data.students.map((s: any) => `<tr><td style="border: 1px solid #000000;">${s.earnedPoints}</td></tr>`).join('')}</table>`
+        // Plain text with CRLF for Google Sheets / Excel (ensures destination font size & cell styles are preserved)
+        const scoresText = data.students.map((s: any) => s.earnedPoints).join('\r\n')
 
-        const clipboardItem = new ClipboardItem({
-          'text/plain': new Blob([scoresText], { type: 'text/plain' }),
-          'text/html': new Blob([scoresHtml], { type: 'text/html' })
-        })
-
-        await navigator.clipboard.write([clipboardItem])
+        await navigator.clipboard.writeText(scoresText)
         
         setCopiedScores(true)
         toast.success(`Copied ${data.totalStudents} scores to clipboard (${data.submittedCount} submitted, ${data.totalStudents - data.submittedCount} = 0)`)
@@ -558,7 +550,7 @@ export function SectionDashboard({
   const [isCopyingAttendance, setIsCopyingAttendance] = React.useState(false)
   const [copiedAttendance, setCopiedAttendance] = React.useState(false)
 
-  // Copy attendance (checks/crosses) for pasting into external class record spreadsheets or docs
+  // Copy attendance (checks/crosses) specifically formatted for Google Docs tables
   async function handleCopyAttendance() {
     if (!viewSubmissionsActivityId) return
     setIsCopyingAttendance(true)
@@ -572,22 +564,25 @@ export function SectionDashboard({
       if (res.success && res.data) {
         const data = res.data as any
         
-        // Plain text for Google Sheets / Excel
+        // Plain text fallback
         const attendanceText = data.students.map((s: any) => s.hasSubmitted ? '✔' : 'X').join('\n')
         
-        // HTML table format for Google Docs table pasting (with borders to prevent them from disappearing)
-        const attendanceHtml = `<table style="border-collapse: collapse;">${data.students.map((s: any) => `<tr><td style="border: 1px solid #000000;">${s.hasSubmitted ? '✔' : 'X'}</td></tr>`).join('')}</table>`
+        // HTML table format required by Google Docs table pasting to populate each row cell-by-cell with solid borders
+        const attendanceHtml = `<table style="border-collapse: collapse;">${data.students.map((s: any) => `<tr><td style="border: 1px solid #000000; padding: 2px 4px; font-family: Arial, sans-serif; font-size: 10pt; text-align: center;">${s.hasSubmitted ? '✔' : 'X'}</td></tr>`).join('')}</table>`
 
-        // Write both formats to the clipboard
-        const clipboardItem = new ClipboardItem({
-          'text/plain': new Blob([attendanceText], { type: 'text/plain' }),
-          'text/html': new Blob([attendanceHtml], { type: 'text/html' })
-        })
-        
-        await navigator.clipboard.write([clipboardItem])
+        // Write both formats to the clipboard for Google Docs table compatibility
+        try {
+          const clipboardItem = new ClipboardItem({
+            'text/plain': new Blob([attendanceText], { type: 'text/plain' }),
+            'text/html': new Blob([attendanceHtml], { type: 'text/html' })
+          })
+          await navigator.clipboard.write([clipboardItem])
+        } catch {
+          await navigator.clipboard.writeText(attendanceText)
+        }
         
         setCopiedAttendance(true)
-        toast.success(`Copied ${data.totalStudents} attendance checks to clipboard`)
+        toast.success(`Copied ${data.totalStudents} attendance checks to clipboard (Ready for Google Docs table)`)
         setTimeout(() => setCopiedAttendance(false), 3000)
       } else {
         toast.error((res as any).error || 'Failed to load attendance')

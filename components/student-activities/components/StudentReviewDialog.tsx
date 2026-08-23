@@ -12,18 +12,17 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import {
-  CheckCircle2Icon,
   LockIcon,
   ClockIcon,
-  AlertTriangleIcon,
-  ExternalLinkIcon,
-  CheckIcon,
-  XIcon,
-  AwardIcon,
+  CheckCircleIcon,
+  XCircleIcon,
+  SparklesIcon,
 } from 'lucide-react'
 import { format } from 'date-fns'
 import { getStudentSubmissionReviewAction } from '@/app/actions/student'
 import { toast } from 'sonner'
+import { ReviewScorecard } from './review/ReviewScorecard'
+import { ReviewQuestionCard } from './review/ReviewQuestionCard'
 
 interface StudentReviewDialogProps {
   activityId: string | null
@@ -87,35 +86,41 @@ export function StudentReviewDialog({
 
   return (
     <Dialog open={activityId !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden">
-        {/* Header */}
-        <DialogHeader className="p-5 sm:p-6 border-b bg-muted/20 shrink-0">
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                {reviewData?.sectionName || 'Submission Review'}
-              </span>
+      <DialogContent className="w-[96vw] max-w-[96vw] sm:max-w-4xl md:max-w-5xl lg:max-w-6xl max-h-[92vh] h-[92vh] flex flex-col p-0 gap-0 overflow-hidden rounded-xl shadow-xl border border-border/80">
+        {/* 1. Header */}
+        <DialogHeader className="px-5 py-3.5 sm:px-6 sm:py-4 border-b bg-muted/20 shrink-0">
+          <div className="flex flex-col gap-1 pr-8">
+            <div className="flex items-center gap-2 flex-wrap">
+              {reviewData?.sectionName && (
+                <Badge variant="outline" className="text-[11px] font-bold uppercase tracking-wider bg-background px-2 py-0.5">
+                  {reviewData.sectionName}
+                </Badge>
+              )}
               {reviewData?.courseTitle && (
-                <span className="text-xs text-muted-foreground/60">• {reviewData.courseTitle}</span>
+                <span className="text-xs font-medium text-muted-foreground">
+                  • {reviewData.courseTitle}
+                </span>
               )}
             </div>
-            <DialogTitle className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+
+            <DialogTitle className="text-lg sm:text-xl font-bold tracking-tight text-foreground">
               {reviewData?.title || 'Quiz Review'}
             </DialogTitle>
+
             {reviewData?.description && (
-              <DialogDescription className="text-xs sm:text-sm line-clamp-2 mt-0.5">
+              <DialogDescription className="text-xs sm:text-sm text-muted-foreground leading-normal line-clamp-1 max-w-4xl">
                 {reviewData.description}
               </DialogDescription>
             )}
           </div>
         </DialogHeader>
 
-        {/* Body Content */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+        {/* 2. Scrollable Body Content */}
+        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5 space-y-4">
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
               <div className="size-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-              <p className="text-sm font-medium">Loading submission details...</p>
+              <p className="text-sm font-semibold">Loading submission review...</p>
             </div>
           ) : !reviewData ? (
             <div className="text-center py-16 text-muted-foreground text-sm">
@@ -123,135 +128,65 @@ export function StudentReviewDialog({
             </div>
           ) : (
             <>
-              {/* Scorecard Hero Banner */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 bg-card border rounded-xl p-4 sm:p-5 shadow-xs">
-                {/* Score Section */}
-                <div className="flex items-center gap-3.5 sm:border-r border-border/60 sm:pr-4">
-                  <div className="size-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                    <AwardIcon className="size-6" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Final Score
-                    </div>
-                    <div className="text-2xl font-extrabold text-foreground tracking-tight flex items-baseline gap-1.5">
-                      <span>{reviewData.rawScore}</span>
-                      <span className="text-sm font-medium text-muted-foreground">/ {reviewData.totalMaxScore} pts</span>
-                      <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary ml-1">
-                        {Math.round(reviewData.score ?? 0)}%
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Submitted Timestamp */}
-                <div className="flex items-center gap-3.5 sm:border-r border-border/60 sm:px-4">
-                  <div className="size-12 rounded-xl bg-muted/60 text-muted-foreground flex items-center justify-center shrink-0">
-                    <ClockIcon className="size-6" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Submitted At
-                    </div>
-                    <div className="text-sm font-semibold text-foreground">
-                      {reviewData.submittedAt
-                        ? format(new Date(reviewData.submittedAt), 'MMM d, yyyy')
-                        : '—'}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {reviewData.submittedAt
-                        ? format(new Date(reviewData.submittedAt), 'h:mm a')
-                        : ''}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Security / Review Status */}
-                <div className="flex items-center gap-3.5 sm:pl-4">
-                  <div
-                    className={`size-12 rounded-xl flex items-center justify-center shrink-0 ${
-                      reviewData.violationCount >= 3
-                        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                        : reviewData.violationCount > 0
-                        ? 'bg-amber-500/10 text-amber-600'
-                        : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                    }`}
-                  >
-                    {reviewData.violationCount >= 3 ? (
-                      <AlertTriangleIcon className="size-6" />
-                    ) : (
-                      <CheckCircle2Icon className="size-6" />
-                    )}
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Security Status
-                    </div>
-                    <div className="text-sm font-semibold text-foreground">
-                      {reviewData.violationCount === 0
-                        ? 'Verified Clean'
-                        : reviewData.violationCount >= 3
-                        ? 'Under Review'
-                        : 'Recorded with Warnings'}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {reviewData.violationCount === 0
-                        ? '0 Focus Exits'
-                        : `${reviewData.violationCount} Focus Exit${reviewData.violationCount > 1 ? 's' : ''}`}
-                    </div>
-                  </div>
-                </div>
-              </div>
+              {/* Sleek Scorecard Banner */}
+              <ReviewScorecard
+                score={reviewData.score}
+                rawScore={reviewData.rawScore}
+                totalMaxScore={reviewData.totalMaxScore}
+                submittedAt={reviewData.submittedAt}
+                violationCount={reviewData.violationCount}
+              />
 
               {/* Locked Feedback View */}
               {!isUnlocked ? (
-                <div className="rounded-xl border border-amber-200/80 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-950/20 p-6 sm:p-8 text-center space-y-4">
-                  <div className="size-14 rounded-full bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 mx-auto flex items-center justify-center shadow-xs">
-                    <LockIcon className="size-7" />
+                <div className="rounded-xl border border-amber-300/80 dark:border-amber-900/60 bg-amber-50/60 dark:bg-amber-950/20 p-6 sm:p-8 text-center space-y-3.5 shadow-xs max-w-2xl mx-auto my-4">
+                  <div className="size-12 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 mx-auto flex items-center justify-center">
+                    <LockIcon className="size-6" />
                   </div>
-                  <div className="max-w-md mx-auto space-y-1.5">
-                    <h4 className="text-lg font-bold text-amber-950 dark:text-amber-200">
-                      Detailed Feedback is Locked
+                  <div className="space-y-1">
+                    <h4 className="text-base sm:text-lg font-bold text-amber-950 dark:text-amber-100">
+                      Detailed Answer Feedback is Locked
                     </h4>
-                    <p className="text-xs sm:text-sm text-amber-800/90 dark:text-amber-400 leading-relaxed">
+                    <p className="text-xs sm:text-sm text-amber-900/90 dark:text-amber-300/90 leading-relaxed max-w-lg mx-auto">
                       {reviewData.scheduledCloseAt ? (
                         <>
-                          To maintain assessment integrity for all students, detailed questions and correct answers will be released once this quiz officially closes on{' '}
-                          <strong className="font-semibold text-amber-950 dark:text-amber-200">
-                            {format(new Date(reviewData.scheduledCloseAt), 'MMM d, yyyy h:mm a')}
+                          Question-by-question solutions and feedback will automatically unlock on{' '}
+                          <strong className="font-semibold text-amber-950 dark:text-amber-100">
+                            {format(new Date(reviewData.scheduledCloseAt), 'MMM d, yyyy @ h:mm a')}
                           </strong>
                           .
                         </>
                       ) : (
-                        'Detailed questions and correct answers will become available once released by your instructor.'
+                        'Detailed questions and correct answers will become available once published by your instructor.'
                       )}
                     </p>
                   </div>
-                  <div className="pt-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-amber-200/60 dark:bg-amber-900/40 text-amber-900 dark:text-amber-300">
-                      <ClockIcon className="size-3.5" /> Answers withheld until deadline
+                  <div className="pt-1">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-amber-200/70 dark:bg-amber-900/50 text-amber-950 dark:text-amber-200">
+                      <ClockIcon className="size-3.5" /> Solutions will unlock after deadline
                     </span>
                   </div>
                 </div>
               ) : (
                 /* Unlocked Detailed Question Breakdown */
-                <div className="space-y-4">
-                  {/* Filter & Summary Header */}
-                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b pb-3">
-                    <div>
-                      <h4 className="font-bold text-base text-foreground">Question-by-Question Review</h4>
-                      <p className="text-xs text-muted-foreground">
-                        Review your answers, scoring, and correct solutions.
-                      </p>
+                <div className="space-y-3.5">
+                  {/* Filter & Summary Header Bar */}
+                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-border/50 pb-2.5">
+                    <div className="flex items-center gap-1.5">
+                      <SparklesIcon className="size-4 text-primary" />
+                      <h3 className="font-bold text-sm text-foreground">
+                        Question-by-Question Breakdown
+                      </h3>
                     </div>
 
-                    <div className="flex items-center gap-1 bg-muted/60 p-1 rounded-lg border border-border/40 text-xs font-medium self-stretch sm:self-auto justify-center">
+                    {/* Filter Pills */}
+                    <div className="flex items-center gap-1 bg-muted/60 p-1 rounded-lg border border-border/40 text-xs font-semibold w-full sm:w-auto justify-center">
                       <button
                         type="button"
                         onClick={() => setActiveFilter('ALL')}
                         className={`px-3 py-1 rounded-md transition-all ${
                           activeFilter === 'ALL'
-                            ? 'bg-background text-foreground shadow-xs'
+                            ? 'bg-background text-foreground shadow-xs font-bold'
                             : 'text-muted-foreground hover:text-foreground'
                         }`}
                       >
@@ -260,250 +195,41 @@ export function StudentReviewDialog({
                       <button
                         type="button"
                         onClick={() => setActiveFilter('CORRECT')}
-                        className={`px-3 py-1 rounded-md transition-all ${
+                        className={`px-3 py-1 rounded-md transition-all flex items-center justify-center gap-1 ${
                           activeFilter === 'CORRECT'
-                            ? 'bg-background text-emerald-600 dark:text-emerald-400 shadow-xs'
+                            ? 'bg-background text-emerald-600 dark:text-emerald-400 shadow-xs font-bold'
                             : 'text-muted-foreground hover:text-foreground'
                         }`}
                       >
+                        <CheckCircleIcon className="size-3.5 text-emerald-500" />
                         Correct ({correctCount})
                       </button>
                       <button
                         type="button"
                         onClick={() => setActiveFilter('INCORRECT')}
-                        className={`px-3 py-1 rounded-md transition-all ${
+                        className={`px-3 py-1 rounded-md transition-all flex items-center justify-center gap-1 ${
                           activeFilter === 'INCORRECT'
-                            ? 'bg-background text-red-600 dark:text-red-400 shadow-xs'
+                            ? 'bg-background text-red-600 dark:text-red-400 shadow-xs font-bold'
                             : 'text-muted-foreground hover:text-foreground'
                         }`}
                       >
-                        Needs Work ({incorrectCount})
+                        <XCircleIcon className="size-3.5 text-red-500" />
+                        Mistakes ({incorrectCount})
                       </button>
                     </div>
                   </div>
 
                   {/* Questions List */}
-                  <div className="space-y-4">
-                    {filteredQuestions.map((q) => {
-                      const isMcq = q.type === 'MCQ'
-                      const isParson = q.type === 'PARSON'
-                      const isDebug = q.type === 'DEBUG'
-                      const isEssay = q.type === 'ESSAY'
-                      const isLink = q.type === 'EXTERNAL_LINK'
-
-                      return (
-                        <div
-                          key={q.id}
-                          className={`rounded-xl border p-4 sm:p-5 space-y-4 bg-card transition-all ${
-                            q.isCorrect
-                              ? 'border-emerald-200/80 dark:border-emerald-900/40'
-                              : 'border-red-200/80 dark:border-red-900/40'
-                          }`}
-                        >
-                          {/* Question Card Header */}
-                          <div className="flex justify-between items-start gap-3">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-bold text-sm text-foreground">
-                                Question {q.index}
-                              </span>
-                              <Badge
-                                variant="outline"
-                                className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5"
-                              >
-                                {isMcq && 'Multiple Choice'}
-                                {isParson && "Parson's Problem"}
-                                {isDebug && 'Code Debugging'}
-                                {isEssay && 'Essay Response'}
-                                {isLink && 'External Document Link'}
-                              </Badge>
-                            </div>
-
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              {q.isCorrect ? (
-                                <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-xs font-semibold shadow-none">
-                                  <CheckIcon className="size-3 mr-1" />
-                                  {q.earnedScore} / {q.maxScore} pt{q.maxScore > 1 ? 's' : ''}
-                                </Badge>
-                              ) : (
-                                <Badge className="bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30 text-xs font-semibold shadow-none">
-                                  <XIcon className="size-3 mr-1" />
-                                  {q.earnedScore} / {q.maxScore} pt{q.maxScore > 1 ? 's' : ''}
-                                </Badge>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Prompt */}
-                          <div className="text-sm text-foreground font-medium whitespace-pre-wrap leading-relaxed">
-                            {q.prompt}
-                          </div>
-
-                          {/* MCQ Question Option Review */}
-                          {isMcq && Array.isArray(q.options) && (
-                            <div className="space-y-2 pt-1">
-                              {q.options.map((opt: string, optIdx: number) => {
-                                const isStudentSelected = Number(q.studentAnswer) === optIdx
-                                const isCorrectChoice = Number(q.correctIndex) === optIdx
-
-                                let itemStyle = 'border-border/50 bg-muted/20 text-muted-foreground'
-                                let badge = null
-
-                                if (isStudentSelected && isCorrectChoice) {
-                                  itemStyle =
-                                    'border-emerald-500/50 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-950 dark:text-emerald-200 font-semibold'
-                                  badge = (
-                                    <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                                      <CheckIcon className="size-3.5" /> Your Answer (Correct)
-                                    </span>
-                                  )
-                                } else if (isStudentSelected && !isCorrectChoice) {
-                                  itemStyle =
-                                    'border-red-500/50 bg-red-50/70 dark:bg-red-950/30 text-red-950 dark:text-red-200 font-semibold'
-                                  badge = (
-                                    <span className="text-[11px] font-bold text-red-600 dark:text-red-400 flex items-center gap-1">
-                                      <XIcon className="size-3.5" /> Your Answer (Incorrect)
-                                    </span>
-                                  )
-                                } else if (!isStudentSelected && isCorrectChoice) {
-                                  itemStyle =
-                                    'border-emerald-500/40 bg-emerald-50/30 dark:bg-emerald-950/15 text-emerald-900 dark:text-emerald-300'
-                                  badge = (
-                                    <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                                      <CheckIcon className="size-3.5" /> Correct Answer
-                                    </span>
-                                  )
-                                }
-
-                                return (
-                                  <div
-                                    key={optIdx}
-                                    className={`p-3 rounded-lg border flex flex-col sm:flex-row justify-between sm:items-center gap-2 text-xs sm:text-sm ${itemStyle}`}
-                                  >
-                                    <div className="flex items-start gap-2.5">
-                                      <span className="font-mono text-xs uppercase px-1.5 py-0.5 rounded bg-muted/60 text-foreground font-semibold shrink-0">
-                                        {String.fromCharCode(65 + optIdx)}
-                                      </span>
-                                      <span className="leading-snug">{opt}</span>
-                                    </div>
-                                    {badge && <div className="shrink-0 pl-7 sm:pl-0">{badge}</div>}
-                                  </div>
-                                )
-                              })}
-                            </div>
-                          )}
-
-                          {/* PARSON Review */}
-                          {isParson && (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-                              <div className="space-y-1.5">
-                                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                                  Your Code Arrangement
-                                </span>
-                                <div className="rounded-lg border bg-zinc-950 text-zinc-100 p-3 font-mono text-xs overflow-x-auto min-h-[100px] leading-relaxed">
-                                  {Array.isArray(q.studentAnswer) ? (
-                                    q.studentAnswer.map((line: string, lIdx: number) => (
-                                      <div key={lIdx} className="whitespace-pre">
-                                        {line}
-                                      </div>
-                                    ))
-                                  ) : typeof q.studentAnswer === 'string' && q.studentAnswer.trim() ? (
-                                    <pre className="whitespace-pre-wrap">{q.studentAnswer}</pre>
-                                  ) : (
-                                    <span className="text-zinc-500 italic">No code submitted</span>
-                                  )}
-                                </div>
-                              </div>
-
-                              <div className="space-y-1.5">
-                                <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                                  Correct Solution
-                                </span>
-                                <div className="rounded-lg border border-emerald-500/30 bg-zinc-950 text-emerald-300 p-3 font-mono text-xs overflow-x-auto min-h-[100px] leading-relaxed">
-                                  <pre className="whitespace-pre-wrap">{q.correctCode || ''}</pre>
-                                </div>
-                              </div>
-                            </div>
-                          )}
-
-                          {/* DEBUG Review */}
-                          {isDebug && (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-                              <div className="space-y-1.5">
-                                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                                  Your Submitted Fix
-                                </span>
-                                <div className="rounded-lg border bg-zinc-950 text-zinc-100 p-3 font-mono text-xs overflow-x-auto min-h-[100px] leading-relaxed">
-                                  {typeof q.studentAnswer === 'string' && q.studentAnswer.trim() ? (
-                                    <pre className="whitespace-pre-wrap">{q.studentAnswer}</pre>
-                                  ) : (
-                                    <span className="text-zinc-500 italic">No code submitted</span>
-                                  )}
-                                </div>
-                              </div>
-
-                              <div className="space-y-1.5">
-                                <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                                  Expected Solution
-                                </span>
-                                <div className="rounded-lg border border-emerald-500/30 bg-zinc-950 text-emerald-300 p-3 font-mono text-xs overflow-x-auto min-h-[100px] leading-relaxed">
-                                  <pre className="whitespace-pre-wrap">{q.correctedCode || ''}</pre>
-                                </div>
-                              </div>
-                            </div>
-                          )}
-
-                          {/* EXTERNAL LINK Review */}
-                          {isLink && (
-                            <div className="space-y-1.5 pt-1">
-                              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                                Your Submitted Link
-                              </span>
-                              {q.studentAnswer ? (
-                                <div className="p-3 rounded-lg border bg-muted/30 flex items-center justify-between gap-3">
-                                  <span className="font-mono text-xs text-blue-600 dark:text-blue-400 truncate break-all">
-                                    {String(q.studentAnswer)}
-                                  </span>
-                                  <a
-                                    href={String(q.studentAnswer)}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                                  >
-                                    Open Link <ExternalLinkIcon className="size-3.5" />
-                                  </a>
-                                </div>
-                              ) : (
-                                <div className="p-3 rounded-lg border bg-muted/20 text-xs text-muted-foreground italic">
-                                  No link submitted.
-                                </div>
-                              )}
-                            </div>
-                          )}
-
-                          {/* ESSAY Review */}
-                          {isEssay && (
-                            <div className="space-y-1.5 pt-1">
-                              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                                Your Submitted Response
-                              </span>
-                              <div className="p-3 rounded-lg border bg-muted/20 text-xs sm:text-sm whitespace-pre-wrap leading-relaxed">
-                                {q.studentAnswer || (
-                                  <span className="text-muted-foreground italic">No response submitted.</span>
-                                )}
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Explanation note if available */}
-                          {q.explanation && (
-                            <div className="rounded-lg bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200/60 dark:border-blue-900/40 p-3 text-xs text-blue-950 dark:text-blue-300">
-                              <span className="font-bold block mb-0.5">Instructor Explanation:</span>
-                              <span>{q.explanation}</span>
-                            </div>
-                          )}
-                        </div>
-                      )
-                    })}
+                  <div className="space-y-3.5">
+                    {filteredQuestions.length === 0 ? (
+                      <div className="p-8 text-center text-muted-foreground rounded-xl border bg-muted/10 text-xs">
+                        No questions match the selected filter.
+                      </div>
+                    ) : (
+                      filteredQuestions.map((q) => (
+                        <ReviewQuestionCard key={q.id} question={q} />
+                      ))
+                    )}
                   </div>
                 </div>
               )}
@@ -511,9 +237,21 @@ export function StudentReviewDialog({
           )}
         </div>
 
-        {/* Footer */}
-        <DialogFooter className="p-4 sm:p-5 border-t bg-muted/20 shrink-0">
-          <Button variant="outline" className="w-full sm:w-auto" onClick={onClose}>
+        {/* 3. Footer */}
+        <DialogFooter className="px-5 py-3 sm:px-6 sm:py-3.5 border-t bg-muted/20 shrink-0 flex flex-col sm:flex-row justify-between items-center gap-2">
+          <div className="text-xs text-muted-foreground font-medium text-center sm:text-left">
+            {reviewData && isUnlocked && (
+              <span>
+                Displaying <strong>{filteredQuestions.length}</strong> of <strong>{questions.length}</strong> questions
+              </span>
+            )}
+          </div>
+          <Button
+            size="sm"
+            variant="default"
+            className="w-full sm:w-auto px-6 font-bold text-xs h-9"
+            onClick={onClose}
+          >
             Close Review
           </Button>
         </DialogFooter>
