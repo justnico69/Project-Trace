@@ -4,6 +4,7 @@ import * as React from 'react'
 import { useStudentActivitiesGrid } from './student-activities/hooks/useStudentActivitiesGrid'
 import { ActivityGroupSection } from './student-activities/components/ActivityGroupSection'
 import { ActivityStartDialog } from './student-activities/components/ActivityStartDialog'
+import { StudentReviewDialog } from './student-activities/components/StudentReviewDialog'
 
 interface StudentActivitiesGridProps {
   activities: any[]
@@ -13,6 +14,8 @@ export function StudentActivitiesGrid({ activities }: StudentActivitiesGridProps
   const {
     selectedActivity,
     setSelectedActivity,
+    reviewActivityId,
+    setReviewActivityId,
     sortedGroups
   } = useStudentActivitiesGrid(activities)
 
@@ -24,6 +27,7 @@ export function StudentActivitiesGrid({ activities }: StudentActivitiesGridProps
             key={group.label}
             group={group}
             onStartActivity={(activity) => setSelectedActivity(activity)}
+            onReviewActivity={(activity) => setReviewActivityId(activity.id)}
           />
         ))}
       </div>
@@ -31,6 +35,11 @@ export function StudentActivitiesGrid({ activities }: StudentActivitiesGridProps
       <ActivityStartDialog 
         selectedActivity={selectedActivity}
         onClose={() => setSelectedActivity(null)}
+      />
+
+      <StudentReviewDialog
+        activityId={reviewActivityId}
+        onClose={() => setReviewActivityId(null)}
       />
     </>
   )

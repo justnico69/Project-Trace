@@ -94,6 +94,7 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
       scheduledCloseAt: true,
       latePenalty: true,
       dueDate: true,
+      isFeedbackPublished: true,
       createdAt: true,
       template: {
         select: {

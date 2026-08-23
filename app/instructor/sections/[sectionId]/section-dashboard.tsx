@@ -122,6 +122,7 @@ export function SectionDashboard({
   const [scheduledOpenAt, setScheduledOpenAt] = React.useState('')
   const [scheduledCloseAt, setScheduledCloseAt] = React.useState('')
   const [latePenalty, setLatePenalty] = React.useState(0)
+  const [isFeedbackPublished, setIsFeedbackPublished] = React.useState(false)
   
   const [viewSubmissionsActivityId, setViewSubmissionsActivityId] = React.useState<string | null>(null)
   
@@ -369,6 +370,7 @@ export function SectionDashboard({
     setScheduledOpenAt(activity.scheduledOpenAt ? formatLocalDate(activity.scheduledOpenAt) : '')
     setScheduledCloseAt(activity.scheduledCloseAt ? formatLocalDate(activity.scheduledCloseAt) : '')
     setLatePenalty(activity.latePenalty || 0)
+    setIsFeedbackPublished(activity.isFeedbackPublished || false)
   }
 
   async function handleSaveSchedule() {
@@ -382,6 +384,7 @@ export function SectionDashboard({
         scheduledOpenAt: scheduledOpenAt ? new Date(scheduledOpenAt).toISOString() : null,
         scheduledCloseAt: scheduledCloseAt ? new Date(scheduledCloseAt).toISOString() : null,
         latePenalty: latePenalty,
+        isFeedbackPublished: isFeedbackPublished,
       })
       if (res.success) {
         toast.success('Settings updated')
@@ -529,8 +532,8 @@ export function SectionDashboard({
         // Plain text for Google Sheets / Excel
         const scoresText = data.students.map((s: any) => s.earnedPoints).join('\n')
         
-        // HTML table format for Google Docs table pasting
-        const scoresHtml = `<table>${data.students.map((s: any) => `<tr><td>${s.earnedPoints}</td></tr>`).join('')}</table>`
+        // HTML table format for Google Docs table pasting (with borders to prevent them from disappearing)
+        const scoresHtml = `<table style="border-collapse: collapse;">${data.students.map((s: any) => `<tr><td style="border: 1px solid #000000;">${s.earnedPoints}</td></tr>`).join('')}</table>`
 
         const clipboardItem = new ClipboardItem({
           'text/plain': new Blob([scoresText], { type: 'text/plain' }),
@@ -570,10 +573,10 @@ export function SectionDashboard({
         const data = res.data as any
         
         // Plain text for Google Sheets / Excel
-        const attendanceText = data.students.map((s: any) => s.hasSubmitted ? '✔' : '✘').join('\n')
+        const attendanceText = data.students.map((s: any) => s.hasSubmitted ? '✔' : 'X').join('\n')
         
-        // HTML table format for Google Docs table pasting
-        const attendanceHtml = `<table>${data.students.map((s: any) => `<tr><td>${s.hasSubmitted ? '✔' : '✘'}</td></tr>`).join('')}</table>`
+        // HTML table format for Google Docs table pasting (with borders to prevent them from disappearing)
+        const attendanceHtml = `<table style="border-collapse: collapse;">${data.students.map((s: any) => `<tr><td style="border: 1px solid #000000;">${s.hasSubmitted ? '✔' : 'X'}</td></tr>`).join('')}</table>`
 
         // Write both formats to the clipboard
         const clipboardItem = new ClipboardItem({
@@ -1046,6 +1049,11 @@ export function SectionDashboard({
                         ) : (
                           <Badge variant="outline" className="bg-zinc-100 dark:bg-zinc-800/60 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700 font-semibold px-2.5 py-0.5 shadow-none">Closed</Badge>
                         )}
+                        {activity.isFeedbackPublished && (
+                          <Badge variant="outline" className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 text-[10px] font-medium">
+                            Feedback Released
+                          </Badge>
+                        )}
                       </div>
                       <p className="text-xs sm:text-sm text-muted-foreground mt-1">Deployed: {new Date(activity.createdAt).toLocaleDateString()}</p>
                     </div>
@@ -1173,6 +1181,48 @@ export function SectionDashboard({
               </div>
               <p className="text-[10px] text-muted-foreground leading-relaxed mt-1">
                 Students taking this quiz after reopening will have their final score reduced by this percentage.
+              </p>
+            </div>
+
+            <div className="space-y-2 pt-3 border-t">
+              <div className="space-y-0.5">
+                <label className="text-sm font-medium text-foreground flex items-center gap-1.5">
+                  <span>Detailed Answer Feedback</span>
+                  {isFeedbackPublished && (
+                    <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-[10px] font-semibold">
+                      Override Active
+                    </Badge>
+                  )}
+                </label>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Controls when students can see question-by-question review and correct solutions.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 pt-0.5">
+                <Button 
+                  variant={isFeedbackPublished ? "default" : "outline"} 
+                  size="sm" 
+                  type="button"
+                  className={isFeedbackPublished ? "bg-emerald-600 hover:bg-emerald-700 text-white" : ""}
+                  onClick={() => setIsFeedbackPublished(true)}
+                >
+                  Publish Now (Override)
+                </Button>
+                <Button 
+                  variant={!isFeedbackPublished ? "default" : "outline"} 
+                  size="sm"
+                  type="button"
+                  onClick={() => setIsFeedbackPublished(false)}
+                >
+                  Auto / Lock to Deadline
+                </Button>
+              </div>
+              <p className="text-[10px] text-muted-foreground leading-relaxed">
+                {isFeedbackPublished 
+                  ? "Students can currently view full feedback and correct answers immediately upon submitting."
+                  : scheduledCloseAt 
+                  ? "Feedback will automatically unlock for students after the Scheduled Close time passes." 
+                  : "Feedback will remain locked until a Close time passes or you click 'Publish Now'."}
               </p>
             </div>
           </div>
