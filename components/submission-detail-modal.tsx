@@ -1,13 +1,6 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -32,6 +25,7 @@ interface SubmissionDetailModalProps {
   submissionId: string | null
   onClose: () => void
   onReset?: () => void
+  onScoreUpdated?: (submissionId: string, earnedPoints: number, scorePercent: number) => void
 }
 
 function normalizeCodeLines(code: string): string {
@@ -193,7 +187,7 @@ function ExternalLinkAnswerDisplay({ answer }: { answer: any }) {
   )
 }
 
-export function SubmissionDetailModal({ submissionId, onClose, onReset }: SubmissionDetailModalProps) {
+export function SubmissionDetailModal({ submissionId, onClose, onReset, onScoreUpdated }: SubmissionDetailModalProps) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [detail, setDetail] = useState<any>(null)
@@ -255,7 +249,7 @@ export function SubmissionDetailModal({ submissionId, onClose, onReset }: Submis
         score: percentageScore,
         earnedPoints: pts,
       } : null)
-      router.refresh()
+      onScoreUpdated?.(detail.submissionId, pts, percentageScore)
     } else {
       toast.error(res.error)
     }
@@ -281,26 +275,22 @@ export function SubmissionDetailModal({ submissionId, onClose, onReset }: Submis
   const totalPages = detail ? Math.ceil((detail.questions?.length || 0) / questionsPerPage) : 0
   const currentQuestions = detail ? detail.questions?.slice(currentPage * questionsPerPage, (currentPage + 1) * questionsPerPage) : []
 
-  return (
-    <Dialog open={!!submissionId} onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent className="w-[96vw] sm:max-w-4xl md:max-w-5xl lg:max-w-5xl xl:max-w-6xl max-h-[90vh] overflow-y-auto overflow-x-hidden p-4 sm:p-6 space-y-6">
-        <DialogHeader>
-          <DialogTitle className="text-lg sm:text-xl font-bold flex items-center justify-between">
-            <span>Student Submission Review</span>
-          </DialogTitle>
-          <DialogDescription className="text-xs sm:text-sm text-muted-foreground">
-            Review detailed student answers, essay responses, and override scores.
-          </DialogDescription>
-        </DialogHeader>
+  if (!submissionId) return null
 
-        {loading ? (
-          <div className="py-12 text-center text-sm text-muted-foreground animate-pulse">
-            Loading student submission answers...
-          </div>
-        ) : detail ? (
-          <div className="space-y-6 mt-2 min-w-0">
-            {/* Top Summary Banner */}
-            <div className="p-4 bg-muted/20 rounded-xl border border-border/40 space-y-3 min-w-0">
+  if (loading) {
+    return (
+      <div className="py-16 text-center text-sm text-muted-foreground animate-pulse">
+        Loading student submission answers...
+      </div>
+    )
+  }
+
+  if (!detail) return null
+
+  return (
+    <div className="space-y-6 min-w-0">
+      {/* Top Summary Banner */}
+      <div className="p-4 bg-muted/20 rounded-xl border border-border/40 space-y-3 min-w-0">
               <div className="flex flex-wrap justify-between items-start gap-4">
                 <div className="min-w-0">
                   <h3 className="font-bold text-base text-foreground truncate">{detail.studentName}</h3>
@@ -520,9 +510,6 @@ export function SubmissionDetailModal({ submissionId, onClose, onReset }: Submis
                 </div>
               )}
             </div>
-          </div>
-        ) : null}
-      </DialogContent>
-    </Dialog>
+    </div>
   )
 }

@@ -37,6 +37,11 @@ export function StudentReviewDialog({
   const [reviewData, setReviewData] = React.useState<any | null>(null)
   const [activeFilter, setActiveFilter] = React.useState<'ALL' | 'CORRECT' | 'INCORRECT'>('ALL')
 
+  const onCloseRef = React.useRef(onClose)
+  React.useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+
   React.useEffect(() => {
     if (!activityId) {
       setReviewData(null)
@@ -53,13 +58,13 @@ export function StudentReviewDialog({
           setReviewData(res.data)
         } else {
           toast.error((res as any)?.error || 'Failed to load submission review.')
-          onClose()
+          onCloseRef.current()
         }
       })
       .catch((err) => {
         if (!isMounted) return
         toast.error(err?.message || 'An unexpected error occurred.')
-        onClose()
+        onCloseRef.current()
       })
       .finally(() => {
         if (isMounted) setIsLoading(false)
@@ -68,7 +73,7 @@ export function StudentReviewDialog({
     return () => {
       isMounted = false
     }
-  }, [activityId, onClose])
+  }, [activityId])
 
   if (!activityId) return null
 

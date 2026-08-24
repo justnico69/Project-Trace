@@ -19,6 +19,22 @@ export function StudentActivitiesGrid({ activities }: StudentActivitiesGridProps
     sortedGroups
   } = useStudentActivitiesGrid(activities)
 
+  const handleStartActivity = React.useCallback((activity: any) => {
+    setSelectedActivity(activity)
+  }, [setSelectedActivity])
+
+  const handleReviewActivity = React.useCallback((activity: any) => {
+    setReviewActivityId(activity.id)
+  }, [setReviewActivityId])
+
+  const handleCloseStart = React.useCallback(() => {
+    setSelectedActivity(null)
+  }, [setSelectedActivity])
+
+  const handleCloseReview = React.useCallback(() => {
+    setReviewActivityId(null)
+  }, [setReviewActivityId])
+
   return (
     <>
       <div className="space-y-10">
@@ -26,20 +42,20 @@ export function StudentActivitiesGrid({ activities }: StudentActivitiesGridProps
           <ActivityGroupSection 
             key={group.label}
             group={group}
-            onStartActivity={(activity) => setSelectedActivity(activity)}
-            onReviewActivity={(activity) => setReviewActivityId(activity.id)}
+            onStartActivity={handleStartActivity}
+            onReviewActivity={handleReviewActivity}
           />
         ))}
       </div>
 
       <ActivityStartDialog 
         selectedActivity={selectedActivity}
-        onClose={() => setSelectedActivity(null)}
+        onClose={handleCloseStart}
       />
 
       <StudentReviewDialog
         activityId={reviewActivityId}
-        onClose={() => setReviewActivityId(null)}
+        onClose={handleCloseReview}
       />
     </>
   )

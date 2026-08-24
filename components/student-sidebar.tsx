@@ -20,19 +20,28 @@ interface StudentSidebarProps extends React.ComponentProps<typeof Sidebar> {
   user: { name: string; universityId: string; role: string; email?: string | null }
   activeTab: string
   setActiveTab: (tab: string) => void
+  badges?: {
+    classworkCount?: number
+    liveSession?: boolean
+  }
 }
 
-export function StudentSidebar({ user, activeTab, setActiveTab, ...props }: StudentSidebarProps) {
+export function StudentSidebar({ user, activeTab, setActiveTab, badges, ...props }: StudentSidebarProps) {
+  const hasPendingClasswork = (badges?.classworkCount ?? 0) > 0
+
   const navItems = [
     {
       title: 'Overview',
       id: 'overview',
       icon: LayoutDashboardIcon,
+      hasLiveSession: badges?.liveSession,
     },
     {
-      title: 'Quizzes',
-      id: 'quizzes',
+      title: 'Classwork',
+      id: 'classwork',
       icon: BookOpenIcon,
+      hasUrgency: hasPendingClasswork,
+      urgencyCount: badges?.classworkCount,
     },
     {
       title: 'Calendar',
@@ -80,11 +89,30 @@ export function StudentSidebar({ user, activeTab, setActiveTab, ...props }: Stud
                       isActive={isActive}
                       onClick={() => setActiveTab(item.id)}
                       className={cn(
+                        'flex items-center justify-between',
                         isActive && 'bg-blue-100/60 dark:bg-blue-950/40 text-foreground font-bold'
                       )}
                     >
-                      <Icon className="size-4" />
-                      <span>{item.title}</span>
+                      <div className="flex items-center gap-2">
+                        <Icon className="size-4" />
+                        <span>{item.title}</span>
+                      </div>
+                      
+                      {item.hasUrgency && (
+                        <span 
+                          className="flex size-4 items-center justify-center rounded-full bg-amber-500 text-white dark:bg-amber-500 text-[10px] font-black shadow-xs shrink-0" 
+                          title={`${item.urgencyCount} pending assignment${(item.urgencyCount || 0) > 1 ? 's' : ''}`}
+                        >
+                          !
+                        </span>
+                      )}
+
+                      {item.hasLiveSession && (
+                        <span 
+                          className="flex size-2 rounded-full bg-emerald-500 animate-pulse shrink-0" 
+                          title="Live class session in progress" 
+                        />
+                      )}
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 )

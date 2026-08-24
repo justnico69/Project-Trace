@@ -10,9 +10,12 @@ import { StudentGrades } from '@/components/student-grades'
 import { StudentActiveSessions } from '@/components/student-active-sessions'
 import { FileTextIcon, ActivityIcon, FileCheckIcon, ClockIcon } from 'lucide-react'
 
+import { usePolling } from '@/lib/hooks/usePolling'
+import { getStudentDashboardAction, getActiveStudentSessionsAction } from '@/app/actions/student'
+import { toast } from 'sonner'
+
 interface StudentDashboardClientProps {
   user: { id?: string; name: string; universityId: string; role: string; email?: string | null };
-  // TODO: Replace generic array types with explicit Prisma return payload interfaces
   activeSessions: any[];
   activities: any[];
   events: any[];
@@ -29,26 +32,89 @@ interface StudentDashboardClientProps {
 
 export function StudentDashboardClient({
   user,
-  activeSessions,
-  activities,
-  events,
+  activeSessions: initialActiveSessions,
+  activities: initialActivities,
+  events: initialEvents,
   gradebookSettings,
   gradebookRecords,
-  sessions,
-  submissions,
+  sessions: initialSessions,
+  submissions: initialSubmissions,
   sections,
   gradebookColumns,
-  gradebookScores,
-  resources,
-  pendingSection,
+  gradebookScores: initialScores,
+  resources: initialResources,
+  pendingSection: initialPendingSection,
 }: StudentDashboardClientProps) {
   const [activeTab, setActiveTab] = React.useState('overview')
+
+  const [activeSessions, setActiveSessions] = React.useState<any[]>(initialActiveSessions)
+  const [activities, setActivities] = React.useState<any[]>(initialActivities)
+  const [events, setEvents] = React.useState<any[]>(initialEvents)
+  const [sessions, setSessions] = React.useState<any[]>(initialSessions)
+  const [submissions, setSubmissions] = React.useState<any[]>(initialSubmissions)
+  const [gradebookScores, setGradebookScores] = React.useState<any[]>(initialScores)
+  const [resources, setResources] = React.useState<any[]>(initialResources)
+  const [pendingSection, setPendingSection] = React.useState<any>(initialPendingSection)
+
+  // Poll active class sessions every 20s
+  usePolling(async () => {
+    try {
+      const res = await getActiveStudentSessionsAction({})
+      if (res.success && Array.isArray(res.data)) {
+        setActiveSessions(res.data)
+      }
+    } catch {
+      // Silently ignore network blips in background polling
+    }
+  }, 20000)
+
+  // Poll student dashboard activities & announcements every 30s
+  usePolling(async () => {
+    try {
+      const res = await getStudentDashboardAction({})
+      if (res.success && res.data) {
+        const data = res.data as any
+        
+        // Notify student if a new activity was deployed
+        if (Array.isArray(data.activities) && data.activities.length > activities.length) {
+          toast.info('New activity deployed by your instructor!')
+        }
+
+        if (Array.isArray(data.activities)) setActivities(data.activities)
+        if (Array.isArray(data.events)) setEvents(data.events)
+        if (Array.isArray(data.sessions)) setSessions(data.sessions)
+        if (Array.isArray(data.submissions)) setSubmissions(data.submissions)
+        if (Array.isArray(data.gradebookScores)) setGradebookScores(data.gradebookScores)
+        if (Array.isArray(data.resources)) setResources(data.resources)
+        if ('pendingSection' in data) setPendingSection(data.pendingSection)
+      }
+    } catch {
+      // Silently ignore background polling errors
+    }
+  }, 30000)
 
   const totalSessions = sessions.length
   const attendedSessions = sessions.filter((s: any) => s.attendances.some((a: any) => a.status === 'PRESENT' || a.status === 'LATE')).length
   const attendancePercentage = totalSessions === 0 ? 0 : Math.round((attendedSessions / totalSessions) * 100)
   
   const totalSubmissions = submissions.length
+
+  const pendingClassworkCount = React.useMemo(() => {
+    const now = new Date()
+    return activities.filter((a) => {
+      const hasSubmitted = a.submissions && a.submissions.length > 0
+      if (hasSubmitted) return false
+      if (!a.isActive) return false
+      
+      const openAt = a.scheduledOpenAt ? new Date(a.scheduledOpenAt) : null
+      const closeAt = a.scheduledCloseAt ? new Date(a.scheduledCloseAt) : null
+      
+      if (openAt && now < openAt) return false
+      if (closeAt && now > closeAt) return false
+      
+      return true
+    }).length
+  }, [activities])
 
   return (
     <SidebarProvider
@@ -57,7 +123,15 @@ export function StudentDashboardClient({
         '--header-height': 'calc(var(--spacing) * 12)',
       } as React.CSSProperties}
     >
-      <StudentSidebar user={user} activeTab={activeTab} setActiveTab={setActiveTab} />
+      <StudentSidebar 
+        user={user} 
+        activeTab={activeTab} 
+        setActiveTab={setActiveTab}
+        badges={{
+          classworkCount: pendingClassworkCount,
+          liveSession: activeSessions.length > 0
+        }}
+      />
       <SidebarInset>
         {/* We use TraceHeader to match Instructor layout */}
         <TraceHeader title="Student Portal" role={user.role} hideProfile={true} />
@@ -67,7 +141,7 @@ export function StudentDashboardClient({
           <div className="relative z-10 flex flex-col gap-1.5">
             <span className="text-xs font-semibold uppercase tracking-wider text-green-700 dark:text-green-400">
               {activeTab === 'overview' && "Overview"}
-              {activeTab === 'quizzes' && "Quizzes"}
+              {activeTab === 'classwork' && "Classwork"}
               {activeTab === 'calendar' && "Calendar"}
               {activeTab === 'grades' && "Grades"}
             </span>
@@ -76,7 +150,7 @@ export function StudentDashboardClient({
             </h1>
             <p className="text-sm text-muted-foreground">
               {activeTab === 'overview' && "Check your latest class resources and overall progress."}
-              {activeTab === 'quizzes' && "View and complete your assigned classwork."}
+              {activeTab === 'classwork' && "View and complete your assigned classwork."}
               {activeTab === 'calendar' && "Keep track of upcoming events and deadlines."}
               {activeTab === 'grades' && "Review your overall academic performance."}
             </p>
@@ -125,7 +199,7 @@ export function StudentDashboardClient({
                     <FileCheckIcon className="size-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <div>
                       <div className="text-xl font-bold tracking-tight">{totalSubmissions}</div>
-                      <div className="text-xs text-muted-foreground">Quizzes Submitted</div>
+                      <div className="text-xs text-muted-foreground">Classwork Submitted</div>
                     </div>
                   </div>
                 </div>
@@ -199,7 +273,7 @@ export function StudentDashboardClient({
             </div>
           )}
 
-          {activeTab === 'quizzes' && (
+          {activeTab === 'classwork' && (
             <div>
               {activities.length === 0 ? (
                 <div className="border rounded-lg p-12 text-center text-muted-foreground bg-muted/10">

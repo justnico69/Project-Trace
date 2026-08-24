@@ -1,6 +1,7 @@
 import React from 'react'
 import { Button } from '@/components/ui/button'
-import { CheckCircleIcon, CalendarIcon, AlertTriangleIcon, FileTextIcon } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { CheckCircleIcon, CalendarIcon, AlertTriangleIcon, FileTextIcon, ClockIcon } from 'lucide-react'
 import { format, isBefore, isAfter } from 'date-fns'
 
 interface ActivityCardItemProps {
@@ -61,11 +62,25 @@ export function ActivityCardItem({ activity, onStart, onReview }: ActivityCardIt
     statusText = 'Currently Closed by Instructor'
   }
 
+  const isClosingSoon = !hasSubmitted && !isLocked && closeAt && isBefore(now, closeAt) && (closeAt.getTime() - now.getTime()) <= 24 * 60 * 60 * 1000
+
   return (
-    <div className="bg-card rounded-xl p-4.5 border border-border/40 shadow-xs flex flex-col hover:border-border/80 hover:shadow-sm transition-all">
-      <div className="flex justify-between items-start mb-1.5">
+    <div className={`bg-card rounded-xl p-4.5 border transition-all flex flex-col shadow-xs hover:shadow-sm ${
+      isClosingSoon ? 'border-amber-500/40 bg-amber-50/10 dark:bg-amber-950/5' : 'border-border/40 hover:border-border/80'
+    }`}>
+      <div className="flex justify-between items-start mb-1.5 gap-2">
         <h3 className="font-semibold text-base text-foreground tracking-tight">{activity.template?.title || 'Untitled Activity'}</h3>
-        {hasSubmitted && <CheckCircleIcon className="size-4.5 text-emerald-500 shrink-0 mt-0.5" />}
+        {hasSubmitted ? (
+          <CheckCircleIcon className="size-4.5 text-emerald-500 shrink-0 mt-0.5" />
+        ) : !isLocked ? (
+          <Badge variant="outline" className={`text-[10px] font-bold px-1.5 py-0 shrink-0 gap-1 ${
+            isClosingSoon 
+              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/40' 
+              : 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/30'
+          }`}>
+            {isClosingSoon ? '! Closing Soon' : 'Open'}
+          </Badge>
+        ) : null}
       </div>
       <p className="text-xs text-muted-foreground mb-3 line-clamp-2 leading-relaxed">
         {activity.template?.description || 'No description provided.'}
@@ -106,8 +121,18 @@ export function ActivityCardItem({ activity, onStart, onReview }: ActivityCardIt
             )}
           </div>
         ) : (
-          <div className={`flex items-center text-xs font-medium ${isLocked ? 'text-muted-foreground/70' : 'text-blue-600 dark:text-blue-400'}`}>
-            <CalendarIcon className="size-3.5 mr-1.5 shrink-0" /> 
+          <div className={`flex items-center text-xs font-medium ${
+            isClosingSoon 
+              ? 'text-amber-600 dark:text-amber-400 font-semibold' 
+              : isLocked 
+              ? 'text-muted-foreground/70' 
+              : 'text-blue-600 dark:text-blue-400'
+          }`}>
+            {isClosingSoon ? (
+              <ClockIcon className="size-3.5 mr-1.5 shrink-0 text-amber-600 dark:text-amber-400" />
+            ) : (
+              <CalendarIcon className="size-3.5 mr-1.5 shrink-0" />
+            )}
             <span className="truncate">{statusText}</span>
           </div>
         )}
@@ -115,7 +140,9 @@ export function ActivityCardItem({ activity, onStart, onReview }: ActivityCardIt
         {!hasSubmitted && (
           <Button 
             size="sm"
-            className="h-8 text-xs px-3 shrink-0"
+            className={`h-8 text-xs px-3 shrink-0 ${
+              isClosingSoon ? 'bg-amber-600 hover:bg-amber-700 text-white' : ''
+            }`}
             disabled={isLocked}
             onClick={() => onStart(activity)}
           >

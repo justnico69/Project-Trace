@@ -1,10 +1,8 @@
 import { useState } from 'react'
 import { createGradebookColumnAction, deleteGradebookColumnAction } from '@/app/actions/gradebook'
 import { toast } from 'sonner'
-import { useRouter } from 'next/navigation'
 
 export function useGradebookColumns(sectionId: string, initialColumns: any[]) {
-  const router = useRouter()
   const [columns, setColumns] = useState<any[]>(initialColumns)
 
   // Add Column Modal State
@@ -36,7 +34,6 @@ export function useGradebookColumns(sectionId: string, initialColumns: any[]) {
         setNewColName('')
         setNewColMaxScore(50)
         setNewColWeight(15)
-        router.refresh()
       } else {
         toast.error('Failed to create column: Column was not returned.')
       }
@@ -53,7 +50,6 @@ export function useGradebookColumns(sectionId: string, initialColumns: any[]) {
     if (res.success) {
       toast.success(`Column "${columnName}" deleted.`)
       setColumns(prev => prev.filter(c => c.id !== columnId))
-      router.refresh()
     } else {
       toast.error(res.error || 'Failed to delete column')
     }
