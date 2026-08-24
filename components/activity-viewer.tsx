@@ -91,6 +91,7 @@ export function ActivityViewer({ activity, initialDraft }: ActivityViewerProps) 
     answers,
     isSubmitting,
     resultScore,
+    resultDetails,
     showResultModal,
     parsonLines,
     handleMCQChange,
@@ -135,7 +136,7 @@ export function ActivityViewer({ activity, initialDraft }: ActivityViewerProps) 
   }
 
   if (!startConfirmed) {
-    return <StartConfirmationModal onStart={() => setStartConfirmed(true)} isSecure={isSecure} />
+    return <StartConfirmationModal onStart={() => setStartConfirmed(true)} isSecure={isSecure} latePenalty={(activity as any).latePenalty || 0} />
   }
 
   if (!currentQuestion) return null
@@ -260,7 +261,7 @@ export function ActivityViewer({ activity, initialDraft }: ActivityViewerProps) 
       </div>
 
       <FocusLostWarningModal open={focusLost && !showResultModal} violationCount={violationCount} onResume={() => setFocusLost(false)} />
-      <ResultScoreModal open={showResultModal} resultScore={resultScore} violationCount={violationCount} />
+      <ResultScoreModal open={showResultModal} resultScore={resultScore} violationCount={violationCount} resultDetails={resultDetails} />
     </div>
   )
 }

@@ -140,6 +140,9 @@ export function StudentReviewDialog({
                 totalMaxScore={reviewData.totalMaxScore}
                 submittedAt={reviewData.submittedAt}
                 violationCount={reviewData.violationCount}
+                latePenalty={reviewData.latePenalty}
+                unpenalizedScore={reviewData.unpenalizedScore}
+                penaltyPoints={reviewData.penaltyPoints}
               />
 
               {/* Locked Feedback View */}

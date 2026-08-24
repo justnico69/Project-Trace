@@ -70,17 +70,26 @@ export function ActivityCardItem({ activity, onStart, onReview }: ActivityCardIt
     }`}>
       <div className="flex justify-between items-start mb-1.5 gap-2">
         <h3 className="font-semibold text-base text-foreground tracking-tight">{activity.template?.title || 'Untitled Activity'}</h3>
-        {hasSubmitted ? (
-          <CheckCircleIcon className="size-4.5 text-emerald-500 shrink-0 mt-0.5" />
-        ) : !isLocked ? (
-          <Badge variant="outline" className={`text-[10px] font-bold px-1.5 py-0 shrink-0 gap-1 ${
-            isClosingSoon 
-              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/40' 
-              : 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/30'
-          }`}>
-            {isClosingSoon ? '! Closing Soon' : 'Open'}
-          </Badge>
-        ) : null}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {hasSubmitted ? (
+            <CheckCircleIcon className="size-4.5 text-emerald-500 shrink-0 mt-0.5" />
+          ) : !isLocked ? (
+            <>
+              {activity.latePenalty > 0 && (
+                <Badge variant="outline" className="text-[10px] font-bold px-1.5 py-0 shrink-0 bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/40">
+                  ⚠️ -{activity.latePenalty}% Late
+                </Badge>
+              )}
+              <Badge variant="outline" className={`text-[10px] font-bold px-1.5 py-0 shrink-0 gap-1 ${
+                isClosingSoon 
+                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/40' 
+                  : 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/30'
+              }`}>
+                {isClosingSoon ? ' Closing Soon!' : 'Open'}
+              </Badge>
+            </>
+          ) : null}
+        </div>
       </div>
       <p className="text-xs text-muted-foreground mb-3 line-clamp-2 leading-relaxed">
         {activity.template?.description || 'No description provided.'}
@@ -98,8 +107,13 @@ export function ActivityCardItem({ activity, onStart, onReview }: ActivityCardIt
                 <span className="truncate">Under Review ({violationCount} Exits)</span>
               </div>
             ) : (
-              <div className="flex items-center gap-1.5 font-semibold text-xs text-emerald-600 dark:text-emerald-400">
+              <div className="flex items-center gap-1.5 font-semibold text-xs text-emerald-600 dark:text-emerald-400 flex-wrap">
                 <span>Score: {rawScore} / {totalMaxScore}</span>
+                {activity.latePenalty > 0 && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100/80 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 font-medium shrink-0">
+                    -{activity.latePenalty}% Penalty
+                  </span>
+                )}
                 {violationCount > 0 && (
                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 font-normal shrink-0">
                     {violationCount} Exit{violationCount > 1 ? 's' : ''} (Warned)

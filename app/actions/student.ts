@@ -40,6 +40,7 @@ async function fetchStudentDashboardData(sectionIds: string[], userId: string) {
         createdAt: true,
         isActive: true,
         dueDate: true,
+        latePenalty: true,
         isFeedbackPublished: true,
         template: {
           select: {
@@ -237,17 +238,27 @@ async function submitActivity(input: z.infer<typeof submitActivitySchema>, user:
   }
 
   // Calculate scores using dedicated grading service
-  const { score, rawCalculatedScore, hasManualGrading } = gradeActivitySubmission(
+  const { score, rawCalculatedScore, earnedScore, totalMaxScore, hasManualGrading } = gradeActivitySubmission(
     activity.template.questions,
     input.answers
   );
+
+  let finalPercentage = rawCalculatedScore;
+  let penaltyPoints = 0;
+  let finalEarnedScore = earnedScore;
+
+  if (!hasManualGrading && activity.latePenalty && activity.latePenalty > 0) {
+    penaltyPoints = Math.round(earnedScore * (activity.latePenalty / 100));
+    finalEarnedScore = Math.max(0, earnedScore - penaltyPoints);
+    finalPercentage = totalMaxScore > 0 ? (finalEarnedScore / totalMaxScore) * 100 : 0;
+  }
 
   const submission = await prisma.$transaction(async (tx) => {
     const newSubmission = await tx.submission.create({
       data: {
         userId: user.userId,
         activityId: input.activityId,
-        score: rawCalculatedScore,
+        score: finalPercentage,
         focusLost: input.focusLost,
         violationCount: input.violationCount,
         answers: input.answers,
@@ -269,7 +280,13 @@ async function submitActivity(input: z.infer<typeof submitActivitySchema>, user:
   });
 
   return {
-    score: hasManualGrading ? null : score,
+    score: hasManualGrading ? null : finalPercentage,
+    rawScore: hasManualGrading ? null : rawCalculatedScore,
+    rawEarnedScore: earnedScore,
+    finalEarnedScore,
+    totalMaxScore,
+    penaltyPoints,
+    latePenalty: activity.latePenalty || 0,
     submissionId: submission.id,
   };
 }
@@ -460,11 +477,14 @@ async function getStudentSubmissionReview(
   const isUnlocked = isPastCloseAt || activity.isFeedbackPublished;
 
   // 4. Calculate scores & question review using grading service
-  const { detailedQuestions, totalMaxScore, rawScore } = buildDetailedQuestionReviews(
+  const { detailedQuestions, totalMaxScore, rawScore, unpenalizedScore } = buildDetailedQuestionReviews(
     activity.template.questions,
     submission.answers,
     submission.score
   );
+
+  const latePenalty = activity.latePenalty || 0;
+  const penaltyPoints = latePenalty > 0 ? Math.round(unpenalizedScore * (latePenalty / 100)) : 0;
 
   // 5. SECURITY GUARD: If NOT unlocked, return ONLY score metadata, ZERO question/answer details
   if (!isUnlocked) {
@@ -474,6 +494,9 @@ async function getStudentSubmissionReview(
       dueDate: activity.dueDate ? activity.dueDate.toISOString() : null,
       score: submission.score,
       rawScore,
+      unpenalizedScore,
+      penaltyPoints,
+      latePenalty,
       totalMaxScore,
       title: activity.template.title,
       description: activity.template.description,
@@ -493,6 +516,9 @@ async function getStudentSubmissionReview(
     dueDate: activity.dueDate ? activity.dueDate.toISOString() : null,
     score: submission.score,
     rawScore,
+    unpenalizedScore,
+    penaltyPoints,
+    latePenalty,
     totalMaxScore,
     title: activity.template.title,
     description: activity.template.description,

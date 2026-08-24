@@ -10,6 +10,9 @@ interface ReviewScorecardProps {
   totalMaxScore: number
   submittedAt: string | null
   violationCount: number
+  latePenalty?: number
+  unpenalizedScore?: number
+  penaltyPoints?: number
 }
 
 export function ReviewScorecard({
@@ -18,9 +21,13 @@ export function ReviewScorecard({
   totalMaxScore,
   submittedAt,
   violationCount,
+  latePenalty,
+  unpenalizedScore,
+  penaltyPoints,
 }: ReviewScorecardProps) {
   const percentage = Math.round(score ?? 0)
   const isPassing = percentage >= 60
+  const hasPenalty = (penaltyPoints ?? 0) > 0
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-muted/20 border border-border/60 rounded-xl p-3.5 sm:p-4">
@@ -56,6 +63,11 @@ export function ReviewScorecard({
               {percentage}%
             </span>
           </div>
+          {hasPenalty && (
+            <span className="text-[10px] font-medium text-amber-700 dark:text-amber-400 block mt-0.5">
+              -{latePenalty}% Late Penalty: -{penaltyPoints} pts (Raw: {unpenalizedScore}/{totalMaxScore})
+            </span>
+          )}
         </div>
       </div>
 
