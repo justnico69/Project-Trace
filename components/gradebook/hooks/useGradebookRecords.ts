@@ -1,11 +1,8 @@
 import { useState } from 'react'
 import { saveGradebookRecordAction, saveGradebookScoreAction } from '@/app/actions/gradebook'
 import { toast } from 'sonner'
-import { useRouter } from 'next/navigation'
 
 export function useGradebookRecords(sectionId: string, initialRecords: any[], initialScores: any[]) {
-  const router = useRouter()
-  
   const [records, setRecords] = useState<Record<string, any>>(() => {
     const initialMap: Record<string, any> = {}
     initialRecords.forEach((rec) => {
@@ -34,7 +31,6 @@ export function useGradebookRecords(sectionId: string, initialRecords: any[], in
             [field]: value
           }
         }))
-        router.refresh()
       } else {
         toast.error(res.error || 'Failed to save record')
       }
@@ -62,7 +58,6 @@ export function useGradebookRecords(sectionId: string, initialRecords: any[], in
           }
         }))
         toast.success('Final grade override updated')
-        router.refresh()
       } else {
         toast.error(res.error || 'Failed to save override')
       }
@@ -94,7 +89,6 @@ export function useGradebookRecords(sectionId: string, initialRecords: any[], in
           }
           return newScores
         })
-        router.refresh()
       } else {
         toast.error(res.error || 'Failed to save score')
       }

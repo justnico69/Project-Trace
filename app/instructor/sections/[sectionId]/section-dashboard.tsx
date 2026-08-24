@@ -15,7 +15,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import Papa from 'papaparse'
-import { UploadIcon, TrashIcon, CheckIcon, XIcon, FileTextIcon, ClockIcon, AlertTriangleIcon, ShieldAlertIcon, ClipboardCopyIcon, CopyCheckIcon } from 'lucide-react'
+import { UploadIcon, TrashIcon, CheckIcon, XIcon, FileTextIcon, ClockIcon, AlertTriangleIcon, ShieldAlertIcon, ClipboardCopyIcon, CopyCheckIcon, ArrowLeftIcon } from 'lucide-react'
 import { uploadRosterAction, removeStudentFromSectionAction, approveStudentAction, rejectStudentAction, createResourceAction, deleteResourceAction } from '@/app/actions/instructor'
 import { deployTemplateAction, removeDeployedTemplateAction, updateSectionActivityScheduleAction } from '@/app/actions/templates'
 import { Input } from '@/components/ui/input'
@@ -24,7 +24,9 @@ import { useRouter } from 'next/navigation'
 import { AttendanceManager } from '@/components/attendance-manager'
 import { GradebookManager } from '@/components/gradebook-manager'
 import { SubmissionsTable } from '@/components/submissions-table'
+import { SubmissionDetailModal } from '@/components/submission-detail-modal'
 import { getSubmissionsAction, getActivityScoresForCopyAction } from '@/app/actions/instructor'
+import { usePolling } from '@/lib/hooks/usePolling'
 import {
   Pagination,
   PaginationContent,
@@ -125,6 +127,7 @@ export function SectionDashboard({
   const [isFeedbackPublished, setIsFeedbackPublished] = React.useState(false)
   
   const [viewSubmissionsActivityId, setViewSubmissionsActivityId] = React.useState<string | null>(null)
+  const [viewingSubmissionId, setViewingSubmissionId] = React.useState<string | null>(null)
   
   // Resource state
   const [resourceTitle, setResourceTitle] = React.useState('')
@@ -156,10 +159,23 @@ export function SectionDashboard({
     setIsLoadingSubmissions(false)
   }, [viewSubmissionsActivityId, submissionsPage])
 
+  const handleScoreUpdated = React.useCallback((submissionId: string, earnedPoints: number, scorePercent: number) => {
+    setSubmissionsData(prev =>
+      prev.map(s =>
+        s.id === submissionId
+          ? { ...s, score: scorePercent, pointsEarned: earnedPoints }
+          : s
+      )
+    )
+  }, [])
+
   // Fetch submissions when dialog opens or page changes
   React.useEffect(() => {
     fetchSubmissions()
   }, [fetchSubmissions])
+
+  // Live poll submissions every 15s while the submissions dialog is open
+  usePolling(fetchSubmissions, 15000, viewSubmissionsActivityId !== null)
   // Upload Roster state
   interface ParsedStudentEntry {
     studentId: string
@@ -419,12 +435,15 @@ export function SectionDashboard({
     }
   }
 
+  const [pendingList, setPendingList] = React.useState<any[]>(pendingRegistrations)
+
   async function handleApprove(pendingId: string) {
     setIsProcessing(true)
     try {
       const res = await approveStudentAction({ pendingId, sectionId: section.id })
       if (res.success) {
         toast.success('Student approved and registered.')
+        setPendingList(prev => prev.filter(p => p.id !== pendingId))
         router.refresh()
       } else {
         toast.error(res.error || 'Failed to approve')
@@ -443,6 +462,7 @@ export function SectionDashboard({
       const res = await rejectStudentAction({ pendingId })
       if (res.success) {
         toast.success('Registration rejected.')
+        setPendingList(prev => prev.filter(p => p.id !== pendingId))
         router.refresh()
       } else {
         toast.error(res.error || 'Failed to reject')
@@ -629,8 +649,8 @@ export function SectionDashboard({
                 className="data-active:bg-background data-active:text-foreground data-active:shadow-xs rounded-lg px-3 sm:px-4 py-2 text-sm font-medium transition-all shrink-0 min-h-[44px]"
               >
                 Pending 
-                {pendingRegistrations.length > 0 && (
-                  <Badge variant="secondary" className="ml-2 bg-red-100 text-red-800 hover:bg-red-100/80">{pendingRegistrations.length}</Badge>
+                {pendingList.length > 0 && (
+                  <Badge variant="secondary" className="ml-2 bg-red-100 text-red-800 hover:bg-red-100/80">{pendingList.length}</Badge>
                 )}
               </TabsTrigger>
               
@@ -928,7 +948,7 @@ export function SectionDashboard({
               <p className="text-sm text-muted-foreground">Review students who registered but were not found in the uploaded roster.</p>
             </div>
             <div className="p-0 overflow-x-auto">
-              {pendingRegistrations.length === 0 ? (
+              {pendingList.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground text-sm">No pending registrations.</div>
               ) : (
                 <table className="w-full text-sm min-w-[450px]">
@@ -940,7 +960,7 @@ export function SectionDashboard({
                     </tr>
                   </thead>
                   <tbody>
-                    {pendingRegistrations.map((p) => (
+                    {pendingList.map((p) => (
                       <tr key={p.id} className="border-t">
                         <td className="px-3 py-2.5 sm:px-6 sm:py-3 font-mono text-xs sm:text-sm">{p.universityId}</td>
                         <td className="px-3 py-2.5 sm:px-6 sm:py-3">{p.name}</td>
@@ -1312,66 +1332,95 @@ export function SectionDashboard({
       <Dialog 
         open={viewSubmissionsActivityId !== null} 
         onOpenChange={(open) => {
-          if (!open) setViewSubmissionsActivityId(null)
+          if (!open) {
+            setViewSubmissionsActivityId(null)
+            setViewingSubmissionId(null)
+          }
         }}
       >
-        <DialogContent className="w-[96vw] sm:max-w-4xl md:max-w-5xl lg:max-w-5xl xl:max-w-6xl max-h-[85vh] flex flex-col p-4 sm:p-6 overflow-hidden">
+        <DialogContent className="w-[96vw] sm:max-w-4xl md:max-w-5xl lg:max-w-5xl xl:max-w-6xl max-h-[88vh] flex flex-col p-4 sm:p-6 overflow-hidden">
           <DialogHeader>
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <DialogTitle>Student Submissions</DialogTitle>
-                <DialogDescription>
-                  Review all student scores and warnings for this deployment.
-                </DialogDescription>
-              </div>
-              <div className="flex gap-2">
+            {viewingSubmissionId ? (
+              <div className="flex items-center justify-between gap-4 border-b border-border/50 pb-3">
                 <Button
-                  variant={copiedAttendance ? "default" : "outline"}
+                  variant="ghost"
                   size="sm"
-                  className={`shrink-0 gap-2 h-9 text-xs sm:text-sm transition-all ${
-                    copiedAttendance 
-                      ? 'bg-blue-600 hover:bg-blue-700 text-white border-blue-600' 
-                      : ''
-                  }`}
-                  onClick={handleCopyAttendance}
-                  disabled={isCopyingAttendance}
+                  className="gap-2 -ml-2 text-muted-foreground hover:text-foreground font-semibold"
+                  onClick={() => setViewingSubmissionId(null)}
                 >
-                  {isCopyingAttendance ? (
-                    <>Copying...</>
-                  ) : copiedAttendance ? (
-                    <><CopyCheckIcon className="size-4" /> Copied!</>
-                  ) : (
-                    <><ClipboardCopyIcon className="size-4" /> Copy Attendance</>
-                  )}
+                  <ArrowLeftIcon className="size-4" /> Back to Submissions List
                 </Button>
-                <Button
-                  variant={copiedScores ? "default" : "outline"}
-                  size="sm"
-                  className={`shrink-0 gap-2 h-9 text-xs sm:text-sm transition-all ${
-                    copiedScores 
-                      ? 'bg-green-600 hover:bg-green-700 text-white border-green-600' 
-                      : ''
-                  }`}
-                  onClick={handleCopyScores}
-                  disabled={isCopyingScores}
-                >
-                  {isCopyingScores ? (
-                    <>Copying...</>
-                  ) : copiedScores ? (
-                    <><CopyCheckIcon className="size-4" /> Copied!</>
-                  ) : (
-                    <><ClipboardCopyIcon className="size-4" /> Copy Scores</>
-                  )}
-                </Button>
+                <Badge variant="outline" className="text-xs font-mono bg-muted/40">
+                  Student Review
+                </Badge>
               </div>
-            </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <DialogTitle>Student Submissions</DialogTitle>
+                  <DialogDescription>
+                    Review all student scores and warnings for this deployment.
+                  </DialogDescription>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    variant={copiedAttendance ? "default" : "outline"}
+                    size="sm"
+                    className={`shrink-0 gap-2 h-9 text-xs sm:text-sm transition-all ${
+                      copiedAttendance 
+                        ? 'bg-blue-600 hover:bg-blue-700 text-white border-blue-600' 
+                        : ''
+                    }`}
+                    onClick={handleCopyAttendance}
+                    disabled={isCopyingAttendance}
+                  >
+                    {isCopyingAttendance ? (
+                      <>Copying...</>
+                    ) : copiedAttendance ? (
+                      <><CopyCheckIcon className="size-4" /> Copied!</>
+                    ) : (
+                      <><ClipboardCopyIcon className="size-4" /> Copy Attendance</>
+                    )}
+                  </Button>
+                  <Button
+                    variant={copiedScores ? "default" : "outline"}
+                    size="sm"
+                    className={`shrink-0 gap-2 h-9 text-xs sm:text-sm transition-all ${
+                      copiedScores 
+                        ? 'bg-green-600 hover:bg-green-700 text-white border-green-600' 
+                        : ''
+                    }`}
+                    onClick={handleCopyScores}
+                    disabled={isCopyingScores}
+                  >
+                    {isCopyingScores ? (
+                      <>Copying...</>
+                    ) : copiedScores ? (
+                      <><CopyCheckIcon className="size-4" /> Copied!</>
+                    ) : (
+                      <><ClipboardCopyIcon className="size-4" /> Copy Scores</>
+                    )}
+                  </Button>
+                </div>
+              </div>
+            )}
           </DialogHeader>
           <div className="flex-1 overflow-auto py-4">
-            {isLoadingSubmissions ? (
+            {viewingSubmissionId ? (
+              <SubmissionDetailModal
+                submissionId={viewingSubmissionId}
+                onClose={() => setViewingSubmissionId(null)}
+                onReset={fetchSubmissions}
+                onScoreUpdated={handleScoreUpdated}
+              />
+            ) : isLoadingSubmissions ? (
               <p className="text-muted-foreground text-center py-8">Loading submissions...</p>
             ) : (
               <>
-                <SubmissionsTable submissions={submissionsData} onSubmissionReset={fetchSubmissions} />
+                <SubmissionsTable 
+                  submissions={submissionsData} 
+                  onSelectSubmission={(id) => setViewingSubmissionId(id)}
+                />
                 
                 {submissionsTotalPages > 1 && (
                   <div className="pt-4">
