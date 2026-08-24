@@ -14,13 +14,22 @@ interface ResultScoreModalProps {
   open: boolean
   resultScore: number | null
   violationCount?: number
+  resultDetails?: {
+    rawScore?: number | null
+    rawEarnedScore?: number
+    finalEarnedScore?: number
+    totalMaxScore?: number
+    penaltyPoints?: number
+    latePenalty?: number
+  } | null
 }
 
-export function ResultScoreModal({ open, resultScore, violationCount = 0 }: ResultScoreModalProps) {
+export function ResultScoreModal({ open, resultScore, violationCount = 0, resultDetails }: ResultScoreModalProps) {
   const router = useRouter()
 
   const needsReview = violationCount >= 3
   const hasWarning = violationCount > 0 && violationCount < 3
+  const hasPenalty = (resultDetails?.penaltyPoints ?? 0) > 0
 
   return (
     <Dialog open={open}>
@@ -64,7 +73,30 @@ export function ResultScoreModal({ open, resultScore, violationCount = 0 }: Resu
               {resultScore !== null ? (
                 <div className="space-y-2">
                   <div className="text-6xl font-black text-primary">{Math.round(resultScore)}%</div>
-                  <p className="text-sm text-muted-foreground font-medium">Auto-Graded Score</p>
+                  <p className="text-sm text-muted-foreground font-medium">
+                    {hasPenalty ? 'Final Adjusted Score' : 'Auto-Graded Score'}
+                  </p>
+
+                  {hasPenalty && resultDetails && (
+                    <div className="rounded-xl bg-amber-500/10 border border-amber-500/20 p-3 text-xs space-y-1.5 text-left mt-3">
+                      <div className="font-semibold text-amber-900 dark:text-amber-300 flex items-center justify-between">
+                        <span>Late Penalty Applied ({resultDetails.latePenalty}%)</span>
+                        <span className="text-red-500 font-bold">-{resultDetails.penaltyPoints} pts</span>
+                      </div>
+                      <div className="text-muted-foreground flex items-center justify-between">
+                        <span>Raw Score Earned:</span>
+                        <span className="font-medium text-foreground">
+                          {resultDetails.rawEarnedScore} / {resultDetails.totalMaxScore} pts ({Math.round(resultDetails.rawScore || 0)}%)
+                        </span>
+                      </div>
+                      <div className="text-foreground font-semibold flex items-center justify-between border-t pt-1 border-border/40">
+                        <span>Final Recorded Score:</span>
+                        <span className="text-emerald-600 dark:text-emerald-400 font-bold">
+                          {resultDetails.finalEarnedScore} / {resultDetails.totalMaxScore} pts ({Math.round(resultScore)}%)
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-2">

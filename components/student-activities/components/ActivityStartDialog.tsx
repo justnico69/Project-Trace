@@ -41,6 +41,20 @@ export function ActivityStartDialog({
             </div>
           </div>
 
+          {selectedActivity.latePenalty > 0 && (
+            <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-4 flex gap-3 items-start text-amber-900 dark:text-amber-300">
+              <AlertTriangleIcon className="size-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <h5 className="font-semibold text-sm text-amber-950 dark:text-amber-200">
+                  Late Submission Policy Active (-{selectedActivity.latePenalty}%)
+                </h5>
+                <p className="text-xs text-amber-900/90 dark:text-amber-300/90 leading-normal">
+                  This assignment has been reopened. A <strong>{selectedActivity.latePenalty}% proportional late penalty</strong> will be deducted from your earned points upon submission.
+                </p>
+              </div>
+            </div>
+          )}
+
           {selectedActivity.template?.isSecure !== false ? (
             <div className="bg-amber-50/50 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/50 rounded-lg p-4 flex gap-3 items-start">
               <AlertTriangleIcon className="size-5 text-amber-600 shrink-0 mt-0.5" />

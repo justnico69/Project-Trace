@@ -15,6 +15,16 @@ function shuffleArray<T>(array: T[]): T[] {
   return newArr
 }
 
+export interface SubmissionResultDetails {
+  score: number | null
+  rawScore?: number | null
+  rawEarnedScore?: number
+  finalEarnedScore?: number
+  totalMaxScore?: number
+  penaltyPoints?: number
+  latePenalty?: number
+}
+
 export interface ActivityDraftData {
   answers?: Record<string, any>
   parsonLines?: Record<string, { id: string, content: string }[]>
@@ -100,6 +110,7 @@ export function useActivitySubmission(
   const localSubmittingRef = React.useRef(false)
   const isSubmittingRef = externalSubmittingRef || localSubmittingRef
   const [resultScore, setResultScore] = React.useState<number | null>(null)
+  const [resultDetails, setResultDetails] = React.useState<SubmissionResultDetails | null>(null)
   const [showResultModal, setShowResultModal] = React.useState(false)
 
   // Track changes to prevent unnecessary network autosave requests
@@ -242,7 +253,10 @@ export function useActivitySubmission(
         }
       }
 
-      setResultScore(res.data.score)
+      if (res.data) {
+        setResultScore(res.data.score)
+        setResultDetails(res.data as any)
+      }
       setShowResultModal(true)
     } else {
       toast.error(res.error || 'Failed to submit')
@@ -266,6 +280,7 @@ export function useActivitySubmission(
     isSubmitting,
     isSubmittingRef,
     resultScore,
+    resultDetails,
     showResultModal,
     setShowResultModal,
     parsonLines,

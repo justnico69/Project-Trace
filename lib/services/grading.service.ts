@@ -141,16 +141,18 @@ export function buildDetailedQuestionReviews(
   questionsRaw: unknown,
   answersRaw: unknown,
   submissionScore?: number | null
-): { detailedQuestions: DetailedQuestionReview[]; totalMaxScore: number; rawScore: number } {
+): { detailedQuestions: DetailedQuestionReview[]; totalMaxScore: number; rawScore: number; unpenalizedScore: number } {
   const questions = parseQuestions(questionsRaw);
   const studentAnswers = answersRaw && typeof answersRaw === 'object' ? (answersRaw as Record<string, any>) : {};
 
   let totalMaxScore = 0;
+  let rawEarnedPoints = 0;
 
   const detailedQuestions: DetailedQuestionReview[] = questions.map((q, idx) => {
     const studentAnswer = q.id ? studentAnswers[q.id] : undefined;
     const { isCorrect, earnedScore, qMax } = evaluateQuestionAnswer(q, studentAnswer, submissionScore);
     totalMaxScore += qMax;
+    rawEarnedPoints += earnedScore;
 
     return {
       id: q.id || `q_${idx}`,
@@ -178,5 +180,6 @@ export function buildDetailedQuestionReviews(
     detailedQuestions,
     totalMaxScore,
     rawScore,
+    unpenalizedScore: rawEarnedPoints,
   };
 }

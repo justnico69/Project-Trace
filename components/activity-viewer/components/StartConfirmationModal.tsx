@@ -1,6 +1,6 @@
 import React from 'react'
 import { Button } from '@/components/ui/button'
-import { ShieldAlertIcon, ShieldCheckIcon, SmartphoneIcon } from 'lucide-react'
+import { ShieldAlertIcon, ShieldCheckIcon, SmartphoneIcon, AlertTriangleIcon } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -8,9 +8,10 @@ import { useIsMobile } from '@/hooks/use-mobile'
 interface StartConfirmationModalProps {
   onStart: () => void
   isSecure?: boolean
+  latePenalty?: number
 }
 
-export function StartConfirmationModal({ onStart, isSecure = true }: StartConfirmationModalProps) {
+export function StartConfirmationModal({ onStart, isSecure = true, latePenalty = 0 }: StartConfirmationModalProps) {
   const router = useRouter()
   const isMobile = useIsMobile()
 
@@ -43,6 +44,15 @@ export function StartConfirmationModal({ onStart, isSecure = true }: StartConfir
               </li>
             </ul>
           </div>
+
+          {latePenalty > 0 && (
+            <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-lg text-xs text-amber-900 dark:text-amber-300 flex items-start gap-2">
+              <AlertTriangleIcon className="size-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-bold">Late Submission Policy (-{latePenalty}%):</span> A {latePenalty}% proportional penalty will be deducted from your final earned score upon submission.
+              </div>
+            </div>
+          )}
 
           <div className="pt-3 border-t flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3">
             <Button 
@@ -100,7 +110,16 @@ export function StartConfirmationModal({ onStart, isSecure = true }: StartConfir
           </ul>
         </div>
 
-        <div className="pt-3 border-t flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3">
+        {latePenalty > 0 && (
+          <div className="mx-4 sm:mx-8 p-3 bg-amber-500/10 border border-amber-500/30 rounded-lg text-xs text-amber-900 dark:text-amber-300 flex items-start gap-2">
+            <AlertTriangleIcon className="size-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold">Late Submission Policy (-{latePenalty}%):</span> A {latePenalty}% proportional penalty will be deducted from your final earned score upon submission.
+            </div>
+          </div>
+        )}
+
+        <div className="p-4 sm:p-8 pt-3 border-t flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3">
           <Button 
             variant="outline"
             onClick={() => router.push('/student')}

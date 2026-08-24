@@ -126,6 +126,26 @@ export function SectionDashboard({
   const [latePenalty, setLatePenalty] = React.useState(0)
   const [isFeedbackPublished, setIsFeedbackPublished] = React.useState(false)
   
+  const currentSchedulingActivity = React.useMemo(() => {
+    return deployedActivities.find((a: any) => a.id === scheduleActivityId)
+  }, [deployedActivities, scheduleActivityId])
+
+  const scheduleActivityStats = React.useMemo(() => {
+    if (!currentSchedulingActivity?.template?.questions) {
+      return { questionCount: 0, totalMaxScore: 0 }
+    }
+    try {
+      const q = typeof currentSchedulingActivity.template.questions === 'string'
+        ? JSON.parse(currentSchedulingActivity.template.questions)
+        : currentSchedulingActivity.template.questions
+      if (Array.isArray(q)) {
+        const totalMaxScore = q.reduce((acc: number, item: any) => acc + (typeof item?.maxScore === 'number' ? item.maxScore : 1), 0)
+        return { questionCount: q.length, totalMaxScore }
+      }
+    } catch (e) {}
+    return { questionCount: 0, totalMaxScore: 0 }
+  }, [currentSchedulingActivity])
+
   const [viewSubmissionsActivityId, setViewSubmissionsActivityId] = React.useState<string | null>(null)
   const [viewingSubmissionId, setViewingSubmissionId] = React.useState<string | null>(null)
   
@@ -1182,21 +1202,63 @@ export function SectionDashboard({
               <p className="text-[10px] text-muted-foreground">Students will be locked out after this time passes.</p>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium">Late Penalty (%)</label>
-              <div className="flex items-center gap-2">
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium">Late Penalty (%)</label>
+                {scheduleActivityStats.totalMaxScore > 0 && (
+                  <span className="text-[11px] text-muted-foreground font-medium">
+                    Quiz Total: {scheduleActivityStats.totalMaxScore} pts ({scheduleActivityStats.questionCount} item{scheduleActivityStats.questionCount > 1 ? 's' : ''})
+                  </span>
+                )}
+              </div>
+
+              {/* Quick preset buttons */}
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {[
+                  { label: 'None (0%)', value: 0 },
+                  { label: '-10%', value: 10 },
+                  { label: '-20%', value: 20 },
+                  { label: '-30%', value: 30 },
+                ].map((preset) => (
+                  <Button
+                    key={preset.value}
+                    type="button"
+                    size="sm"
+                    variant={latePenalty === preset.value ? "default" : "outline"}
+                    className="h-7 text-xs px-2.5 rounded-lg"
+                    onClick={() => setLatePenalty(preset.value)}
+                  >
+                    {preset.label}
+                  </Button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2 pt-0.5">
                 <Input 
                   type="number" 
-                  className="w-24"
+                  className="w-24 h-8 text-sm"
                   value={latePenalty}
-                  onChange={e => setLatePenalty(parseFloat(e.target.value) || 0)}
+                  onChange={e => setLatePenalty(Math.max(0, Math.min(100, parseFloat(e.target.value) || 0)))}
                   min={0} max={100}
                 />
-                <span className="text-sm text-muted-foreground">% reduction</span>
+                <span className="text-xs text-muted-foreground">% proportional deduction</span>
               </div>
-              <p className="text-[10px] text-muted-foreground leading-relaxed mt-1">
-                Students taking this quiz after reopening will have their final score reduced by this percentage.
-              </p>
+
+              {/* Auto calculation helper */}
+              {latePenalty > 0 && scheduleActivityStats.totalMaxScore > 0 ? (
+                <div className="rounded-lg bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-900/40 p-2.5 text-xs text-amber-900 dark:text-amber-300 space-y-1">
+                  <div className="font-semibold text-[11px] uppercase tracking-wider text-amber-800 dark:text-amber-400">
+                    Proportional Deduction Preview
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-amber-800/90 dark:text-amber-300/90">
+                    Students lose <strong>{latePenalty}%</strong> of their earned score (e.g. perfect score of {scheduleActivityStats.totalMaxScore} pts loses <strong>{Math.round(scheduleActivityStats.totalMaxScore * (latePenalty / 100))} pts</strong>, score of {Math.round(scheduleActivityStats.totalMaxScore * 0.8)} pts loses <strong>{Math.round(Math.round(scheduleActivityStats.totalMaxScore * 0.8) * (latePenalty / 100))} pts</strong>).
+                  </p>
+                </div>
+              ) : (
+                <p className="text-[10px] text-muted-foreground leading-relaxed">
+                  Students taking this quiz after reopening will have their earned points reduced proportionally by this percentage.
+                </p>
+              )}
             </div>
 
             <div className="space-y-2 pt-3 border-t">
