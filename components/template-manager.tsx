@@ -23,6 +23,8 @@ export interface Question {
   errorOutput?: string
   errorLine?: number
   maxScore?: number
+  codeSnippet?: string
+  codeLanguage?: string
 }
 
 export interface Template {
