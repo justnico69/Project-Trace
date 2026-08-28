@@ -27,6 +27,7 @@ interface StudentDashboardClientProps {
   gradebookColumns: any[];
   gradebookScores: any[];
   resources: any[];
+  submissionDrafts?: any[];
   pendingSection?: any;
 }
 
@@ -43,6 +44,7 @@ export function StudentDashboardClient({
   gradebookColumns,
   gradebookScores: initialScores,
   resources: initialResources,
+  submissionDrafts: initialSubmissionDrafts,
   pendingSection: initialPendingSection,
 }: StudentDashboardClientProps) {
   const [activeTab, setActiveTab] = React.useState('overview')
@@ -54,6 +56,7 @@ export function StudentDashboardClient({
   const [submissions, setSubmissions] = React.useState<any[]>(initialSubmissions)
   const [gradebookScores, setGradebookScores] = React.useState<any[]>(initialScores)
   const [resources, setResources] = React.useState<any[]>(initialResources)
+  const [submissionDrafts, setSubmissionDrafts] = React.useState<any[]>(initialSubmissionDrafts || [])
   const [pendingSection, setPendingSection] = React.useState<any>(initialPendingSection)
 
   // Poll active class sessions every 20s
@@ -86,12 +89,23 @@ export function StudentDashboardClient({
         if (Array.isArray(data.submissions)) setSubmissions(data.submissions)
         if (Array.isArray(data.gradebookScores)) setGradebookScores(data.gradebookScores)
         if (Array.isArray(data.resources)) setResources(data.resources)
+        if (Array.isArray(data.submissionDrafts)) setSubmissionDrafts(data.submissionDrafts)
         if ('pendingSection' in data) setPendingSection(data.pendingSection)
       }
     } catch {
       // Silently ignore background polling errors
     }
   }, 30000)
+
+  const draftMap = React.useMemo(() => {
+    const map: Record<string, { updatedAt: string }> = {}
+    submissionDrafts.forEach((d: any) => {
+      if (d.activityId) {
+        map[d.activityId] = { updatedAt: d.updatedAt }
+      }
+    })
+    return map
+  }, [submissionDrafts])
 
   const totalSessions = sessions.length
   const attendedSessions = sessions.filter((s: any) => s.attendances.some((a: any) => a.status === 'PRESENT' || a.status === 'LATE')).length
@@ -280,7 +294,7 @@ export function StudentDashboardClient({
                   No active assignments found for your enrolled classes.
                 </div>
               ) : (
-                <StudentActivitiesGrid activities={activities} />
+                <StudentActivitiesGrid activities={activities} draftMap={draftMap} />
               )}
             </div>
           )}

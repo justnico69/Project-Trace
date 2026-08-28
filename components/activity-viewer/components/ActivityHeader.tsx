@@ -66,7 +66,7 @@ export function ActivityHeader({
                       ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25'
                       : 'bg-muted/60 text-muted-foreground border hover:bg-muted'
                   }`}
-                  title={`Question ${idx + 1} (${answered ? 'Answered' : 'Unanswered'})`}
+                  title={`Question ${idx + 1} · ${q.maxScore || 1} pt${(q.maxScore || 1) !== 1 ? 's' : ''} (${answered ? 'Answered' : 'Unanswered'})`}
                 >
                   {idx + 1}
                 </button>

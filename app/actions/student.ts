@@ -28,6 +28,7 @@ async function fetchStudentDashboardData(sectionIds: string[], userId: string) {
     gradebookColumns,
     gradebookScores,
     resources,
+    submissionDrafts,
   ] = await Promise.all([
     prisma.sectionActivity.findMany({
       where: { sectionId: { in: sectionIds } },
@@ -145,6 +146,13 @@ async function fetchStudentDashboardData(sectionIds: string[], userId: string) {
         section: { select: { name: true } },
       },
     }),
+    prisma.submissionDraft.findMany({
+      where: { userId, activity: { sectionId: { in: sectionIds } } },
+      select: {
+        activityId: true,
+        updatedAt: true,
+      },
+    }),
   ]);
 
   return {
@@ -158,6 +166,7 @@ async function fetchStudentDashboardData(sectionIds: string[], userId: string) {
     gradebookColumns,
     gradebookScores,
     resources,
+    submissionDrafts,
   };
 }
 
@@ -182,6 +191,7 @@ async function getStudentDashboard(_input: z.infer<typeof getStudentDashboardSch
       gradebookColumns: [],
       gradebookScores: [],
       resources: [],
+      submissionDrafts: [],
       pendingSection,
     };
   }

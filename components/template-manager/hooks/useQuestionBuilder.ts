@@ -36,7 +36,12 @@ export function useQuestionBuilder() {
       })
 
       const mapped = parsed.map((q: Question) => {
-        const item = { ...q, id: q.id || crypto.randomUUID(), duration: q.duration || 60 }
+        const item = {
+          ...q,
+          id: q.id || crypto.randomUUID(),
+          duration: q.duration || 60,
+          maxScore: typeof q.maxScore === 'number' ? q.maxScore : 1,
+        }
         if (q.type === 'DEBUG') {
           if (q.correctCode !== undefined && q.correctedCode === undefined) {
             item.correctedCode = q.correctCode
@@ -58,7 +63,13 @@ export function useQuestionBuilder() {
   }
 
   function addQuestion(type: QuestionType) {
-    const baseQ = { id: crypto.randomUUID(), type, prompt: '', duration: 60 }
+    const baseQ = {
+      id: crypto.randomUUID(),
+      type,
+      prompt: '',
+      duration: 60,
+      maxScore: type === 'ESSAY' || type === 'EXTERNAL_LINK' ? 10 : 1,
+    }
     
     let specificFields: Partial<Question> = {}
     if (type === 'MCQ') {

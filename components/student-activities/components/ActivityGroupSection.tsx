@@ -6,12 +6,14 @@ interface ActivityGroupSectionProps {
     label: string
     activities: any[]
   }
+  draftMap?: Record<string, { updatedAt: string }>
   onStartActivity: (activity: any) => void
   onReviewActivity?: (activity: any) => void
 }
 
 export function ActivityGroupSection({
   group,
+  draftMap,
   onStartActivity,
   onReviewActivity,
 }: ActivityGroupSectionProps) {
@@ -25,6 +27,8 @@ export function ActivityGroupSection({
           <ActivityCardItem 
             key={activity.id}
             activity={activity}
+            hasDraft={Boolean(draftMap?.[activity.id])}
+            draftSavedAt={draftMap?.[activity.id]?.updatedAt}
             onStart={onStartActivity}
             onReview={onReviewActivity}
           />

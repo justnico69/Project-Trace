@@ -91,13 +91,13 @@ export function QuestionListEditor({
           <>
             {questionsForActiveTab.map((q, index) => (
               <div key={q.id} className="p-5 border rounded-xl bg-card relative shadow-sm">
-                <div className="flex justify-between items-start mb-4">
-                  <span className="text-sm font-semibold text-muted-foreground">
+                <div className="flex justify-between items-start mb-4 gap-2 flex-wrap">
+                  <span className="text-sm font-semibold text-muted-foreground mt-1">
                     Question {index + 1}
                   </span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     {timingMode === 'per_question' && (
-                      <div className="flex items-center gap-2 bg-muted/50 px-2 py-1 rounded-md border">
+                      <div className="flex items-center gap-1.5 bg-muted/50 px-2 py-1 rounded-md border">
                         <label className="text-xs font-medium text-muted-foreground">Time (sec):</label>
                         <Input 
                           type="number" 
@@ -107,6 +107,17 @@ export function QuestionListEditor({
                         />
                       </div>
                     )}
+                    <div className="flex items-center gap-1.5 bg-muted/50 px-2 py-1 rounded-md border">
+                      <label className="text-xs font-medium text-muted-foreground">Points:</label>
+                      <Input 
+                        type="number" 
+                        min={1}
+                        max={100}
+                        className="w-16 h-7 text-xs px-2" 
+                        value={q.maxScore ?? 1} 
+                        onChange={e => updateQuestion(q.id, 'maxScore', Math.max(1, parseInt(e.target.value) || 1))}
+                      />
+                    </div>
                     <Button variant="ghost" size="sm" className="text-red-500 h-8 px-2" onClick={() => removeQuestion(q.id)}>
                       <TrashIcon className="size-4" />
                     </Button>
