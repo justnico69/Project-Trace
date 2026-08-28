@@ -35,7 +35,7 @@ export default async function StudentDashboardPage() {
   const sessionsRes = await getActiveStudentSessionsAction({})
   const activeSessions = sessionsRes.success ? (sessionsRes.data as any[]) : []
   
-  const { activities, events, gradebookSettings, gradebookRecords, sessions, submissions, sections, gradebookColumns, gradebookScores, resources, pendingSection } = res.data as any
+  const { activities, events, gradebookSettings, gradebookRecords, sessions, submissions, sections, gradebookColumns, gradebookScores, resources, submissionDrafts, pendingSection } = res.data as any
 
   return (
     <StudentDashboardClient 
@@ -51,6 +51,7 @@ export default async function StudentDashboardPage() {
       gradebookColumns={gradebookColumns}
       gradebookScores={gradebookScores}
       resources={resources}
+      submissionDrafts={submissionDrafts || []}
       pendingSection={pendingSection}
     />
   )

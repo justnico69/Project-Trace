@@ -275,6 +275,32 @@ export function useActivitySubmission(
     return true
   }
 
+  const [guardOpen, setGuardOpen] = React.useState(false)
+
+  const skippedQuestions = React.useMemo(() => {
+    return questions
+      .map((q, idx) => ({
+        index: idx + 1,
+        type: q.type,
+        prompt: q.prompt,
+        isAnswered: isQuestionAnswered(q),
+      }))
+      .filter(item => !item.isAnswered)
+      .map(({ index, type, prompt }) => ({ index, type, prompt }))
+  }, [questions, answers])
+
+  const hasExternalLinkSkipped = React.useMemo(() => {
+    return skippedQuestions.some(q => q.type === 'EXTERNAL_LINK')
+  }, [skippedQuestions])
+
+  function handleSubmitWithGuard() {
+    if (skippedQuestions.length > 0) {
+      setGuardOpen(true)
+      return
+    }
+    handleSubmit()
+  }
+
   return {
     answers,
     isSubmitting,
@@ -283,12 +309,17 @@ export function useActivitySubmission(
     resultDetails,
     showResultModal,
     setShowResultModal,
+    guardOpen,
+    setGuardOpen,
+    skippedQuestions,
+    hasExternalLinkSkipped,
     parsonLines,
     handleMCQChange,
     handleTextChange,
     handleParsonDragEnd,
     handleEditorMount,
     handleSubmit,
+    handleSubmitWithGuard,
     isQuestionAnswered
   }
 }

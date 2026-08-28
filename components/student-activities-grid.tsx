@@ -8,9 +8,10 @@ import { StudentReviewDialog } from './student-activities/components/StudentRevi
 
 interface StudentActivitiesGridProps {
   activities: any[]
+  draftMap?: Record<string, { updatedAt: string }>
 }
 
-export function StudentActivitiesGrid({ activities }: StudentActivitiesGridProps) {
+export function StudentActivitiesGrid({ activities, draftMap }: StudentActivitiesGridProps) {
   const {
     selectedActivity,
     setSelectedActivity,
@@ -20,8 +21,13 @@ export function StudentActivitiesGrid({ activities }: StudentActivitiesGridProps
   } = useStudentActivitiesGrid(activities)
 
   const handleStartActivity = React.useCallback((activity: any) => {
-    setSelectedActivity(activity)
-  }, [setSelectedActivity])
+    const enriched = {
+      ...activity,
+      hasDraft: Boolean(draftMap?.[activity.id]),
+      draftSavedAt: draftMap?.[activity.id]?.updatedAt,
+    }
+    setSelectedActivity(enriched)
+  }, [setSelectedActivity, draftMap])
 
   const handleReviewActivity = React.useCallback((activity: any) => {
     setReviewActivityId(activity.id)
@@ -42,6 +48,7 @@ export function StudentActivitiesGrid({ activities }: StudentActivitiesGridProps
           <ActivityGroupSection 
             key={group.label}
             group={group}
+            draftMap={draftMap}
             onStartActivity={handleStartActivity}
             onReviewActivity={handleReviewActivity}
           />

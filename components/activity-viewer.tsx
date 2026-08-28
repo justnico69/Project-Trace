@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 
 // Hooks
@@ -14,6 +15,7 @@ import { useMobileQuizLock } from './activity-viewer/hooks/useMobileQuizLock'
 import { StartConfirmationModal } from './activity-viewer/components/StartConfirmationModal'
 import { FocusLostWarningModal } from './activity-viewer/components/FocusLostWarningModal'
 import { ResultScoreModal } from './activity-viewer/components/ResultScoreModal'
+import { SubmissionGuardDialog } from './activity-viewer/components/SubmissionGuardDialog'
 import { ActivityHeader } from './activity-viewer/components/ActivityHeader'
 import { McqQuestionViewer } from './activity-viewer/components/question-viewers/McqQuestionViewer'
 import { ParsonsQuestionViewer } from './activity-viewer/components/question-viewers/ParsonsQuestionViewer'
@@ -93,12 +95,17 @@ export function ActivityViewer({ activity, initialDraft }: ActivityViewerProps) 
     resultScore,
     resultDetails,
     showResultModal,
+    guardOpen,
+    setGuardOpen,
+    skippedQuestions,
+    hasExternalLinkSkipped,
     parsonLines,
     handleMCQChange,
     handleTextChange,
     handleParsonDragEnd,
     handleEditorMount,
     handleSubmit,
+    handleSubmitWithGuard,
     isQuestionAnswered
   } = useActivitySubmission(activity, questions, focusLostReported, violationCount, isSubmittingRef, initialDraft)
 
@@ -111,9 +118,9 @@ export function ActivityViewer({ activity, initialDraft }: ActivityViewerProps) 
         return prev
       })
     } else {
-      await handleSubmit()
+      handleSubmitWithGuard()
     }
-  }, [currentQuestionIndex, questions.length, handleSubmit])
+  }, [currentQuestionIndex, questions.length, handleSubmitWithGuard])
 
   const {
     timingMode,
@@ -182,10 +189,13 @@ export function ActivityViewer({ activity, initialDraft }: ActivityViewerProps) 
 
       <div className="space-y-6 sm:space-y-12">
         <div key={currentQuestion.id} className="space-y-3 sm:space-y-4 border rounded-xl p-4 sm:p-6 bg-card shadow-sm animate-in fade-in slide-in-from-right-4 duration-300">
-          <div className="flex justify-between items-start mb-2 sm:mb-4 border-b pb-3 sm:pb-4">
+          <div className="flex justify-between items-start mb-2 sm:mb-4 border-b pb-3 sm:pb-4 gap-2">
             <h3 className="font-medium text-base sm:text-lg leading-relaxed">
               {currentQuestion.prompt}
             </h3>
+            <Badge variant="outline" className="text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-muted/60 text-muted-foreground shrink-0 mt-0.5">
+              {currentQuestion.maxScore || 1} pt{(currentQuestion.maxScore || 1) !== 1 ? 's' : ''}
+            </Badge>
           </div>
           
           {currentQuestion.type === 'MCQ' && (
@@ -243,10 +253,10 @@ export function ActivityViewer({ activity, initialDraft }: ActivityViewerProps) 
         </Button>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
-          {currentQuestionIndex < questions.length - 1 && questions.every(isQuestionAnswered) && (
+          {currentQuestionIndex < questions.length - 1 && (
             <Button
               variant="outline"
-              onClick={handleSubmit}
+              onClick={handleSubmitWithGuard}
               disabled={isSubmitting}
               size="default"
               className="shadow-sm text-xs sm:text-sm px-2.5 sm:px-4 text-muted-foreground hover:text-foreground bg-background"
@@ -260,6 +270,20 @@ export function ActivityViewer({ activity, initialDraft }: ActivityViewerProps) 
         </div>
       </div>
 
+      <SubmissionGuardDialog 
+        open={guardOpen && !showResultModal}
+        skippedQuestions={skippedQuestions}
+        hasExternalLinkSkipped={hasExternalLinkSkipped}
+        onGoBack={(firstSkippedIndex) => {
+          setGuardOpen(false)
+          setCurrentQuestionIndex(firstSkippedIndex - 1)
+        }}
+        onSubmitAnyway={() => {
+          setGuardOpen(false)
+          handleSubmit()
+        }}
+        onClose={() => setGuardOpen(false)}
+      />
       <FocusLostWarningModal open={focusLost && !showResultModal} violationCount={violationCount} onResume={() => setFocusLost(false)} />
       <ResultScoreModal open={showResultModal} resultScore={resultScore} violationCount={violationCount} resultDetails={resultDetails} />
     </div>

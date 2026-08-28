@@ -1,16 +1,18 @@
 import React from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { CheckCircleIcon, CalendarIcon, AlertTriangleIcon, FileTextIcon, ClockIcon } from 'lucide-react'
+import { CheckCircleIcon, CalendarIcon, AlertTriangleIcon, FileTextIcon, ClockIcon, RotateCcwIcon } from 'lucide-react'
 import { format, isBefore, isAfter } from 'date-fns'
 
 interface ActivityCardItemProps {
   activity: any
+  hasDraft?: boolean
+  draftSavedAt?: string
   onStart: (activity: any) => void
   onReview?: (activity: any) => void
 }
 
-export function ActivityCardItem({ activity, onStart, onReview }: ActivityCardItemProps) {
+export function ActivityCardItem({ activity, hasDraft = false, draftSavedAt, onStart, onReview }: ActivityCardItemProps) {
   const hasSubmitted = activity.submissions && activity.submissions.length > 0
   const submission = hasSubmitted ? activity.submissions[0] : null
   const score = submission ? submission.score : null
@@ -66,27 +68,38 @@ export function ActivityCardItem({ activity, onStart, onReview }: ActivityCardIt
 
   return (
     <div className={`bg-card rounded-xl p-4.5 border transition-all flex flex-col shadow-xs hover:shadow-sm ${
-      isClosingSoon ? 'border-amber-500/40 bg-amber-50/10 dark:bg-amber-950/5' : 'border-border/40 hover:border-border/80'
+      hasDraft && !hasSubmitted
+        ? 'border-indigo-500/40 bg-indigo-50/10 dark:bg-indigo-950/10'
+        : isClosingSoon
+        ? 'border-amber-500/40 bg-amber-50/10 dark:bg-amber-950/5'
+        : 'border-border/40 hover:border-border/80'
     }`}>
       <div className="flex justify-between items-start mb-1.5 gap-2">
         <h3 className="font-semibold text-base text-foreground tracking-tight">{activity.template?.title || 'Untitled Activity'}</h3>
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
           {hasSubmitted ? (
             <CheckCircleIcon className="size-4.5 text-emerald-500 shrink-0 mt-0.5" />
           ) : !isLocked ? (
             <>
+              {hasDraft && (
+                <Badge variant="outline" className="text-[10px] font-bold px-1.5 py-0 shrink-0 gap-1 bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30">
+                  <RotateCcwIcon className="size-2.5" /> In Progress
+                </Badge>
+              )}
               {activity.latePenalty > 0 && (
                 <Badge variant="outline" className="text-[10px] font-bold px-1.5 py-0 shrink-0 bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/40">
                   ⚠️ -{activity.latePenalty}% Late
                 </Badge>
               )}
-              <Badge variant="outline" className={`text-[10px] font-bold px-1.5 py-0 shrink-0 gap-1 ${
-                isClosingSoon 
-                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/40' 
-                  : 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/30'
-              }`}>
-                {isClosingSoon ? ' Closing Soon!' : 'Open'}
-              </Badge>
+              {isClosingSoon ? (
+                <Badge variant="outline" className="text-[10px] font-bold px-1.5 py-0 shrink-0 gap-1 bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/40">
+                  Closing Soon!
+                </Badge>
+              ) : !hasDraft ? (
+                <Badge variant="outline" className="text-[10px] font-bold px-1.5 py-0 shrink-0 gap-1 bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/30">
+                  Open
+                </Badge>
+              ) : null}
             </>
           ) : null}
         </div>
@@ -155,12 +168,16 @@ export function ActivityCardItem({ activity, onStart, onReview }: ActivityCardIt
           <Button 
             size="sm"
             className={`h-8 text-xs px-3 shrink-0 ${
-              isClosingSoon ? 'bg-amber-600 hover:bg-amber-700 text-white' : ''
+              isClosingSoon 
+                ? 'bg-amber-600 hover:bg-amber-700 text-white' 
+                : hasDraft 
+                ? 'bg-indigo-600 hover:bg-indigo-700 text-white' 
+                : ''
             }`}
             disabled={isLocked}
             onClick={() => onStart(activity)}
           >
-            {isLocked ? 'Locked' : 'Start'}
+            {isLocked ? 'Locked' : hasDraft ? 'Resume' : 'Start'}
           </Button>
         )}
       </div>

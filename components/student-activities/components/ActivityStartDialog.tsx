@@ -2,7 +2,8 @@ import React from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { BookOpenIcon, AlertTriangleIcon, ArrowRightIcon } from 'lucide-react'
+import { BookOpenIcon, AlertTriangleIcon, ArrowRightIcon, RotateCcwIcon, CheckCircleIcon } from 'lucide-react'
+import { format } from 'date-fns'
 
 interface ActivityStartDialogProps {
   selectedActivity: any | null
@@ -17,20 +18,48 @@ export function ActivityStartDialog({
 
   if (!selectedActivity) return null
 
+  const hasDraft = selectedActivity.hasDraft === true
+  const draftSavedAt = selectedActivity.draftSavedAt
+
   return (
     <Dialog open={selectedActivity !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-[700px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl font-bold">
-            <BookOpenIcon className="size-5 text-primary" />
-            Preparation Flashcard
+            {hasDraft ? (
+              <>
+                <RotateCcwIcon className="size-5 text-indigo-500" />
+                Resume Your Progress
+              </>
+            ) : (
+              <>
+                <BookOpenIcon className="size-5 text-primary" />
+                Preparation Flashcard
+              </>
+            )}
           </DialogTitle>
           <DialogDescription>
-            Review study details and guidelines before launching the session.
+            {hasDraft
+              ? "Your in-progress answers were safely saved. You can pick up right where you left off."
+              : "Review study details and guidelines before launching the session."}
           </DialogDescription>
         </DialogHeader>
 
         <div className="py-4 space-y-4">
+          {hasDraft && (
+            <div className="bg-indigo-50/60 dark:bg-indigo-950/20 border border-indigo-200/60 dark:border-indigo-900/40 rounded-lg p-4 flex gap-3 items-start text-indigo-950 dark:text-indigo-200">
+              <CheckCircleIcon className="size-5 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <h5 className="font-semibold text-sm">
+                  Active Progress Restored
+                </h5>
+                <p className="text-xs text-indigo-900/90 dark:text-indigo-300/90 leading-normal">
+                  We found saved draft answers from your earlier session{draftSavedAt ? ` (last saved ${format(new Date(draftSavedAt), 'MMM d, yyyy h:mm a')})` : ''}. Clicking resume will automatically reload your answered questions.
+                </p>
+              </div>
+            </div>
+          )}
+
           <div className="bg-primary/5 border border-primary/20 rounded-lg p-4 space-y-2">
             <h4 className="font-semibold text-foreground text-sm uppercase tracking-wider">
               Instructor Instructions & Notes
@@ -90,14 +119,14 @@ export function ActivityStartDialog({
             Cancel
           </Button>
           <Button 
-            className="bg-primary hover:bg-primary/90 text-primary-foreground"
+            className={hasDraft ? "bg-indigo-600 hover:bg-indigo-700 text-white" : "bg-primary hover:bg-primary/90 text-primary-foreground"}
             onClick={() => {
               const id = selectedActivity.id
               onClose()
               router.push(`/student/activity/${id}`)
             }}
           >
-            I am Ready, Start <ArrowRightIcon className="size-4 ml-1.5" />
+            {hasDraft ? "Resume Quiz" : "I am Ready, Start"} <ArrowRightIcon className="size-4 ml-1.5" />
           </Button>
         </DialogFooter>
       </DialogContent>
