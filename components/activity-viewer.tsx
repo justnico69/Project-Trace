@@ -38,6 +38,8 @@ export interface Question {
   errorOutput?: string
   maxScore?: number
   duration?: number
+  codeSnippet?: string
+  codeLanguage?: string
 }
 
 export interface QuizTemplate {
