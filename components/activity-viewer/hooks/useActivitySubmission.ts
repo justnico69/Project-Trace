@@ -23,6 +23,7 @@ export interface SubmissionResultDetails {
   totalMaxScore?: number
   penaltyPoints?: number
   latePenalty?: number
+  timeTaken?: number | null
 }
 
 export interface ActivityDraftData {
@@ -37,9 +38,30 @@ export function useActivitySubmission(
   focusLostReported: boolean,
   violationCount: number = 0,
   externalSubmittingRef?: React.RefObject<boolean>,
-  initialDraft?: ActivityDraftData | null
+  initialDraft?: ActivityDraftData | null,
+  startConfirmed: boolean = true
 ) {
   const activityId = activity.id
+
+  const [elapsedSeconds, setElapsedSeconds] = React.useState<number>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem(`trace_time_${activityId}`)
+        if (saved) {
+          const parsed = parseInt(saved, 10)
+          if (!isNaN(parsed) && parsed >= 0) return parsed
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    return 0
+  })
+
+  const elapsedSecondsRef = React.useRef(elapsedSeconds)
+  React.useEffect(() => {
+    elapsedSecondsRef.current = elapsedSeconds
+  }, [elapsedSeconds])
 
   const [parsonLines, setParsonLines] = React.useState<Record<string, { id: string, content: string }[]>>(() => {
     // 1. Check server draft
@@ -112,6 +134,25 @@ export function useActivitySubmission(
   const [resultScore, setResultScore] = React.useState<number | null>(null)
   const [resultDetails, setResultDetails] = React.useState<SubmissionResultDetails | null>(null)
   const [showResultModal, setShowResultModal] = React.useState(false)
+
+  // Resilient elapsed time counter running while quiz is actively in progress
+  React.useEffect(() => {
+    if (!startConfirmed || showResultModal || isSubmittingRef.current) return
+
+    const timer = setInterval(() => {
+      setElapsedSeconds(prev => {
+        const next = prev + 1
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.setItem(`trace_time_${activityId}`, next.toString())
+          } catch {}
+        }
+        return next
+      })
+    }, 1000)
+
+    return () => clearInterval(timer)
+  }, [startConfirmed, showResultModal, activityId, isSubmittingRef])
 
   // Track changes to prevent unnecessary network autosave requests
   const isDirtyRef = React.useRef(false)
@@ -238,7 +279,8 @@ export function useActivitySubmission(
       activityId: activity.id,
       answers,
       focusLost: focusLostReported,
-      violationCount
+      violationCount,
+      timeTaken: elapsedSecondsRef.current
     })
 
     if (res.success) {
@@ -248,6 +290,7 @@ export function useActivitySubmission(
           localStorage.removeItem(`trace_answers_${activityId}`)
           localStorage.removeItem(`trace_parson_${activityId}`)
           localStorage.removeItem(`trace_violations_${activityId}`)
+          localStorage.removeItem(`trace_time_${activityId}`)
         } catch {
           // Ignore storage errors
         }

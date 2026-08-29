@@ -61,7 +61,7 @@ async function fetchStudentDashboardData(sectionIds: string[], userId: string) {
         },
         submissions: {
           where: { userId },
-          select: { score: true, focusLost: true, violationCount: true },
+          select: { score: true, focusLost: true, violationCount: true, timeTaken: true },
         },
       },
       orderBy: { createdAt: 'desc' },
@@ -115,6 +115,7 @@ async function fetchStudentDashboardData(sectionIds: string[], userId: string) {
         activityId: true,
         focusLost: true,
         violationCount: true,
+        timeTaken: true,
         activity: { select: { sectionId: true } },
       },
     }),
@@ -219,6 +220,7 @@ const submitActivitySchema = z.object({
   answers: z.record(z.string(), z.any()),
   focusLost: z.boolean().default(false),
   violationCount: z.number().min(0).max(100).default(0),
+  timeTaken: z.number().int().nonnegative().optional(),
 });
 
 async function submitActivity(input: z.infer<typeof submitActivitySchema>, user: UserContext) {
@@ -271,6 +273,7 @@ async function submitActivity(input: z.infer<typeof submitActivitySchema>, user:
         score: finalPercentage,
         focusLost: input.focusLost,
         violationCount: input.violationCount,
+        timeTaken: input.timeTaken,
         answers: input.answers,
       },
     });
@@ -297,6 +300,7 @@ async function submitActivity(input: z.infer<typeof submitActivitySchema>, user:
     totalMaxScore,
     penaltyPoints,
     latePenalty: activity.latePenalty || 0,
+    timeTaken: input.timeTaken ?? null,
     submissionId: submission.id,
   };
 }
@@ -513,6 +517,7 @@ async function getStudentSubmissionReview(
       sectionName: activity.section.name,
       courseTitle: activity.section.course.title,
       submittedAt: submission.createdAt.toISOString(),
+      timeTaken: submission.timeTaken ?? null,
       violationCount: submission.violationCount,
       focusLost: submission.focusLost,
       questions: null, // Strictly null to prevent devtools inspection
@@ -535,6 +540,7 @@ async function getStudentSubmissionReview(
     sectionName: activity.section.name,
     courseTitle: activity.section.course.title,
     submittedAt: submission.createdAt.toISOString(),
+    timeTaken: submission.timeTaken ?? null,
     violationCount: submission.violationCount,
     focusLost: submission.focusLost,
     questions: detailedQuestions,

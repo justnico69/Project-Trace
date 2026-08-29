@@ -109,7 +109,7 @@ export function ActivityViewer({ activity, initialDraft }: ActivityViewerProps) 
     handleSubmit,
     handleSubmitWithGuard,
     isQuestionAnswered
-  } = useActivitySubmission(activity, questions, focusLostReported, violationCount, isSubmittingRef, initialDraft)
+  } = useActivitySubmission(activity, questions, focusLostReported, violationCount, isSubmittingRef, initialDraft, startConfirmed)
 
   useMobileQuizLock(startConfirmed && !showResultModal && isSecure)
 

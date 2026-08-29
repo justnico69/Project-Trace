@@ -7,8 +7,18 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { CheckIcon, ShieldAlertIcon, AlertTriangleIcon } from 'lucide-react'
+import { CheckIcon, ShieldAlertIcon, AlertTriangleIcon, ClockIcon } from 'lucide-react'
 import { useRouter } from 'next/navigation'
+
+function formatDuration(seconds?: number | null): string {
+  if (seconds === undefined || seconds === null || seconds < 0) return '0s'
+  const h = Math.floor(seconds / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  const s = seconds % 60
+  if (h > 0) return `${h}h ${m}m ${s}s`
+  if (m > 0) return `${m}m ${s}s`
+  return `${s}s`
+}
 
 interface ResultScoreModalProps {
   open: boolean
@@ -21,6 +31,7 @@ interface ResultScoreModalProps {
     totalMaxScore?: number
     penaltyPoints?: number
     latePenalty?: number
+    timeTaken?: number | null
   } | null
 }
 
@@ -97,11 +108,24 @@ export function ResultScoreModal({ open, resultScore, violationCount = 0, result
                       </div>
                     </div>
                   )}
+                  {/* Total Time Taken Banner */}
+                  {resultDetails?.timeTaken !== undefined && resultDetails?.timeTaken !== null && (
+                    <div className="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full bg-muted/60 text-muted-foreground text-xs font-medium border border-border/40 mt-1">
+                      <ClockIcon className="size-3.5 text-primary" />
+                      <span>Time Taken: <strong className="text-foreground">{formatDuration(resultDetails.timeTaken)}</strong></span>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-2">
                   <div className="text-lg font-medium">Pending Manual Grading</div>
                   <p className="text-sm text-muted-foreground">This quiz contains questions that require your instructor&apos;s review.</p>
+                  {resultDetails?.timeTaken !== undefined && resultDetails?.timeTaken !== null && (
+                    <div className="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full bg-muted/60 text-muted-foreground text-xs font-medium border border-border/40 mt-1">
+                      <ClockIcon className="size-3.5 text-primary" />
+                      <span>Time Taken: <strong className="text-foreground">{formatDuration(resultDetails.timeTaken)}</strong></span>
+                    </div>
+                  )}
                 </div>
               )}
 

@@ -28,6 +28,16 @@ interface SubmissionDetailModalProps {
   onScoreUpdated?: (submissionId: string, earnedPoints: number, scorePercent: number) => void
 }
 
+function formatDuration(seconds?: number | null): string {
+  if (seconds === undefined || seconds === null || seconds < 0) return '0s'
+  const h = Math.floor(seconds / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  const s = seconds % 60
+  if (h > 0) return `${h}h ${m}m ${s}s`
+  if (m > 0) return `${m}m ${s}s`
+  return `${s}s`
+}
+
 function normalizeCodeLines(code: string): string {
   return code
     .replace(/\r\n/g, '\n')
@@ -296,6 +306,11 @@ export function SubmissionDetailModal({ submissionId, onClose, onReset, onScoreU
                   <h3 className="font-bold text-base text-foreground truncate">{detail.studentName}</h3>
                   <p className="text-xs font-mono text-muted-foreground">ID: {detail.universityId}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">Quiz: <strong>{detail.quizTitle}</strong></p>
+                  {detail.timeTaken !== undefined && detail.timeTaken !== null && (
+                    <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5 font-medium">
+                      <ClockIcon className="size-3 text-primary" /> Time Taken: <strong className="text-foreground">{formatDuration(detail.timeTaken)}</strong>
+                    </p>
+                  )}
                 </div>
 
                 {/* Score Override & Reset Card */}

@@ -306,6 +306,7 @@ async function getSubmissionDetail(input: z.infer<typeof getSubmissionDetailSche
     totalMaxScore,
     violationCount: submission.violationCount,
     focusLost: submission.focusLost,
+    timeTaken: submission.timeTaken,
     createdAt: submission.createdAt,
     questions,
     answers,

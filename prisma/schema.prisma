@@ -177,6 +177,7 @@ model Submission {
   score          Float
   focusLost      Boolean  @default(false)
   violationCount Int      @default(0)
+  timeTaken      Int?     // Total time taken to complete quiz in seconds
   answers        Json?
   createdAt      DateTime @default(now())
 
