@@ -60,9 +60,17 @@ export function McqQuestionViewer({
             <div className="pt-0.5">
               <input 
                 type="radio" 
+                value={optIndex.toString()}
                 name={`q-${question.id}`}
                 checked={selectedOption === optIndex}
                 onChange={() => onChange(optIndex)}
+                onKeyDown={(e) => {
+                  // Prevent arrow keys from changing the selected radio button natively
+                  // This stops users from accidentally changing answers when trying to scroll or navigate
+                  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+                    e.preventDefault();
+                  }
+                }}
                 className="size-4.5 text-primary cursor-pointer"
               />
             </div>
