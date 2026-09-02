@@ -48,11 +48,11 @@ export function ParsonsQuestionViewer({
   if (!lines) return null
 
   return (
-    <div className="bg-muted/30 p-3 sm:p-4 rounded-xl border">
+    <div className="bg-muted/30 p-3 sm:p-4 rounded-xl border" data-parsons-area>
       <p className="text-xs sm:text-sm text-muted-foreground mb-3 sm:mb-4">
         Drag and drop the lines of code to form the correct sequence.{' '}
         <span className="inline sm:hidden text-[11px] text-muted-foreground/70">
-          (Hold the ⠿ handle to drag)
+          (Hold any line to drag it)
         </span>
       </p>
       <DndContext 

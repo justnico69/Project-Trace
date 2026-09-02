@@ -33,23 +33,38 @@ export function useActivityTimer(
     handleNextOrSubmitRef.current = handleNextOrSubmit
   })
 
+  // Track questions or types whose timers already auto-advanced so we don't
+  // re-fire handleNextOrSubmit when the student navigates back to them.
+  const expiredQuestionsRef = React.useRef<Set<string>>(new Set())
+  const expiredTypesRef = React.useRef<Set<string>>(new Set())
+
   React.useEffect(() => {
     if (!startConfirmed || timingMode === 'none' || !currentQuestion || showResultModal) return
+
+    // If this question or type already expired once, don't restart the auto-skip timer.
+    if (timingMode === 'per_question' && expiredQuestionsRef.current.has(currentQuestion.id)) {
+      return
+    }
+    if (timingMode === 'per_type' && expiredTypesRef.current.has(currentQuestion.type)) {
+      return
+    }
 
     const timer = setInterval(() => {
       if (timingMode === 'per_type') {
         const currentLeft = typeTimeRemainingRef.current[currentQuestion.type] || 0
         if (currentLeft <= 1) {
-          handleNextOrSubmitRef.current()
+          expiredTypesRef.current.add(currentQuestion.type)
           setTypeTimeRemaining(prev => ({ ...prev, [currentQuestion.type]: 0 }))
+          handleNextOrSubmitRef.current()
         } else {
           setTypeTimeRemaining(prev => ({ ...prev, [currentQuestion.type]: currentLeft - 1 }))
         }
       } else if (timingMode === 'per_question') {
         const currentLeft = questionTimeRemainingRef.current[currentQuestion.id] ?? (currentQuestion.duration || 60)
         if (currentLeft <= 1) {
-          handleNextOrSubmitRef.current()
+          expiredQuestionsRef.current.add(currentQuestion.id)
           setQuestionTimeRemaining(prev => ({ ...prev, [currentQuestion.id]: 0 }))
+          handleNextOrSubmitRef.current()
         } else {
           setQuestionTimeRemaining(prev => ({ ...prev, [currentQuestion.id]: currentLeft - 1 }))
         }

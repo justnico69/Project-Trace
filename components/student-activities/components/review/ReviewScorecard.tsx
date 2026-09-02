@@ -4,11 +4,22 @@ import React from 'react'
 import { AwardIcon, ClockIcon, CheckCircle2Icon, AlertTriangleIcon } from 'lucide-react'
 import { format } from 'date-fns'
 
+function formatDuration(seconds?: number | null): string {
+  if (seconds === undefined || seconds === null || seconds < 0) return ''
+  const h = Math.floor(seconds / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  const s = seconds % 60
+  if (h > 0) return `${h}h ${m}m ${s}s`
+  if (m > 0) return `${m}m ${s}s`
+  return `${s}s`
+}
+
 interface ReviewScorecardProps {
   score: number | null
   rawScore: number
   totalMaxScore: number
   submittedAt: string | null
+  timeTaken?: number | null
   violationCount: number
   latePenalty?: number
   unpenalizedScore?: number
@@ -20,6 +31,7 @@ export function ReviewScorecard({
   rawScore,
   totalMaxScore,
   submittedAt,
+  timeTaken,
   violationCount,
   latePenalty,
   unpenalizedScore,
@@ -78,13 +90,21 @@ export function ReviewScorecard({
         </div>
         <div className="min-w-0">
           <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
-            Submitted At
+            Date & Duration
           </span>
           <div className="text-xs sm:text-sm font-bold text-foreground truncate">
             {submittedAt ? format(new Date(submittedAt), 'MMM d, yyyy') : '—'}
           </div>
-          <div className="text-[11px] text-muted-foreground font-medium">
-            {submittedAt ? format(new Date(submittedAt), 'h:mm a') : ''}
+          <div className="text-[11px] text-muted-foreground font-medium flex items-center gap-1.5 flex-wrap">
+            <span>{submittedAt ? format(new Date(submittedAt), 'h:mm a') : ''}</span>
+            {timeTaken !== undefined && timeTaken !== null && formatDuration(timeTaken) && (
+              <>
+                <span>•</span>
+                <span className="font-semibold text-foreground bg-muted/80 px-1 rounded text-[10px]">
+                  {formatDuration(timeTaken)} taken
+                </span>
+              </>
+            )}
           </div>
         </div>
       </div>

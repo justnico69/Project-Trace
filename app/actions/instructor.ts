@@ -536,20 +536,24 @@ async function uploadRoster(
     s => !existingUnivIds.has(s.studentId.toLowerCase())
   );
 
-  const userCreateData = await Promise.all(
-    newStudents.map(async (s) => {
-      const defaultPin = s.studentId.slice(0, 6).padEnd(6, '0');
-      const hashedPin = await bcrypt.hash(defaultPin, 12);
-      return {
-        universityId: s.studentId,
-        name: s.name || `Student ${s.studentId}`,
-        email: s.email || null,
-        pin: hashedPin,
-        role: 'STUDENT' as const,
-        pinChanged: false,
-      };
-    })
-  );
+  // Process password hashing sequentially with microtask yields between iterations.
+  // Using work factor 10 (OWASP baseline) prevents CPU starvation and prevents blocking
+  // the Node.js event loop during bulk roster imports.
+  const userCreateData = [];
+  for (const s of newStudents) {
+    const defaultPin = s.studentId.slice(0, 6).padEnd(6, '0');
+    const hashedPin = await bcrypt.hash(defaultPin, 10);
+    userCreateData.push({
+      universityId: s.studentId,
+      name: s.name || `Student ${s.studentId}`,
+      email: s.email || null,
+      pin: hashedPin,
+      role: 'STUDENT' as const,
+      pinChanged: false,
+    });
+    // Yield to event loop to service concurrent HTTP traffic
+    await new Promise(resolve => setImmediate(resolve));
+  }
 
   const userCreateOps = userCreateData.map(data => prisma.user.create({ data }));
 
@@ -699,20 +703,29 @@ async function getSubmissions(
   return {
     data: submissions.map((s) => {
       let questions: any[] = [];
+      let templateError = false;
       try {
         const rawQ = s.activity.template.questions;
         if (typeof rawQ === 'string') {
-          questions = JSON.parse(rawQ);
+          const parsed = JSON.parse(rawQ);
+          if (Array.isArray(parsed)) {
+            questions = parsed;
+          } else {
+            templateError = true;
+          }
         } else if (Array.isArray(rawQ)) {
           questions = rawQ;
+        } else if (rawQ !== null && rawQ !== undefined) {
+          templateError = true;
         }
       } catch (e) {
+        templateError = true;
         questions = [];
       }
 
-      const totalMaxScore = questions.length > 0 
+      const totalMaxScore = (!templateError && Array.isArray(questions) && questions.length > 0)
         ? questions.reduce((acc: number, q: any) => acc + (typeof q?.maxScore === 'number' ? q.maxScore : 1), 0)
-        : 10; // Default to 10 points max if uncalculated
+        : 10; // Default to 10 points max if uncalculated or malformed
 
       const pointsEarned = Math.max(0, Math.round((s.score / 100) * totalMaxScore));
 
@@ -721,6 +734,7 @@ async function getSubmissions(
         quizTitle: s.activity.template.title,
         totalMaxScore,
         pointsEarned,
+        templateError,
       };
     }),
     page,
@@ -790,11 +804,15 @@ async function getActivityScoresForCopy(
   let questions: any[] = [];
   try {
     const rawQ = activity.template.questions;
-    if (typeof rawQ === 'string') questions = JSON.parse(rawQ);
-    else if (Array.isArray(rawQ)) questions = rawQ;
+    if (typeof rawQ === 'string') {
+      const parsed = JSON.parse(rawQ);
+      if (Array.isArray(parsed)) questions = parsed;
+    } else if (Array.isArray(rawQ)) {
+      questions = rawQ;
+    }
   } catch { questions = []; }
 
-  const totalMaxScore = questions.length > 0
+  const totalMaxScore = Array.isArray(questions) && questions.length > 0
     ? questions.reduce((acc: number, q: any) => acc + (typeof q?.maxScore === 'number' ? q.maxScore : 1), 0)
     : 10;
 

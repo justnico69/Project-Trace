@@ -139,6 +139,7 @@ export function StudentReviewDialog({
                 rawScore={reviewData.rawScore}
                 totalMaxScore={reviewData.totalMaxScore}
                 submittedAt={reviewData.submittedAt}
+                timeTaken={reviewData.timeTaken}
                 violationCount={reviewData.violationCount}
                 latePenalty={reviewData.latePenalty}
                 unpenalizedScore={reviewData.unpenalizedScore}

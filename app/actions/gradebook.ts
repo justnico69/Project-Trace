@@ -285,13 +285,27 @@ async function getSubmissionDetail(input: z.infer<typeof getSubmissionDetailSche
 
   await requireSectionOwnership(submission.activity.sectionId, user);
 
-  const questions = (submission.activity.template.questions as any[]) || [];
+  let questions: any[] = [];
+  try {
+    const rawQ = submission.activity.template.questions;
+    if (typeof rawQ === 'string') {
+      const parsed = JSON.parse(rawQ);
+      if (Array.isArray(parsed)) questions = parsed;
+    } else if (Array.isArray(rawQ)) {
+      questions = rawQ;
+    }
+  } catch {
+    questions = [];
+  }
+
   const answers = (submission.answers as Record<string, any>) || {};
 
   let totalMaxScore = 0;
-  questions.forEach((q: any) => {
-    totalMaxScore += q.maxScore || 1;
-  });
+  if (Array.isArray(questions)) {
+    questions.forEach((q: any) => {
+      totalMaxScore += q?.maxScore || 1;
+    });
+  }
   if (totalMaxScore === 0) totalMaxScore = 10;
 
   const earnedPoints = Math.round((submission.score / 100) * totalMaxScore);
@@ -306,6 +320,7 @@ async function getSubmissionDetail(input: z.infer<typeof getSubmissionDetailSche
     totalMaxScore,
     violationCount: submission.violationCount,
     focusLost: submission.focusLost,
+    timeTaken: submission.timeTaken,
     createdAt: submission.createdAt,
     questions,
     answers,

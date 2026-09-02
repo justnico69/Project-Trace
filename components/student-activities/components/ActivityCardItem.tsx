@@ -4,6 +4,16 @@ import { Badge } from '@/components/ui/badge'
 import { CheckCircleIcon, CalendarIcon, AlertTriangleIcon, FileTextIcon, ClockIcon, RotateCcwIcon } from 'lucide-react'
 import { format, isBefore, isAfter } from 'date-fns'
 
+function formatDuration(seconds?: number | null): string {
+  if (seconds === undefined || seconds === null || seconds < 0) return ''
+  const h = Math.floor(seconds / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  const s = seconds % 60
+  if (h > 0) return `${h}h ${m}m ${s}s`
+  if (m > 0) return `${m}m ${s}s`
+  return `${s}s`
+}
+
 interface ActivityCardItemProps {
   activity: any
   hasDraft?: boolean
@@ -122,6 +132,12 @@ export function ActivityCardItem({ activity, hasDraft = false, draftSavedAt, onS
             ) : (
               <div className="flex items-center gap-1.5 font-semibold text-xs text-emerald-600 dark:text-emerald-400 flex-wrap">
                 <span>Score: {rawScore} / {totalMaxScore}</span>
+                {submission?.timeTaken !== undefined && submission?.timeTaken !== null && formatDuration(submission.timeTaken) && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted/80 dark:bg-muted text-muted-foreground font-normal shrink-0 flex items-center gap-1">
+                    <ClockIcon className="size-2.5" />
+                    {formatDuration(submission.timeTaken)}
+                  </span>
+                )}
                 {activity.latePenalty > 0 && (
                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100/80 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 font-medium shrink-0">
                     -{activity.latePenalty}% Penalty

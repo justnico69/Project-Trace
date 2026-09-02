@@ -15,7 +15,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import Papa from 'papaparse'
-import { UploadIcon, TrashIcon, CheckIcon, XIcon, FileTextIcon, ClockIcon, AlertTriangleIcon, ShieldAlertIcon, ClipboardCopyIcon, CopyCheckIcon, ArrowLeftIcon } from 'lucide-react'
+import { UploadIcon, TrashIcon, CheckIcon, XIcon, FileTextIcon, ClockIcon, AlertTriangleIcon, ShieldAlertIcon, ClipboardCopyIcon, CopyCheckIcon, ArrowLeftIcon, RefreshCwIcon } from 'lucide-react'
 import { uploadRosterAction, removeStudentFromSectionAction, approveStudentAction, rejectStudentAction, createResourceAction, deleteResourceAction } from '@/app/actions/instructor'
 import { deployTemplateAction, removeDeployedTemplateAction, updateSectionActivityScheduleAction } from '@/app/actions/templates'
 import { Input } from '@/components/ui/input'
@@ -159,25 +159,37 @@ export function SectionDashboard({
   const [submissionsPage, setSubmissionsPage] = React.useState(1)
   const [submissionsTotalPages, setSubmissionsTotalPages] = React.useState(1)
   const [isLoadingSubmissions, setIsLoadingSubmissions] = React.useState(false)
+  const [isRefreshingSubmissions, setIsRefreshingSubmissions] = React.useState(false)
   const [isCopyingScores, setIsCopyingScores] = React.useState(false)
   const [copiedScores, setCopiedScores] = React.useState(false)
 
-  const fetchSubmissions = React.useCallback(async () => {
+  const fetchSubmissions = React.useCallback(async (silent = false) => {
     if (!viewSubmissionsActivityId) return
-    setIsLoadingSubmissions(true)
-    const res = await getSubmissionsAction({ 
-      activityId: viewSubmissionsActivityId || undefined,
-      page: submissionsPage, 
-      pageSize: 15
-    })
-    if (res.success && res.data) {
-      setSubmissionsData((res.data as any).data)
-      setSubmissionsTotalPages((res.data as any).totalPages)
-    } else {
-      toast.error((res as any).error || 'Failed to load submissions')
+    if (!silent) setIsLoadingSubmissions(true)
+    else setIsRefreshingSubmissions(true)
+    try {
+      const res = await getSubmissionsAction({ 
+        activityId: viewSubmissionsActivityId || undefined,
+        page: submissionsPage, 
+        pageSize: 15
+      })
+      if (res.success && res.data) {
+        setSubmissionsData((res.data as any).data)
+        setSubmissionsTotalPages((res.data as any).totalPages)
+      } else {
+        if (!silent) toast.error((res as any).error || 'Failed to load submissions')
+      }
+    } catch {
+      if (!silent) toast.error('Failed to load submissions')
+    } finally {
+      if (!silent) setIsLoadingSubmissions(false)
+      else setIsRefreshingSubmissions(false)
     }
-    setIsLoadingSubmissions(false)
   }, [viewSubmissionsActivityId, submissionsPage])
+
+  const handleManualRefreshSubmissions = React.useCallback(() => {
+    fetchSubmissions(false)
+  }, [fetchSubmissions])
 
   const handleScoreUpdated = React.useCallback((submissionId: string, earnedPoints: number, scorePercent: number) => {
     setSubmissionsData(prev =>
@@ -191,11 +203,13 @@ export function SectionDashboard({
 
   // Fetch submissions when dialog opens or page changes
   React.useEffect(() => {
-    fetchSubmissions()
+    fetchSubmissions(false)
   }, [fetchSubmissions])
 
-  // Live poll submissions every 15s while the submissions dialog is open
-  usePolling(fetchSubmissions, 15000, viewSubmissionsActivityId !== null)
+  // Live poll submissions every 15s silently while the submissions dialog is open
+  usePolling(() => {
+    fetchSubmissions(true)
+  }, 15000, viewSubmissionsActivityId !== null)
   // Upload Roster state
   interface ParsedStudentEntry {
     studentId: string
@@ -1445,6 +1459,17 @@ export function SectionDashboard({
                     )}
                   </Button>
                   <Button
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0 gap-2 h-9 text-xs sm:text-sm"
+                    onClick={handleManualRefreshSubmissions}
+                    disabled={isLoadingSubmissions || isRefreshingSubmissions}
+                    title="Refresh Submissions"
+                  >
+                    <RefreshCwIcon className={`size-3.5 ${isRefreshingSubmissions || isLoadingSubmissions ? 'animate-spin' : ''}`} />
+                    Refresh
+                  </Button>
+                  <Button
                     variant={copiedScores ? "default" : "outline"}
                     size="sm"
                     className={`shrink-0 gap-2 h-9 text-xs sm:text-sm transition-all ${
@@ -1475,7 +1500,7 @@ export function SectionDashboard({
                 onReset={fetchSubmissions}
                 onScoreUpdated={handleScoreUpdated}
               />
-            ) : isLoadingSubmissions ? (
+            ) : isLoadingSubmissions && submissionsData.length === 0 ? (
               <p className="text-muted-foreground text-center py-8">Loading submissions...</p>
             ) : (
               <>

@@ -73,6 +73,7 @@ model Section {
   gradebookRecords  GradebookRecord[]
   gradebookColumns  GradebookColumn[]
   resources         SectionResource[]
+  pendingRegistrations PendingRegistration[]
 
   @@index([instructorId])
   @@index([courseId])
@@ -177,6 +178,7 @@ model Submission {
   score          Float
   focusLost      Boolean  @default(false)
   violationCount Int      @default(0)
+  timeTaken      Int?     // Total time taken to complete quiz in seconds
   answers        Json?
   createdAt      DateTime @default(now())
 
@@ -215,6 +217,8 @@ model PendingRegistration {
   status       String   @default("PENDING")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  section      Section? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
 
   @@index([sectionId, status])
   @@index([email])
