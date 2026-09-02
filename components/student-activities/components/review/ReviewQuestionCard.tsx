@@ -6,6 +6,7 @@ import { CheckIcon, XIcon, ExternalLinkIcon, HelpCircleIcon } from 'lucide-react
 import { ReviewMcqViewer } from './ReviewMcqViewer'
 import { ReviewParsonsViewer } from './ReviewParsonsViewer'
 import { ReviewDebugViewer } from './ReviewDebugViewer'
+import { QuestionCodeSnippet } from '@/components/question-code-snippet'
 
 interface QuestionReviewItem {
   id: string
@@ -22,6 +23,8 @@ interface QuestionReviewItem {
   buggyCode?: string | null
   studentAnswer: any
   explanation?: string | null
+  codeSnippet?: string | null
+  codeLanguage?: string | null
 }
 
 interface ReviewQuestionCardProps {
@@ -80,6 +83,14 @@ export function ReviewQuestionCard({ question: q }: ReviewQuestionCardProps) {
       <div className="text-sm sm:text-base text-foreground font-medium whitespace-pre-wrap leading-relaxed">
         {q.prompt}
       </div>
+
+      {q.codeSnippet && (
+        <QuestionCodeSnippet
+          codeSnippet={q.codeSnippet}
+          codeLanguage={q.codeLanguage}
+          className="my-2"
+        />
+      )}
 
       {/* 3. Specialized Type Viewer */}
       {isMcq && (

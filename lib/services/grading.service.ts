@@ -11,6 +11,8 @@ export interface QuestionItem {
   starterCode?: string;
   starterLines?: string[];
   explanation?: string;
+  codeSnippet?: string;
+  codeLanguage?: string;
 }
 
 export interface ActivityGradingResult {
@@ -38,6 +40,8 @@ export interface DetailedQuestionReview {
   starterLines: string[];
   studentAnswer: any;
   explanation: string | null;
+  codeSnippet: string | null;
+  codeLanguage: string | null;
 }
 
 /**
@@ -171,6 +175,8 @@ export function buildDetailedQuestionReviews(
       starterLines: q.starterLines || [],
       studentAnswer: studentAnswer ?? null,
       explanation: q.explanation || null,
+      codeSnippet: q.codeSnippet || null,
+      codeLanguage: q.codeLanguage || null,
     };
   });
 

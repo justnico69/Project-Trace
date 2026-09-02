@@ -20,6 +20,7 @@ import {
   LinkIcon,
   RotateCcwIcon
 } from 'lucide-react'
+import { QuestionCodeSnippet } from '@/components/question-code-snippet'
 
 interface SubmissionDetailModalProps {
   submissionId: string | null
@@ -440,6 +441,11 @@ export function SubmissionDetailModal({ submissionId, onClose, onReset, onScoreU
                           <span className="text-xs text-muted-foreground">({maxScore} {maxScore === 1 ? 'pt' : 'pts'})</span>
                         </div>
                         <p className="font-medium text-sm text-foreground break-words">{q.prompt}</p>
+                        <QuestionCodeSnippet 
+                          codeSnippet={q.codeSnippet} 
+                          codeLanguage={q.codeLanguage} 
+                          className="mt-2.5" 
+                        />
                       </div>
                     </div>
 
