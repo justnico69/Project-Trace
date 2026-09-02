@@ -38,7 +38,7 @@ export function useQuestionBuilder() {
       const mapped = parsed.map((q: Question) => {
         const item = {
           ...q,
-          id: q.id || crypto.randomUUID(),
+          id: crypto.randomUUID(),
           duration: q.duration || 60,
           maxScore: typeof q.maxScore === 'number' ? q.maxScore : 1,
         }
