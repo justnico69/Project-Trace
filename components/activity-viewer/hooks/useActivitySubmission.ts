@@ -137,9 +137,10 @@ export function useActivitySubmission(
 
   // Resilient elapsed time counter running while quiz is actively in progress
   React.useEffect(() => {
-    if (!startConfirmed || showResultModal || isSubmittingRef.current) return
+    if (!startConfirmed || showResultModal || isSubmitting || isSubmittingRef.current) return
 
     const timer = setInterval(() => {
+      if (isSubmittingRef.current) return
       setElapsedSeconds(prev => {
         const next = prev + 1
         if (typeof window !== 'undefined') {
@@ -152,22 +153,44 @@ export function useActivitySubmission(
     }, 1000)
 
     return () => clearInterval(timer)
-  }, [startConfirmed, showResultModal, activityId, isSubmittingRef])
+  }, [startConfirmed, showResultModal, activityId, isSubmittingRef, isSubmitting])
 
   // Track changes to prevent unnecessary network autosave requests
   const isDirtyRef = React.useRef(false)
   const lastSavedPayloadRef = React.useRef<string>('')
 
-  // Client-side quick cache to localStorage whenever answers or parsonLines change
+  // Client-side quick cache to localStorage (debounced 500ms to prevent main thread blocking on rapid keystrokes)
   React.useEffect(() => {
     if (typeof window === 'undefined' || showResultModal) return
-    try {
-      localStorage.setItem(`trace_answers_${activityId}`, JSON.stringify(answers))
-      localStorage.setItem(`trace_parson_${activityId}`, JSON.stringify(parsonLines))
-    } catch {
-      // Ignore storage errors
-    }
+
+    const timerId = setTimeout(() => {
+      try {
+        localStorage.setItem(`trace_answers_${activityId}`, JSON.stringify(answers))
+        localStorage.setItem(`trace_parson_${activityId}`, JSON.stringify(parsonLines))
+      } catch {
+        // Ignore storage errors
+      }
+    }, 500)
+
+    return () => clearTimeout(timerId)
   }, [answers, parsonLines, activityId, showResultModal])
+
+  // Immediately flush answers to localStorage on beforeunload so no draft input is lost on sudden tab close
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return
+
+    const handleBeforeUnload = () => {
+      try {
+        localStorage.setItem(`trace_answers_${activityId}`, JSON.stringify(answers))
+        localStorage.setItem(`trace_parson_${activityId}`, JSON.stringify(parsonLines))
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
+  }, [answers, parsonLines, activityId])
 
   // Server-side debounced Auto-Save (every 3 seconds of idle or change)
   React.useEffect(() => {

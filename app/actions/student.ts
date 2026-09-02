@@ -215,9 +215,17 @@ export const getStudentDashboardAction = createSafeAction(
 // submitActivityAction
 // ---------------------------------------------------------------------------
 
+const studentAnswerValueSchema = z.union([
+  z.string(),
+  z.number(),
+  z.boolean(),
+  z.array(z.string()),
+  z.null(),
+]);
+
 const submitActivitySchema = z.object({
   activityId: z.string().min(1),
-  answers: z.record(z.string(), z.any()),
+  answers: z.record(z.string(), studentAnswerValueSchema),
   focusLost: z.boolean().default(false),
   violationCount: z.number().min(0).max(100).default(0),
   timeTaken: z.number().int().nonnegative().optional(),
@@ -265,32 +273,56 @@ async function submitActivity(input: z.infer<typeof submitActivitySchema>, user:
     finalPercentage = totalMaxScore > 0 ? (finalEarnedScore / totalMaxScore) * 100 : 0;
   }
 
-  const submission = await prisma.$transaction(async (tx) => {
-    const newSubmission = await tx.submission.create({
-      data: {
-        userId: user.userId,
-        activityId: input.activityId,
-        score: finalPercentage,
-        focusLost: input.focusLost,
-        violationCount: input.violationCount,
-        timeTaken: input.timeTaken,
-        answers: input.answers,
-      },
+  let submission;
+  try {
+    submission = await prisma.$transaction(async (tx) => {
+      // Re-verify inside transaction to catch concurrent race conditions
+      const existingInTx = await tx.submission.findUnique({
+        where: {
+          userId_activityId: {
+            userId: user.userId,
+            activityId: input.activityId,
+          },
+        },
+      });
+
+      if (existingInTx) {
+        throw new ActionError('You have already submitted this activity.');
+      }
+
+      const newSubmission = await tx.submission.create({
+        data: {
+          userId: user.userId,
+          activityId: input.activityId,
+          score: finalPercentage,
+          focusLost: input.focusLost,
+          violationCount: input.violationCount,
+          timeTaken: input.timeTaken,
+          answers: input.answers,
+        },
+      });
+
+      // Auto-mark session attendance if an active quiz-only session exists
+      await markQuizAttendanceInTransaction(tx, activity.sectionId, user.userId);
+
+      // Clean up any in-progress draft for this activity
+      await tx.submissionDraft.deleteMany({
+        where: {
+          userId: user.userId,
+          activityId: input.activityId,
+        },
+      });
+
+      return newSubmission;
     });
-
-    // Auto-mark session attendance if an active quiz-only session exists
-    await markQuizAttendanceInTransaction(tx, activity.sectionId, user.userId);
-
-    // Clean up any in-progress draft for this activity
-    await tx.submissionDraft.deleteMany({
-      where: {
-        userId: user.userId,
-        activityId: input.activityId,
-      },
-    });
-
-    return newSubmission;
-  });
+  } catch (error: any) {
+    if (error instanceof ActionError) throw error;
+    // Prisma P2002 is unique constraint violation
+    if (error?.code === 'P2002') {
+      throw new ActionError('You have already submitted this activity.');
+    }
+    throw error;
+  }
 
   return {
     score: hasManualGrading ? null : finalPercentage,
@@ -315,10 +347,15 @@ export const submitActivityAction = createSafeAction(
 // saveActivityDraftAction (Auto-save in-progress answers & violations)
 // ---------------------------------------------------------------------------
 
+const parsonLineItemSchema = z.object({
+  id: z.string(),
+  content: z.string(),
+});
+
 const saveActivityDraftSchema = z.object({
   activityId: z.string().min(1),
-  answers: z.record(z.string(), z.any()),
-  parsonLines: z.record(z.string(), z.any()).optional(),
+  answers: z.record(z.string(), studentAnswerValueSchema),
+  parsonLines: z.record(z.string(), z.array(parsonLineItemSchema)).optional(),
   violationCount: z.number().min(0).max(100).default(0),
 });
 
@@ -359,12 +396,12 @@ async function saveActivityDraft(input: z.infer<typeof saveActivityDraftSchema>,
       userId: user.userId,
       activityId: input.activityId,
       answers: input.answers,
-      parsonLines: input.parsonLines ? input.parsonLines : Prisma.DbNull,
+      parsonLines: input.parsonLines ? (input.parsonLines as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
       violationCount: input.violationCount,
     },
     update: {
       answers: input.answers,
-      parsonLines: input.parsonLines ? input.parsonLines : Prisma.DbNull,
+      parsonLines: input.parsonLines ? (input.parsonLines as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
       violationCount: input.violationCount,
     },
     select: {

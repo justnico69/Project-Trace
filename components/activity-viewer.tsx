@@ -22,6 +22,7 @@ import { ParsonsQuestionViewer } from './activity-viewer/components/question-vie
 import { MonacoDebugViewer } from './activity-viewer/components/question-viewers/MonacoDebugViewer'
 import { EssayQuestionViewer } from './activity-viewer/components/question-viewers/EssayQuestionViewer'
 import { ExternalLinkQuestionViewer } from './activity-viewer/components/question-viewers/ExternalLinkQuestionViewer'
+import { ErrorBoundary } from '@/components/ui/error-boundary'
 
 import { ActivityDraftData } from './activity-viewer/hooks/useActivitySubmission'
 
@@ -140,9 +141,45 @@ export function ActivityViewer({ activity, initialDraft }: ActivityViewerProps) 
 
   function handlePreviousQuestion() {
     if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex(prev => prev - 1)
+      // Find the previous question that hasn't timed out
+      let targetIndex = currentQuestionIndex - 1
+      while (targetIndex >= 0) {
+        const q = questions[targetIndex]
+        let canGo = true
+        if (timingMode === 'per_type') {
+          const t = typeTimeRemaining[q.type]
+          if (t === 0) canGo = false
+        } else if (timingMode === 'per_question') {
+          const t = questionTimeRemaining[q.id]
+          if (t === 0) canGo = false
+        }
+        
+        if (canGo) break
+        targetIndex--
+      }
+      
+      if (targetIndex >= 0) {
+        setCurrentQuestionIndex(targetIndex)
+      }
     }
   }
+
+  const hasValidPrevious = React.useMemo(() => {
+    if (currentQuestionIndex === 0) return false
+    for (let i = currentQuestionIndex - 1; i >= 0; i--) {
+      const q = questions[i]
+      if (timingMode === 'per_type') {
+        const t = typeTimeRemaining[q.type]
+        if (t > 0 || t === undefined) return true
+      } else if (timingMode === 'per_question') {
+        const t = questionTimeRemaining[q.id]
+        if (t > 0 || t === undefined) return true
+      } else {
+        return true
+      }
+    }
+    return false
+  }, [currentQuestionIndex, timingMode, questions, questionTimeRemaining, typeTimeRemaining])
 
   if (!startConfirmed) {
     return <StartConfirmationModal onStart={() => setStartConfirmed(true)} isSecure={isSecure} latePenalty={(activity as any).latePenalty || 0} />
@@ -171,6 +208,10 @@ export function ActivityViewer({ activity, initialDraft }: ActivityViewerProps) 
       }}
       onContextMenu={(e) => {
         if (isSecure) {
+          // Don't block context menu inside the Parsons drag area — on mobile,
+          // long-press is the drag gesture and firing the toast interferes with it.
+          const target = e.target as HTMLElement
+          if (target.closest('[data-parsons-area]')) return
           e.preventDefault()
           toast.error("Right-click is disabled during the quiz.")
         }
@@ -187,6 +228,8 @@ export function ActivityViewer({ activity, initialDraft }: ActivityViewerProps) 
         onSelectQuestion={setCurrentQuestionIndex}
         timingMode={timingMode}
         timeFormatted={timeFormatted}
+        questionTimeRemaining={questionTimeRemaining}
+        typeTimeRemaining={typeTimeRemaining}
       />
 
       <div className="space-y-6 sm:space-y-12">
@@ -200,46 +243,48 @@ export function ActivityViewer({ activity, initialDraft }: ActivityViewerProps) 
             </Badge>
           </div>
           
-          {currentQuestion.type === 'MCQ' && (
-            <McqQuestionViewer 
-              question={currentQuestion}
-              selectedOption={typeof answers[currentQuestion.id] === 'number' ? (answers[currentQuestion.id] as number) : undefined}
-              onChange={(optIdx) => handleMCQChange(currentQuestion.id, optIdx)}
-            />
-          )}
+          <ErrorBoundary key={currentQuestion.id} name={`${currentQuestion.type} Question`}>
+            {currentQuestion.type === 'MCQ' && (
+              <McqQuestionViewer 
+                question={currentQuestion}
+                selectedOption={typeof answers[currentQuestion.id] === 'number' ? (answers[currentQuestion.id] as number) : undefined}
+                onChange={(optIdx) => handleMCQChange(currentQuestion.id, optIdx)}
+              />
+            )}
 
-          {currentQuestion.type === 'PARSON' && (
-            <ParsonsQuestionViewer 
-              question={currentQuestion}
-              lines={parsonLines[currentQuestion.id]}
-              onDragEnd={(e) => handleParsonDragEnd(currentQuestion.id, e)}
-            />
-          )}
+            {currentQuestion.type === 'PARSON' && (
+              <ParsonsQuestionViewer 
+                question={currentQuestion}
+                lines={parsonLines[currentQuestion.id]}
+                onDragEnd={(e) => handleParsonDragEnd(currentQuestion.id, e)}
+              />
+            )}
 
-          {currentQuestion.type === 'DEBUG' && (
-            <MonacoDebugViewer 
-              question={currentQuestion}
-              value={typeof answers[currentQuestion.id] === 'string' ? (answers[currentQuestion.id] as string) : ''}
-              onChange={(val) => handleTextChange(currentQuestion.id, val)}
-              onMount={(editor, monacoInstance) => handleEditorMount(editor, monacoInstance, currentQuestion)}
-            />
-          )}
+            {currentQuestion.type === 'DEBUG' && (
+              <MonacoDebugViewer 
+                question={currentQuestion}
+                value={typeof answers[currentQuestion.id] === 'string' ? (answers[currentQuestion.id] as string) : ''}
+                onChange={(val) => handleTextChange(currentQuestion.id, val)}
+                onMount={(editor, monacoInstance) => handleEditorMount(editor, monacoInstance, currentQuestion)}
+              />
+            )}
 
-          {currentQuestion.type === 'ESSAY' && (
-            <EssayQuestionViewer 
-              question={currentQuestion}
-              value={typeof answers[currentQuestion.id] === 'string' ? (answers[currentQuestion.id] as string) : ''}
-              onChange={(val) => handleTextChange(currentQuestion.id, val)}
-            />
-          )}
+            {currentQuestion.type === 'ESSAY' && (
+              <EssayQuestionViewer 
+                question={currentQuestion}
+                value={typeof answers[currentQuestion.id] === 'string' ? (answers[currentQuestion.id] as string) : ''}
+                onChange={(val) => handleTextChange(currentQuestion.id, val)}
+              />
+            )}
 
-          {currentQuestion.type === 'EXTERNAL_LINK' && (
-            <ExternalLinkQuestionViewer 
-              question={currentQuestion}
-              value={typeof answers[currentQuestion.id] === 'string' ? (answers[currentQuestion.id] as string) : ''}
-              onChange={(val) => handleTextChange(currentQuestion.id, val)}
-            />
-          )}
+            {currentQuestion.type === 'EXTERNAL_LINK' && (
+              <ExternalLinkQuestionViewer 
+                question={currentQuestion}
+                value={typeof answers[currentQuestion.id] === 'string' ? (answers[currentQuestion.id] as string) : ''}
+                onChange={(val) => handleTextChange(currentQuestion.id, val)}
+              />
+            )}
+          </ErrorBoundary>
         </div>
       </div>
 
@@ -247,7 +292,7 @@ export function ActivityViewer({ activity, initialDraft }: ActivityViewerProps) 
         <Button 
           variant="outline" 
           onClick={handlePreviousQuestion} 
-          disabled={currentQuestionIndex === 0 || isSubmitting} 
+          disabled={!hasValidPrevious || isSubmitting} 
           size="default"
           className="shadow-sm sm:shadow-md bg-background text-xs sm:text-sm px-3 sm:px-4"
         >
@@ -274,7 +319,13 @@ export function ActivityViewer({ activity, initialDraft }: ActivityViewerProps) 
 
       <SubmissionGuardDialog 
         open={guardOpen && !showResultModal}
-        skippedQuestions={skippedQuestions}
+        skippedQuestions={skippedQuestions.map(sq => {
+          const q = questions[sq.index - 1]
+          let isTimedOut = false
+          if (timingMode === 'per_question' && questionTimeRemaining[q.id] === 0) isTimedOut = true
+          if (timingMode === 'per_type' && typeTimeRemaining[q.type] === 0) isTimedOut = true
+          return { ...sq, isTimedOut }
+        })}
         hasExternalLinkSkipped={hasExternalLinkSkipped}
         onGoBack={(firstSkippedIndex) => {
           setGuardOpen(false)

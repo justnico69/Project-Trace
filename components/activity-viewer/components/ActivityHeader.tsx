@@ -1,5 +1,5 @@
 import React from 'react'
-import { ClockIcon } from 'lucide-react'
+import { ClockIcon, LockIcon } from 'lucide-react'
 import { Question } from '../../activity-viewer'
 
 const PART_LABELS: Record<string, string> = {
@@ -21,6 +21,8 @@ interface ActivityHeaderProps {
   onSelectQuestion: (index: number) => void
   timingMode: 'none' | 'per_type' | 'per_question'
   timeFormatted: string
+  questionTimeRemaining: Record<string, number>
+  typeTimeRemaining?: Record<string, number>
 }
 
 export function ActivityHeader({
@@ -33,7 +35,9 @@ export function ActivityHeader({
   isQuestionAnswered,
   onSelectQuestion,
   timingMode,
-  timeFormatted
+  timeFormatted,
+  questionTimeRemaining,
+  typeTimeRemaining
 }: ActivityHeaderProps) {
   return (
     <>
@@ -54,21 +58,30 @@ export function ActivityHeader({
             {questions.map((q, idx) => {
               const answered = isQuestionAnswered(q)
               const isCurrent = idx === currentQuestionIndex
+              const isTimedOut = 
+                (timingMode === 'per_question' && questionTimeRemaining[q.id] === 0) ||
+                (timingMode === 'per_type' && typeTimeRemaining?.[q.type] === 0)
+              
               return (
                 <button
                   key={q.id}
                   type="button"
                   onClick={() => onSelectQuestion(idx)}
-                  className={`size-6 sm:size-7 rounded-md text-[11px] sm:text-xs font-semibold transition-all flex items-center justify-center ${
+                  disabled={isTimedOut && !isCurrent} // Don't let them navigate to it
+                  className={`size-6 sm:size-7 rounded-md text-[11px] sm:text-xs font-semibold transition-all flex items-center justify-center relative overflow-hidden ${
                     isCurrent
                       ? 'bg-primary text-primary-foreground ring-2 ring-primary ring-offset-2'
+                      : isTimedOut
+                      ? 'bg-red-500/10 text-red-700/50 dark:text-red-400/50 border border-red-500/20 cursor-not-allowed'
                       : answered
                       ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25'
                       : 'bg-muted/60 text-muted-foreground border hover:bg-muted'
                   }`}
-                  title={`Question ${idx + 1} · ${q.maxScore || 1} pt${(q.maxScore || 1) !== 1 ? 's' : ''} (${answered ? 'Answered' : 'Unanswered'})`}
+                  title={`Question ${idx + 1} · ${q.maxScore || 1} pt${(q.maxScore || 1) !== 1 ? 's' : ''} ${
+                    isTimedOut ? '(Timed Out)' : answered ? '(Answered)' : '(Unanswered)'
+                  }`}
                 >
-                  {idx + 1}
+                  {isTimedOut ? <LockIcon className="size-3 opacity-60" /> : (idx + 1)}
                 </button>
               )
             })}

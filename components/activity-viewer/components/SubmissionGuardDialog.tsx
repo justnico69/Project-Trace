@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { AlertTriangleIcon, ArrowLeftIcon, LinkIcon } from 'lucide-react'
+import { AlertTriangleIcon, ArrowLeftIcon, LinkIcon, LockIcon } from 'lucide-react'
 
 const PART_LABELS: Record<string, string> = {
   MCQ: 'Multiple Choice',
@@ -23,6 +23,7 @@ export interface SkippedQuestionItem {
   index: number // 1-based index
   type: string
   prompt?: string
+  isTimedOut?: boolean
 }
 
 interface SubmissionGuardDialogProps {
@@ -42,7 +43,12 @@ export const SubmissionGuardDialog = React.memo(function SubmissionGuardDialog({
   onSubmitAnyway,
   onClose,
 }: SubmissionGuardDialogProps) {
-  const firstSkipped = skippedQuestions.length > 0 ? skippedQuestions[0].index : 1
+  // Find the first skipped question that is NOT timed out so they can actually answer it
+  const firstActionableSkipped = React.useMemo(() => {
+    const found = skippedQuestions.find(q => !q.isTimedOut)
+    return found ? found.index : null
+  }, [skippedQuestions])
+
   const count = skippedQuestions.length
 
   return (
@@ -76,13 +82,17 @@ export const SubmissionGuardDialog = React.memo(function SubmissionGuardDialog({
                     key={q.index}
                     variant="outline"
                     className={`text-xs px-2.5 py-1 font-medium gap-1.5 ${
-                      isLink
+                      q.isTimedOut
+                        ? 'border-muted-foreground/30 bg-muted/50 text-muted-foreground'
+                        : isLink
                         ? 'border-red-400 bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800'
                         : 'border-amber-300 bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-300 dark:border-amber-800'
                     }`}
                   >
-                    {isLink ? <LinkIcon className="size-3 shrink-0" /> : null}
-                    <span>Q{q.index} · {PART_LABELS[q.type] || q.type}</span>
+                    {q.isTimedOut ? <LockIcon className="size-3 shrink-0 opacity-60" /> : isLink ? <LinkIcon className="size-3 shrink-0" /> : null}
+                    <span className={q.isTimedOut ? 'line-through opacity-70' : ''}>Q{q.index}</span>
+                    <span>· {PART_LABELS[q.type] || q.type}</span>
+                    {q.isTimedOut && <span className="text-[9px] uppercase tracking-wider ml-1 opacity-70">(Timed out)</span>}
                   </Badge>
                 )
               })}
@@ -112,14 +122,16 @@ export const SubmissionGuardDialog = React.memo(function SubmissionGuardDialog({
             </Button>
           )}
 
-          <Button
-            type="button"
-            className="bg-primary hover:bg-primary/90 text-primary-foreground font-medium h-9 text-xs sm:text-sm px-4 gap-1.5 w-full sm:w-auto ml-auto"
-            onClick={() => onGoBack(firstSkipped)}
-          >
-            <ArrowLeftIcon className="size-3.5" />
-            <span>Go to Question {firstSkipped}</span>
-          </Button>
+          {firstActionableSkipped !== null && (
+            <Button
+              type="button"
+              className="bg-primary hover:bg-primary/90 text-primary-foreground font-medium h-9 text-xs sm:text-sm px-4 gap-1.5 w-full sm:w-auto ml-auto"
+              onClick={() => onGoBack(firstActionableSkipped)}
+            >
+              <ArrowLeftIcon className="size-3.5" />
+              <span>Go to Question {firstActionableSkipped}</span>
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

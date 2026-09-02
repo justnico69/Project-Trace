@@ -8,9 +8,9 @@ import { StudentActivitiesGrid } from '@/components/student-activities-grid'
 import { StudentCalendar } from '@/components/student-calendar'
 import { StudentGrades } from '@/components/student-grades'
 import { StudentActiveSessions } from '@/components/student-active-sessions'
-import { FileTextIcon, ActivityIcon, FileCheckIcon, ClockIcon } from 'lucide-react'
+import { FileTextIcon, ActivityIcon, FileCheckIcon, ClockIcon, RefreshCwIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 
-import { usePolling } from '@/lib/hooks/usePolling'
 import { getStudentDashboardAction, getActiveStudentSessionsAction } from '@/app/actions/student'
 import { toast } from 'sonner'
 
@@ -59,26 +59,21 @@ export function StudentDashboardClient({
   const [submissionDrafts, setSubmissionDrafts] = React.useState<any[]>(initialSubmissionDrafts || [])
   const [pendingSection, setPendingSection] = React.useState<any>(initialPendingSection)
 
-  // Poll active class sessions every 20s
-  usePolling(async () => {
-    try {
-      const res = await getActiveStudentSessionsAction({})
-      if (res.success && Array.isArray(res.data)) {
-        setActiveSessions(res.data)
-      }
-    } catch {
-      // Silently ignore network blips in background polling
-    }
-  }, 20000)
+  const [isRefreshing, setIsRefreshing] = React.useState(false)
 
-  // Poll student dashboard activities & announcements every 30s
-  usePolling(async () => {
+  const handleRefresh = React.useCallback(async () => {
+    setIsRefreshing(true)
     try {
-      const res = await getStudentDashboardAction({})
-      if (res.success && res.data) {
-        const data = res.data as any
+      const [sessionsRes, dashboardRes] = await Promise.all([
+        getActiveStudentSessionsAction({}),
+        getStudentDashboardAction({}),
+      ])
+      if (sessionsRes.success && Array.isArray(sessionsRes.data)) {
+        setActiveSessions(sessionsRes.data)
+      }
+      if (dashboardRes.success && dashboardRes.data) {
+        const data = dashboardRes.data as any
         
-        // Notify student if a new activity was deployed
         if (Array.isArray(data.activities) && data.activities.length > activities.length) {
           toast.info('New activity deployed by your instructor!')
         }
@@ -91,11 +86,14 @@ export function StudentDashboardClient({
         if (Array.isArray(data.resources)) setResources(data.resources)
         if (Array.isArray(data.submissionDrafts)) setSubmissionDrafts(data.submissionDrafts)
         if ('pendingSection' in data) setPendingSection(data.pendingSection)
+        toast.success('Dashboard refreshed')
       }
     } catch {
-      // Silently ignore background polling errors
+      toast.error('Failed to refresh data')
+    } finally {
+      setIsRefreshing(false)
     }
-  }, 30000)
+  }, [activities.length])
 
   const draftMap = React.useMemo(() => {
     const map: Record<string, { updatedAt: string }> = {}
@@ -168,6 +166,19 @@ export function StudentDashboardClient({
               {activeTab === 'calendar' && "Keep track of upcoming events and deadlines."}
               {activeTab === 'grades' && "Review your overall academic performance."}
             </p>
+          </div>
+
+          <div className="relative z-10 flex items-center gap-2 shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              className="gap-2 h-9 text-xs sm:text-sm bg-background/80 backdrop-blur-sm shadow-sm hover:bg-background"
+            >
+              <RefreshCwIcon className={`size-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+              {isRefreshing ? 'Refreshing...' : 'Refresh'}
+            </Button>
           </div>
 
           <div className="absolute top-0 right-0 -mt-6 size-32 rounded-full bg-green-200/20 blur-2xl dark:bg-green-800/10 -z-10 pointer-events-none" />
@@ -288,10 +299,35 @@ export function StudentDashboardClient({
           )}
 
           {activeTab === 'classwork' && (
-            <div>
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-xl font-bold tracking-tight">Assigned Activities</h2>
+                  <p className="text-xs text-muted-foreground">Complete quizzes and assignments before their deadlines.</p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleRefresh}
+                  disabled={isRefreshing}
+                  className="gap-2 h-8 text-xs"
+                >
+                  <RefreshCwIcon className={`size-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                  Check for new quizzes
+                </Button>
+              </div>
               {activities.length === 0 ? (
                 <div className="border rounded-lg p-12 text-center text-muted-foreground bg-muted/10">
-                  No active assignments found for your enrolled classes.
+                  <p>No active assignments found for your enrolled classes.</p>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    onClick={handleRefresh}
+                    disabled={isRefreshing}
+                    className="mt-2 text-xs"
+                  >
+                    Click to check again
+                  </Button>
                 </div>
               ) : (
                 <StudentActivitiesGrid activities={activities} draftMap={draftMap} />

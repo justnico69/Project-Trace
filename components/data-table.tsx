@@ -58,6 +58,68 @@ function DragHandle({ id }: { id: number }) {
   )
 }
 
+function TargetCell({ row }: { row: any }) {
+  const [value, setValue] = React.useState(row.original.target)
+
+  React.useEffect(() => {
+    setValue(row.original.target)
+  }, [row.original.target])
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        toast.promise(new Promise((resolve) => setTimeout(resolve, 1000)), {
+          loading: `Saving ${row.original.header}`,
+          success: "Done",
+          error: "Error",
+        })
+      }}
+    >
+      <Label htmlFor={`${row.original.id}-target`} className="sr-only">
+        Target
+      </Label>
+      <Input
+        className="h-8 w-16 border-transparent bg-transparent text-right shadow-none hover:bg-input/30 focus-visible:border focus-visible:bg-background dark:bg-transparent dark:hover:bg-input/30 dark:focus-visible:bg-input/30"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        id={`${row.original.id}-target`}
+      />
+    </form>
+  )
+}
+
+function LimitCell({ row }: { row: any }) {
+  const [value, setValue] = React.useState(row.original.limit)
+
+  React.useEffect(() => {
+    setValue(row.original.limit)
+  }, [row.original.limit])
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        toast.promise(new Promise((resolve) => setTimeout(resolve, 1000)), {
+          loading: `Saving ${row.original.header}`,
+          success: "Done",
+          error: "Error",
+        })
+      }}
+    >
+      <Label htmlFor={`${row.original.id}-limit`} className="sr-only">
+        Limit
+      </Label>
+      <Input
+        className="h-8 w-16 border-transparent bg-transparent text-right shadow-none hover:bg-input/30 focus-visible:border focus-visible:bg-background dark:bg-transparent dark:hover:bg-input/30 dark:focus-visible:bg-input/30"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        id={`${row.original.id}-limit`}
+      />
+    </form>
+  )
+}
+
 const columns: ColumnDef<z.infer<typeof schema>>[] = [
   {
     id: "drag",
@@ -125,52 +187,12 @@ const columns: ColumnDef<z.infer<typeof schema>>[] = [
   {
     accessorKey: "target",
     header: () => <div className="w-full text-right">Target</div>,
-    cell: ({ row }) => (
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          toast.promise(new Promise((resolve) => setTimeout(resolve, 1000)), {
-            loading: `Saving ${row.original.header}`,
-            success: "Done",
-            error: "Error",
-          })
-        }}
-      >
-        <Label htmlFor={`${row.original.id}-target`} className="sr-only">
-          Target
-        </Label>
-        <Input
-          className="h-8 w-16 border-transparent bg-transparent text-right shadow-none hover:bg-input/30 focus-visible:border focus-visible:bg-background dark:bg-transparent dark:hover:bg-input/30 dark:focus-visible:bg-input/30"
-          defaultValue={row.original.target}
-          id={`${row.original.id}-target`}
-        />
-      </form>
-    ),
+    cell: ({ row }) => <TargetCell row={row} />,
   },
   {
     accessorKey: "limit",
     header: () => <div className="w-full text-right">Limit</div>,
-    cell: ({ row }) => (
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          toast.promise(new Promise((resolve) => setTimeout(resolve, 1000)), {
-            loading: `Saving ${row.original.header}`,
-            success: "Done",
-            error: "Error",
-          })
-        }}
-      >
-        <Label htmlFor={`${row.original.id}-limit`} className="sr-only">
-          Limit
-        </Label>
-        <Input
-          className="h-8 w-16 border-transparent bg-transparent text-right shadow-none hover:bg-input/30 focus-visible:border focus-visible:bg-background dark:bg-transparent dark:hover:bg-input/30 dark:focus-visible:bg-input/30"
-          defaultValue={row.original.limit}
-          id={`${row.original.id}-limit`}
-        />
-      </form>
-    ),
+    cell: ({ row }) => <LimitCell row={row} />,
   },
   {
     accessorKey: "reviewer",

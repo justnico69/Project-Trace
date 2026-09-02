@@ -22,6 +22,7 @@ interface Submission {
   violationCount?: number
   totalMaxScore?: number
   pointsEarned?: number
+  templateError?: boolean
   createdAt: Date | string
   user: { universityId: string; name: string }
   quizTitle: string
@@ -98,14 +99,31 @@ export function SubmissionsTable({ submissions, onSelectSubmission }: Submission
               </TableCell>
               <TableCell className="text-muted-foreground">{sub.quizTitle}</TableCell>
               <TableCell onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-baseline gap-1.5">
-                  <span className="font-bold text-sm text-foreground">
-                    {earnedPts}/{maxPts}
-                  </span>
-                  <span className="text-[11px] text-muted-foreground font-normal">
-                    ({Math.round(sub.score)}%)
-                  </span>
-                </div>
+                {sub.templateError ? (
+                  <Tooltip>
+                    <TooltipTrigger className="inline-flex">
+                      <Badge variant="outline" className="gap-1 text-destructive bg-destructive/10 border-destructive/20 font-medium cursor-help">
+                        <AlertTriangleIcon className="size-3" />
+                        Template Error
+                      </Badge>
+                    </TooltipTrigger>
+                    <TooltipContent side="top" className="max-w-xs text-xs bg-card text-card-foreground border border-border shadow-xl p-3">
+                      <p className="font-semibold text-destructive">Malformed Quiz Template</p>
+                      <p className="text-muted-foreground mt-1 leading-relaxed">
+                        The questions in this quiz template could not be parsed properly. Automatic point calculations are unavailable.
+                      </p>
+                    </TooltipContent>
+                  </Tooltip>
+                ) : (
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="font-bold text-sm text-foreground">
+                      {earnedPts}/{maxPts}
+                    </span>
+                    <span className="text-[11px] text-muted-foreground font-normal">
+                      ({Math.round(sub.score)}%)
+                    </span>
+                  </div>
+                )}
               </TableCell>
               <TableCell className="text-muted-foreground text-sm whitespace-nowrap">
                 {new Date(sub.createdAt).toLocaleDateString()}, {new Date(sub.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}

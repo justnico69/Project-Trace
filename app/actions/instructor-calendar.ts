@@ -115,7 +115,7 @@ async function logHours(input: z.infer<typeof logHoursSchema>, user: any) {
   if (existingLog) {
     await prisma.hourLog.update({
       where: { id: existingLog.id },
-      data: { hours: existingLog.hours + input.hours }
+      data: { hours: { increment: input.hours } }
     })
   } else {
     await prisma.hourLog.create({
