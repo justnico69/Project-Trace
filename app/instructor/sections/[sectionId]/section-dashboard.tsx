@@ -134,7 +134,7 @@ export function SectionDashboard({
 
   const scheduleActivityStats = React.useMemo(() => {
     if (!currentSchedulingActivity?.template?.questions) {
-      return { questionCount: 0, totalMaxScore: 0 }
+      return { questionCount: 0, totalMaxScore: 0, isLinkSubmission: false }
     }
     try {
       const q = typeof currentSchedulingActivity.template.questions === 'string'
@@ -142,10 +142,11 @@ export function SectionDashboard({
         : currentSchedulingActivity.template.questions
       if (Array.isArray(q)) {
         const totalMaxScore = q.reduce((acc: number, item: any) => acc + (typeof item?.maxScore === 'number' ? item.maxScore : 1), 0)
-        return { questionCount: q.length, totalMaxScore }
+        const isLinkSubmission = q.length > 0 && q.every((item: any) => item.type === 'EXTERNAL_LINK')
+        return { questionCount: q.length, totalMaxScore, isLinkSubmission }
       }
     } catch (e) {}
-    return { questionCount: 0, totalMaxScore: 0 }
+    return { questionCount: 0, totalMaxScore: 0, isLinkSubmission: false }
   }, [currentSchedulingActivity])
 
   const [viewSubmissionsActivityId, setViewSubmissionsActivityId] = React.useState<string | null>(null)
@@ -439,8 +440,8 @@ export function SectionDashboard({
         scheduledCloseAt: scheduledCloseAt ? new Date(scheduledCloseAt).toISOString() : null,
         latePenalty: latePenalty,
         isFeedbackPublished: isFeedbackPublished,
-        allowGroupSubmission,
-        maxGroupSize,
+        allowGroupSubmission: scheduleActivityStats.isLinkSubmission ? allowGroupSubmission : false,
+        maxGroupSize: scheduleActivityStats.isLinkSubmission ? maxGroupSize : 2,
       })
       if (res.success) {
         toast.success('Settings updated')
@@ -1323,45 +1324,47 @@ export function SectionDashboard({
               </p>
             </div>
             
-            <div className="space-y-2 pt-3 border-t">
-              <div className="space-y-0.5">
-                <label className="text-sm font-medium text-foreground">Group / Partner Submissions</label>
-                <p className="text-[11px] text-muted-foreground leading-relaxed">
-                  Allow one student to submit on behalf of their group, applying the score to all members.
-                </p>
-              </div>
-              <div className="flex items-center gap-2 pt-0.5">
-                <Button 
-                  variant={allowGroupSubmission ? "default" : "outline"} 
-                  size="sm" 
-                  type="button"
-                  onClick={() => setAllowGroupSubmission(true)}
-                >
-                  Enabled
-                </Button>
-                <Button 
-                  variant={!allowGroupSubmission ? "default" : "outline"} 
-                  size="sm"
-                  type="button"
-                  onClick={() => setAllowGroupSubmission(false)}
-                >
-                  Disabled
-                </Button>
-              </div>
-              {allowGroupSubmission && (
-                <div className="pt-2 flex items-center gap-2">
-                  <label className="text-xs text-foreground font-medium">Max Group Size:</label>
-                  <Input 
-                    type="number" 
-                    className="w-20 h-8 text-sm"
-                    value={maxGroupSize}
-                    onChange={e => setMaxGroupSize(Math.max(2, Math.min(10, parseInt(e.target.value) || 2)))}
-                    min={2} max={10}
-                  />
-                  <span className="text-[10px] text-muted-foreground ml-1">students (including submitter)</span>
+            {scheduleActivityStats.isLinkSubmission && (
+              <div className="space-y-2 pt-3 border-t">
+                <div className="space-y-0.5">
+                  <label className="text-sm font-medium text-foreground">Group / Partner Submissions</label>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    Allow one student to submit on behalf of their group, applying the score to all members.
+                  </p>
                 </div>
-              )}
-            </div>
+                <div className="flex items-center gap-2 pt-0.5">
+                  <Button 
+                    variant={allowGroupSubmission ? "default" : "outline"} 
+                    size="sm" 
+                    type="button"
+                    onClick={() => setAllowGroupSubmission(true)}
+                  >
+                    Enabled
+                  </Button>
+                  <Button 
+                    variant={!allowGroupSubmission ? "default" : "outline"} 
+                    size="sm"
+                    type="button"
+                    onClick={() => setAllowGroupSubmission(false)}
+                  >
+                    Disabled
+                  </Button>
+                </div>
+                {allowGroupSubmission && (
+                  <div className="pt-2 flex items-center gap-2">
+                    <label className="text-xs text-foreground font-medium">Max Group Size:</label>
+                    <Input 
+                      type="number" 
+                      className="w-20 h-8 text-sm"
+                      value={maxGroupSize}
+                      onChange={e => setMaxGroupSize(Math.max(2, Math.min(10, parseInt(e.target.value) || 2)))}
+                      min={2} max={10}
+                    />
+                    <span className="text-[10px] text-muted-foreground ml-1">students (including submitter)</span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setScheduleActivityId(null)}>Cancel</Button>
