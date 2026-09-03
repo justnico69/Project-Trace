@@ -260,6 +260,8 @@ const updateSectionActivityScheduleSchema = z.object({
   scheduledCloseAt: z.string().nullable().optional(),
   latePenalty: z.number().min(0).max(100).optional(),
   isFeedbackPublished: z.boolean().optional(),
+  allowGroupSubmission: z.boolean().optional(),
+  maxGroupSize: z.number().int().min(2).max(10).optional(),
 });
 
 async function updateSectionActivitySchedule(
@@ -277,6 +279,8 @@ async function updateSectionActivitySchedule(
       scheduledCloseAt: input.scheduledCloseAt ? new Date(input.scheduledCloseAt) : null,
       latePenalty: input.latePenalty || 0,
       ...(input.isFeedbackPublished !== undefined ? { isFeedbackPublished: input.isFeedbackPublished } : {}),
+      ...(input.allowGroupSubmission !== undefined ? { allowGroupSubmission: input.allowGroupSubmission } : {}),
+      ...(input.maxGroupSize !== undefined ? { maxGroupSize: input.maxGroupSize } : {}),
     },
   });
   return activity;

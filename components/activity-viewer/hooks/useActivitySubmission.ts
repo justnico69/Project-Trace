@@ -39,7 +39,8 @@ export function useActivitySubmission(
   violationCount: number = 0,
   externalSubmittingRef?: React.RefObject<boolean>,
   initialDraft?: ActivityDraftData | null,
-  startConfirmed: boolean = true
+  startConfirmed: boolean = true,
+  partnerIds: string[] = []
 ) {
   const activityId = activity.id
 
@@ -303,7 +304,8 @@ export function useActivitySubmission(
       answers,
       focusLost: focusLostReported,
       violationCount,
-      timeTaken: elapsedSecondsRef.current
+      timeTaken: elapsedSecondsRef.current,
+      partnerIds
     })
 
     if (res.success) {

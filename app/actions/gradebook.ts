@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { requireSectionOwnership } from '@/lib/auth/ownership';
+import { buildDetailedQuestionReviews } from '@/lib/services/grading.service';
 
 // ---------------------------------------------------------------------------
 // 1. saveGradebookRecordAction (Overrides for defaults)
@@ -240,13 +241,21 @@ async function overrideSubmissionScore(input: z.infer<typeof overrideSubmissionS
 
   await requireSectionOwnership(submission.activity.sectionId, user);
 
-  const updated = await prisma.submission.update({
-    where: { id: input.submissionId },
-    data: { score: input.score }
-  });
+  if (submission.groupId) {
+    // Update all submissions in the same group
+    await prisma.submission.updateMany({
+      where: { groupId: submission.groupId },
+      data: { score: input.score }
+    });
+  } else {
+    await prisma.submission.update({
+      where: { id: input.submissionId },
+      data: { score: input.score }
+    });
+  }
 
   revalidatePath(`/instructor/sections/${submission.activity.sectionId}`);
-  return { success: true, submission: updated };
+  return { success: true, submission };
 }
 
 export const overrideSubmissionScoreAction = createSafeAction(
@@ -272,6 +281,17 @@ async function getSubmissionDetail(input: z.infer<typeof getSubmissionDetailSche
           name: true,
           universityId: true,
         },
+      },
+      submissionGroup: {
+        select: {
+          submissions: {
+            select: {
+              user: {
+                select: { name: true, universityId: true }
+              }
+            }
+          }
+        }
       },
       activity: {
         include: {
@@ -324,6 +344,12 @@ async function getSubmissionDetail(input: z.infer<typeof getSubmissionDetailSche
     createdAt: submission.createdAt,
     questions,
     answers,
+    groupId: submission.groupId,
+    groupMembers: submission.submissionGroup?.submissions.map((s: any) => ({
+      name: s.user.name,
+      universityId: s.user.universityId
+    })) || [],
+    detailedQuestions: buildDetailedQuestionReviews(questions, answers),
   };
 }
 

@@ -655,6 +655,18 @@ async function getSubmissions(
     createdAt: true,
     focusLost: true,
     violationCount: true,
+    groupId: true,
+    submissionGroup: {
+      select: {
+        submissions: {
+          select: {
+            user: {
+              select: { name: true, universityId: true }
+            }
+          }
+        }
+      }
+    },
     user: {
       select: {
         universityId: true,

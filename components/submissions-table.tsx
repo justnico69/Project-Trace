@@ -13,7 +13,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { Badge } from '@/components/ui/badge'
-import { AlertTriangleIcon, CheckCircleIcon, EyeIcon } from 'lucide-react'
+import { AlertTriangleIcon, CheckCircleIcon, EyeIcon, UsersIcon } from 'lucide-react'
 
 interface Submission {
   id: string
@@ -26,6 +26,12 @@ interface Submission {
   createdAt: Date | string
   user: { universityId: string; name: string }
   quizTitle: string
+  groupId?: string | null
+  submissionGroup?: {
+    submissions: {
+      user: { universityId: string; name: string }
+    }[]
+  } | null
 }
 
 interface SubmissionsTableProps {
@@ -94,6 +100,23 @@ export function SubmissionsTable({ submissions, onSelectSubmission }: Submission
               <TableCell className="font-medium text-foreground">
                 <div className="flex items-center gap-2">
                   <span>{sub.user.name}</span>
+                  {sub.groupId && (
+                    <Tooltip>
+                      <TooltipTrigger>
+                        <Badge variant="outline" className="text-[10px] h-5 px-1.5 gap-1 bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/30 dark:text-blue-300 dark:border-blue-900/50">
+                          <UsersIcon className="size-3" /> Group
+                        </Badge>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <div className="text-xs font-semibold mb-1">Group Members:</div>
+                        <ul className="text-xs space-y-0.5">
+                          {sub.submissionGroup?.submissions.map((s: any) => (
+                            <li key={s.user.universityId}>• {s.user.name}</li>
+                          ))}
+                        </ul>
+                      </TooltipContent>
+                    </Tooltip>
+                  )}
                   <EyeIcon className="size-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                 </div>
               </TableCell>

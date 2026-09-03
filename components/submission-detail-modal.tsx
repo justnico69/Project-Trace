@@ -18,7 +18,8 @@ import {
   HelpCircleIcon,
   ExternalLinkIcon,
   LinkIcon,
-  RotateCcwIcon
+  RotateCcwIcon,
+  UsersIcon
 } from 'lucide-react'
 import { QuestionCodeSnippet } from '@/components/question-code-snippet'
 
@@ -312,6 +313,21 @@ export function SubmissionDetailModal({ submissionId, onClose, onReset, onScoreU
                       <ClockIcon className="size-3 text-primary" /> Time Taken: <strong className="text-foreground">{formatDuration(detail.timeTaken)}</strong>
                     </p>
                   )}
+                  {detail.groupId && (
+                    <div className="mt-2 p-2 bg-blue-50/50 dark:bg-blue-950/20 rounded-md border border-blue-100 dark:border-blue-900/30">
+                      <div className="text-[10px] font-bold uppercase text-blue-600 dark:text-blue-400 mb-1 flex items-center gap-1.5">
+                        <UsersIcon className="size-3" /> Group Submission
+                      </div>
+                      <div className="text-xs text-muted-foreground flex flex-wrap gap-1">
+                        {detail.groupMembers.map((m: any) => (
+                          <span key={m.universityId} className={m.universityId === detail.universityId ? "font-bold text-foreground" : ""}>
+                            {m.name}
+                            {m.universityId !== detail.groupMembers[detail.groupMembers.length - 1].universityId && ", "}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Score Override & Reset Card */}
@@ -341,6 +357,11 @@ export function SubmissionDetailModal({ submissionId, onClose, onReset, onScoreU
                         {isSaving ? 'Saving...' : 'Save'}
                       </Button>
                     </div>
+                    {detail.groupId && (
+                      <p className="text-[10px] text-blue-600 dark:text-blue-400 mt-1">
+                        Saving this score will update all group members.
+                      </p>
+                    )}
                   </div>
 
                   {/* Reset Attempt Section */}
