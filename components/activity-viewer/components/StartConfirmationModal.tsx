@@ -1,6 +1,6 @@
-import React, { useState } from 'react'
+import React from 'react'
 import { Button } from '@/components/ui/button'
-import { ShieldAlertIcon, ShieldCheckIcon, SmartphoneIcon, AlertTriangleIcon, ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
+import { ShieldAlertIcon, ShieldCheckIcon, SmartphoneIcon, AlertTriangleIcon } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -17,33 +17,18 @@ interface StartConfirmationModalProps {
 export function StartConfirmationModal({ onStart, isSecure = true, latePenalty = 0, activity, onPartnersSelected }: StartConfirmationModalProps) {
   const router = useRouter()
   const isMobile = useIsMobile()
-  const [showGroupSelector, setShowGroupSelector] = useState(false)
 
-  const isGroupAllowed = activity?.allowGroupSubmission === true
+  const isGroupAllowed = activity?.template?.allowGroupSubmission === true || activity?.allowGroupSubmission === true
 
   const renderGroupSelector = () => {
     if (!isGroupAllowed) return null
     return (
       <div className="border-t pt-4">
-        <button 
-          onClick={() => setShowGroupSelector(!showGroupSelector)}
-          className="flex items-center justify-between w-full p-3 rounded-lg border bg-muted/30 hover:bg-muted/50 transition-colors text-left"
-        >
-          <div>
-            <div className="font-semibold text-sm">Submitting as a Group?</div>
-            <div className="text-xs text-muted-foreground mt-0.5">Select partners who will share this submission and score.</div>
-          </div>
-          {showGroupSelector ? <ChevronUpIcon className="size-4 text-muted-foreground" /> : <ChevronDownIcon className="size-4 text-muted-foreground" />}
-        </button>
-        {showGroupSelector && (
-          <div className="mt-3 p-1">
-            <GroupPartnerSelector 
-              activityId={activity.id} 
-              maxGroupSize={activity.maxGroupSize || 4} 
-              onSelectionChange={(ids) => onPartnersSelected?.(ids)} 
-            />
-          </div>
-        )}
+        <GroupPartnerSelector 
+          activityId={activity.id} 
+          maxGroupSize={activity?.template?.maxGroupSize || activity?.maxGroupSize || 4} 
+          onSelectionChange={(ids) => onPartnersSelected?.(ids)} 
+        />
       </div>
     )
   }

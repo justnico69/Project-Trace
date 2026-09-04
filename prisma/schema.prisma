@@ -123,6 +123,8 @@ model QuizTemplate {
   questions    Json
   category     String? // e.g. "QUIZ" | "PRELIM" | "MIDTERM" | "FINAL"
   isSecure     Boolean  @default(true) // If false, disables anti-cheat monitor and fullscreen lock
+  allowGroupSubmission Boolean @default(false)
+  maxGroupSize         Int     @default(4)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -159,8 +161,6 @@ model SectionActivity {
   dueDate                   DateTime?
   isFeedbackPublished       Boolean   @default(false) // Manual override to release detailed submission feedback
   gradebookColumnId         String?
-  allowGroupSubmission      Boolean   @default(false)
-  maxGroupSize              Int       @default(4)
   createdAt                 DateTime  @default(now())
 
   section         Section          @relation(fields: [sectionId], references: [id], onDelete: Cascade)

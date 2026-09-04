@@ -15,6 +15,8 @@ const createQuizTemplateSchema = z.object({
   typeTimers: z.any().optional(),
   category: z.string().optional().nullable(),
   isSecure: z.boolean().optional().default(true),
+  allowGroupSubmission: z.boolean().optional().default(false),
+  maxGroupSize: z.number().int().min(2).max(10).optional().default(4),
 });
 
 async function createQuizTemplate(
@@ -32,6 +34,8 @@ async function createQuizTemplate(
       questions: input.questions,
       category: input.category || null,
       isSecure: input.isSecure ?? true,
+      allowGroupSubmission: input.allowGroupSubmission ?? false,
+      maxGroupSize: input.maxGroupSize ?? 4,
       instructorId: user.userId,
     },
   });
@@ -71,6 +75,8 @@ async function getQuizTemplates(
       typeTimers: true,
       questions: true,
       isSecure: true,
+      allowGroupSubmission: true,
+      maxGroupSize: true,
       createdAt: true,
       updatedAt: true,
     }
@@ -219,6 +225,8 @@ const updateQuizTemplateSchema = z.object({
   typeTimers: z.any().optional(),
   category: z.string().optional().nullable(),
   isSecure: z.boolean().optional().default(true),
+  allowGroupSubmission: z.boolean().optional().default(false),
+  maxGroupSize: z.number().int().min(2).max(10).optional().default(4),
   questions: z.array(z.any()), // Array of question JSON objects
 });
 
@@ -239,6 +247,8 @@ async function updateQuizTemplate(
       typeTimers: input.typeTimers || null,
       category: input.category || null,
       isSecure: input.isSecure ?? true,
+      allowGroupSubmission: input.allowGroupSubmission ?? false,
+      maxGroupSize: input.maxGroupSize ?? 4,
       questions: input.questions,
     },
   });
@@ -260,8 +270,6 @@ const updateSectionActivityScheduleSchema = z.object({
   scheduledCloseAt: z.string().nullable().optional(),
   latePenalty: z.number().min(0).max(100).optional(),
   isFeedbackPublished: z.boolean().optional(),
-  allowGroupSubmission: z.boolean().optional(),
-  maxGroupSize: z.number().int().min(2).max(10).optional(),
 });
 
 async function updateSectionActivitySchedule(
@@ -279,8 +287,6 @@ async function updateSectionActivitySchedule(
       scheduledCloseAt: input.scheduledCloseAt ? new Date(input.scheduledCloseAt) : null,
       latePenalty: input.latePenalty || 0,
       ...(input.isFeedbackPublished !== undefined ? { isFeedbackPublished: input.isFeedbackPublished } : {}),
-      ...(input.allowGroupSubmission !== undefined ? { allowGroupSubmission: input.allowGroupSubmission } : {}),
-      ...(input.maxGroupSize !== undefined ? { maxGroupSize: input.maxGroupSize } : {}),
     },
   });
   return activity;

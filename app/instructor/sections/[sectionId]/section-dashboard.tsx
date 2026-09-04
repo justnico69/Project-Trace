@@ -125,8 +125,6 @@ export function SectionDashboard({
   const [scheduledCloseAt, setScheduledCloseAt] = React.useState('')
   const [latePenalty, setLatePenalty] = React.useState(0)
   const [isFeedbackPublished, setIsFeedbackPublished] = React.useState(false)
-  const [allowGroupSubmission, setAllowGroupSubmission] = React.useState(false)
-  const [maxGroupSize, setMaxGroupSize] = React.useState(4)
   
   const currentSchedulingActivity = React.useMemo(() => {
     return deployedActivities.find((a: any) => a.id === scheduleActivityId)
@@ -134,7 +132,7 @@ export function SectionDashboard({
 
   const scheduleActivityStats = React.useMemo(() => {
     if (!currentSchedulingActivity?.template?.questions) {
-      return { questionCount: 0, totalMaxScore: 0, isLinkSubmission: false }
+      return { questionCount: 0, totalMaxScore: 0 }
     }
     try {
       const q = typeof currentSchedulingActivity.template.questions === 'string'
@@ -142,11 +140,10 @@ export function SectionDashboard({
         : currentSchedulingActivity.template.questions
       if (Array.isArray(q)) {
         const totalMaxScore = q.reduce((acc: number, item: any) => acc + (typeof item?.maxScore === 'number' ? item.maxScore : 1), 0)
-        const isLinkSubmission = q.length > 0 && q.every((item: any) => item.type === 'EXTERNAL_LINK')
-        return { questionCount: q.length, totalMaxScore, isLinkSubmission }
+        return { questionCount: q.length, totalMaxScore }
       }
     } catch (e) {}
-    return { questionCount: 0, totalMaxScore: 0, isLinkSubmission: false }
+    return { questionCount: 0, totalMaxScore: 0 }
   }, [currentSchedulingActivity])
 
   const [viewSubmissionsActivityId, setViewSubmissionsActivityId] = React.useState<string | null>(null)
@@ -174,7 +171,7 @@ export function SectionDashboard({
       const res = await getSubmissionsAction({ 
         activityId: viewSubmissionsActivityId || undefined,
         page: submissionsPage, 
-        pageSize: 15
+        pageSize: 50
       })
       if (res.success && res.data) {
         setSubmissionsData((res.data as any).data)
@@ -195,13 +192,16 @@ export function SectionDashboard({
   }, [fetchSubmissions])
 
   const handleScoreUpdated = React.useCallback((submissionId: string, earnedPoints: number, scorePercent: number) => {
-    setSubmissionsData(prev =>
-      prev.map(s =>
-        s.id === submissionId
-          ? { ...s, score: scorePercent, pointsEarned: earnedPoints }
-          : s
-      )
-    )
+    setSubmissionsData(prev => {
+      const target = prev.find(s => s.id === submissionId)
+      const targetGroupId = target?.groupId
+      return prev.map(s => {
+        if (s.id === submissionId || (targetGroupId && s.groupId === targetGroupId)) {
+          return { ...s, score: scorePercent, pointsEarned: earnedPoints }
+        }
+        return s
+      })
+    })
   }, [])
 
   // Fetch submissions when dialog opens or page changes
@@ -424,8 +424,6 @@ export function SectionDashboard({
     setScheduledCloseAt(activity.scheduledCloseAt ? formatLocalDate(activity.scheduledCloseAt) : '')
     setLatePenalty(activity.latePenalty || 0)
     setIsFeedbackPublished(activity.isFeedbackPublished || false)
-    setAllowGroupSubmission(activity.allowGroupSubmission || false)
-    setMaxGroupSize(activity.maxGroupSize || 4)
   }
 
   async function handleSaveSchedule() {
@@ -440,8 +438,6 @@ export function SectionDashboard({
         scheduledCloseAt: scheduledCloseAt ? new Date(scheduledCloseAt).toISOString() : null,
         latePenalty: latePenalty,
         isFeedbackPublished: isFeedbackPublished,
-        allowGroupSubmission: scheduleActivityStats.isLinkSubmission ? allowGroupSubmission : false,
-        maxGroupSize: scheduleActivityStats.isLinkSubmission ? maxGroupSize : 2,
       })
       if (res.success) {
         toast.success('Settings updated')
@@ -1323,48 +1319,6 @@ export function SectionDashboard({
                   : "Feedback will remain locked until a Close time passes or you click 'Publish Now'."}
               </p>
             </div>
-            
-            {scheduleActivityStats.isLinkSubmission && (
-              <div className="space-y-2 pt-3 border-t">
-                <div className="space-y-0.5">
-                  <label className="text-sm font-medium text-foreground">Group / Partner Submissions</label>
-                  <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    Allow one student to submit on behalf of their group, applying the score to all members.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 pt-0.5">
-                  <Button 
-                    variant={allowGroupSubmission ? "default" : "outline"} 
-                    size="sm" 
-                    type="button"
-                    onClick={() => setAllowGroupSubmission(true)}
-                  >
-                    Enabled
-                  </Button>
-                  <Button 
-                    variant={!allowGroupSubmission ? "default" : "outline"} 
-                    size="sm"
-                    type="button"
-                    onClick={() => setAllowGroupSubmission(false)}
-                  >
-                    Disabled
-                  </Button>
-                </div>
-                {allowGroupSubmission && (
-                  <div className="pt-2 flex items-center gap-2">
-                    <label className="text-xs text-foreground font-medium">Max Group Size:</label>
-                    <Input 
-                      type="number" 
-                      className="w-20 h-8 text-sm"
-                      value={maxGroupSize}
-                      onChange={e => setMaxGroupSize(Math.max(2, Math.min(10, parseInt(e.target.value) || 2)))}
-                      min={2} max={10}
-                    />
-                    <span className="text-[10px] text-muted-foreground ml-1">students (including submitter)</span>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setScheduleActivityId(null)}>Cancel</Button>

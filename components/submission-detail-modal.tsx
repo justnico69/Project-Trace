@@ -275,7 +275,11 @@ export function SubmissionDetailModal({ submissionId, onClose, onReset, onScoreU
     setShowResetConfirm(false)
 
     if (res.success) {
-      toast.success(`Submission for ${res.data.studentName} has been reset. The student can now retake this activity.`)
+      toast.success(
+        detail.groupId
+          ? `Group submission has been reset. All group members can now retake this activity.`
+          : `Submission for ${res.data.studentName} has been reset. The student can now retake this activity.`
+      )
       onReset?.()
       onClose()
       router.refresh()
@@ -368,10 +372,14 @@ export function SubmissionDetailModal({ submissionId, onClose, onReset, onScoreU
                   {showResetConfirm ? (
                     <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg space-y-2 text-xs">
                       <p className="font-semibold text-red-600 dark:text-red-400">
-                        Reset {detail.studentName}&apos;s submission?
+                        {detail.groupId
+                          ? `Reset group submission (${detail.groupMembers?.length || 'all'} members)?`
+                          : `Reset ${detail.studentName}'s submission?`}
                       </p>
                       <p className="text-[11px] text-muted-foreground leading-tight">
-                        This permanently removes this submission record and allows the student to re-take or re-submit their activity.
+                        {detail.groupId
+                          ? `This permanently removes the submission for all ${detail.groupMembers?.length || ''} members (${detail.groupMembers?.map((m: any) => m.name).join(', ')}) and allows them to re-take or re-submit.`
+                          : 'This permanently removes this submission record and allows the student to re-take or re-submit their activity.'}
                       </p>
                       <div className="flex items-center justify-end gap-2 pt-1">
                         <Button
@@ -409,7 +417,7 @@ export function SubmissionDetailModal({ submissionId, onClose, onReset, onScoreU
                       onClick={() => setShowResetConfirm(true)}
                     >
                       <RotateCcwIcon className="size-3.5" />
-                      Reset Student Attempt
+                      {detail.groupId ? 'Reset Group Attempt' : 'Reset Student Attempt'}
                     </Button>
                   )}
                 </div>

@@ -168,18 +168,6 @@ export function StudentDashboardClient({
             </p>
           </div>
 
-          <div className="relative z-10 flex items-center gap-2 shrink-0">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-              className="gap-2 h-9 text-xs sm:text-sm bg-background/80 backdrop-blur-sm shadow-sm hover:bg-background"
-            >
-              <RefreshCwIcon className={`size-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-              {isRefreshing ? 'Refreshing...' : 'Refresh'}
-            </Button>
-          </div>
 
           <div className="absolute top-0 right-0 -mt-6 size-32 rounded-full bg-green-200/20 blur-2xl dark:bg-green-800/10 -z-10 pointer-events-none" />
         </div>

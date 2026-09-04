@@ -267,11 +267,11 @@ async function submitActivity(input: z.infer<typeof submitActivitySchema>, user:
   }
 
   if (input.partnerIds && input.partnerIds.length > 0) {
-    if (!activity.allowGroupSubmission) {
+    if (!activity.template.allowGroupSubmission) {
       throw new ActionError('Group submission is not enabled for this activity.');
     }
-    if (allUserIds.length > activity.maxGroupSize) {
-      throw new ActionError(`Maximum group size is ${activity.maxGroupSize}. You selected ${allUserIds.length}.`);
+    if (allUserIds.length > activity.template.maxGroupSize) {
+      throw new ActionError(`Maximum group size is ${activity.template.maxGroupSize}. You selected ${allUserIds.length}.`);
     }
 
     // Verify all partners are enrolled in the same section
@@ -658,11 +658,19 @@ const getSectionRosterSchema = z.object({
 async function getSectionRoster(input: z.infer<typeof getSectionRosterSchema>, user: UserContext) {
   const activity = await prisma.sectionActivity.findUnique({
     where: { id: input.activityId },
-    select: { sectionId: true, allowGroupSubmission: true, maxGroupSize: true },
+    select: { 
+      sectionId: true, 
+      template: { 
+        select: { 
+          allowGroupSubmission: true, 
+          maxGroupSize: true 
+        } 
+      } 
+    },
   });
 
   if (!activity) throw new ActionError('Activity not found.');
-  if (!activity.allowGroupSubmission) throw new ActionError('Group submission is not enabled for this activity.');
+  if (!activity.template.allowGroupSubmission) throw new ActionError('Group submission is not enabled for this activity.');
 
   const roster = await prisma.roster.findMany({
     where: { sectionId: activity.sectionId },

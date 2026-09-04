@@ -14,6 +14,7 @@ import {
 import { PlusIcon, UploadIcon } from 'lucide-react'
 import { QuestionType, Question } from '../../template-manager'
 import { QuestionListEditor } from './QuestionListEditor'
+import { GroupSubmissionSettings } from './GroupSubmissionSettings'
 
 const PART_LABELS: Record<QuestionType, string> = {
   MCQ: 'Multiple Choice',
@@ -35,6 +36,10 @@ interface TemplateEditorDialogProps {
   setCategory: (c: string) => void
   isSecure: boolean
   setIsSecure: (s: boolean) => void
+  allowGroupSubmission: boolean
+  setAllowGroupSubmission: (v: boolean) => void
+  maxGroupSize: number
+  setMaxGroupSize: (v: number) => void
   description: string
   setDescription: (d: string) => void
   flashcard: string
@@ -74,6 +79,10 @@ export function TemplateEditorDialog({
   setCategory,
   isSecure,
   setIsSecure,
+  allowGroupSubmission,
+  setAllowGroupSubmission,
+  maxGroupSize,
+  setMaxGroupSize,
   description,
   setDescription,
   flashcard,
@@ -107,8 +116,8 @@ export function TemplateEditorDialog({
       <DialogContent className="sm:max-w-[98vw] lg:max-w-[1600px] w-full h-[95vh] flex flex-col p-0 gap-0 overflow-hidden">
         {/* Header */}
         <div className="p-6 pb-4 border-b shrink-0">
-          <DialogTitle className="text-2xl">{editId ? 'Edit Quiz Template' : 'Create Quiz Template'}</DialogTitle>
-          <DialogDescription>Build a master quiz that can be deployed to any section.</DialogDescription>
+          <DialogTitle className="text-2xl">{editId ? 'Edit ClassWork Template' : 'Create ClassWork Template'}</DialogTitle>
+          <DialogDescription>Build a reusable classwork that can be deployed to any section.</DialogDescription>
         </div>
         
         <div className="flex-1 overflow-hidden flex flex-col lg:flex-row bg-muted/10">
@@ -177,11 +186,20 @@ export function TemplateEditorDialog({
                 <DialogContent>
                   <DialogHeader>
                     <DialogTitle>Import JSON</DialogTitle>
-                    <DialogDescription>Paste a valid JSON array of questions.</DialogDescription>
+                    <DialogDescription>Paste a valid JSON array of questions. You can include <code>codeSnippet</code> and <code>codeLanguage</code> for MCQ questions.</DialogDescription>
                   </DialogHeader>
                   <Textarea 
                     className="font-mono text-xs h-64" 
-                    placeholder={'[\n  { "type": "MCQ", "prompt": "..." }\n]'}
+                    placeholder={`[
+  {
+    "type": "MCQ",
+    "prompt": "What does this code output?",
+    "codeSnippet": "System.out.println(\\"Hello World\\");",
+    "codeLanguage": "java",
+    "options": ["Hello", "Hello World", "Error", "None"],
+    "correctIndex": 1
+  }
+]`}
                     value={jsonString}
                     onChange={e => setJsonString(e.target.value)}
                   />
@@ -282,6 +300,15 @@ export function TemplateEditorDialog({
                 </label>
               </div>
             </div>
+
+            {/* Group Submission Settings */}
+            <GroupSubmissionSettings
+              allowGroupSubmission={allowGroupSubmission}
+              setAllowGroupSubmission={setAllowGroupSubmission}
+              maxGroupSize={maxGroupSize}
+              setMaxGroupSize={setMaxGroupSize}
+              questions={questions}
+            />
           </div>
         </div>
 

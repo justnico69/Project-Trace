@@ -1,6 +1,6 @@
 import React from 'react'
 import { Button } from '@/components/ui/button'
-import { FileCodeIcon, Edit2Icon, TrashIcon } from 'lucide-react'
+import { FileCodeIcon, Edit2Icon, TrashIcon, UsersIcon } from 'lucide-react'
 import {
   Pagination,
   PaginationContent,
@@ -42,8 +42,15 @@ export function TemplateList({
         <div className="p-4 flex-1">
           <h3 className="font-semibold text-base mb-1 tracking-tight">{t.title}</h3>
           <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">{t.description || 'No description provided.'}</p>
-          <div className="mt-3 inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium text-muted-foreground bg-muted/40">
-            {t.questions?.length ?? 0} Questions
+          <div className="mt-3 flex items-center gap-1.5 flex-wrap">
+            <div className="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium text-muted-foreground bg-muted/40">
+              {t.questions?.length ?? 0} Questions
+            </div>
+            {t.allowGroupSubmission && (
+              <div className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-primary bg-primary/10 border border-primary/20">
+                <UsersIcon className="size-3" /> Group (Max {t.maxGroupSize || 4})
+              </div>
+            )}
           </div>
         </div>
         <div className="p-3 pt-0 flex justify-end gap-1.5 mt-auto">
@@ -63,7 +70,7 @@ export function TemplateList({
       <div className="flex flex-col items-center justify-center py-16 text-center rounded-xl bg-muted/20">
         <FileCodeIcon className="size-10 text-muted-foreground mb-3 opacity-40" />
         <p className="font-medium text-base">No templates yet</p>
-        <p className="text-xs text-muted-foreground mt-1">Create your first quiz template to deploy to your sections.</p>
+        <p className="text-xs text-muted-foreground mt-1">Create your first classwork template to deploy to your sections.</p>
       </div>
     )
   }

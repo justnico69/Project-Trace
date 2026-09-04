@@ -36,6 +36,8 @@ export interface Template {
   timingMode?: 'none' | 'per_type' | 'per_question'
   typeTimers?: Record<string, number>
   isSecure?: boolean
+  allowGroupSubmission?: boolean
+  maxGroupSize?: number
   questions?: Question[]
 }
 
@@ -88,6 +90,10 @@ export function TemplateManager({ templates, currentPage = 1, totalPages = 1 }: 
     setCategory,
     isSecure,
     setIsSecure,
+    allowGroupSubmission,
+    setAllowGroupSubmission,
+    maxGroupSize,
+    setMaxGroupSize,
     groupedTemplates,
     openEdit,
     handleSave,
@@ -109,8 +115,8 @@ export function TemplateManager({ templates, currentPage = 1, totalPages = 1 }: 
         <div className="relative z-10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-semibold uppercase tracking-wider text-green-700 dark:text-green-400">Content</span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">Quiz Templates</h1>
-            <p className="text-sm text-muted-foreground">Build reusable quizzes and activities for your sections.</p>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">ClassWork Templates</h1>
+            <p className="text-sm text-muted-foreground">Build reusable activities, quizzes, and classwork for your sections.</p>
           </div>
           
           <Button onClick={() => { setCreateOpen(true); resetBuilder(); }}>
@@ -130,6 +136,10 @@ export function TemplateManager({ templates, currentPage = 1, totalPages = 1 }: 
             setCategory={setCategory}
             isSecure={isSecure}
             setIsSecure={setIsSecure}
+            allowGroupSubmission={allowGroupSubmission}
+            setAllowGroupSubmission={setAllowGroupSubmission}
+            maxGroupSize={maxGroupSize}
+            setMaxGroupSize={setMaxGroupSize}
             description={description}
             setDescription={setDescription}
             flashcard={flashcard}
