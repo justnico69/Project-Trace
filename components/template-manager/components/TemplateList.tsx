@@ -1,6 +1,6 @@
 import React from 'react'
 import { Button } from '@/components/ui/button'
-import { FileCodeIcon, Edit2Icon, TrashIcon, UsersIcon } from 'lucide-react'
+import { FileCodeIcon, Edit2Icon, TrashIcon, UsersIcon, ClockIcon } from 'lucide-react'
 import {
   Pagination,
   PaginationContent,
@@ -46,6 +46,17 @@ export function TemplateList({
             <div className="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium text-muted-foreground bg-muted/40">
               {t.questions?.length ?? 0} Questions
             </div>
+            {t.timingMode === 'entire_quiz' && (() => {
+              const sec = t.typeTimers?.['entire_quiz'] || 5400
+              const h = Math.floor(sec / 3600)
+              const m = Math.floor((sec % 3600) / 60)
+              const label = h > 0 ? `${h}h${m > 0 ? ` ${m}m` : ''} Exam` : `${m}m Exam`
+              return (
+                <div className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-amber-700 bg-amber-500/10 border border-amber-500/20 dark:text-amber-400">
+                  <ClockIcon className="size-3" /> {label}
+                </div>
+              )
+            })()}
             {t.allowGroupSubmission && (
               <div className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-primary bg-primary/10 border border-primary/20">
                 <UsersIcon className="size-3" /> Group (Max {t.maxGroupSize || 4})

@@ -28,12 +28,13 @@ export function useTemplateManager(
   const [description, setDescription] = React.useState('')
   const [flashcard, setFlashcard] = React.useState('')
   const [week, setWeek] = React.useState<number | ''>('')
-  const [timingMode, setTimingMode] = React.useState<'none' | 'per_type' | 'per_question'>('none')
+  const [timingMode, setTimingMode] = React.useState<'none' | 'per_type' | 'per_question' | 'entire_quiz'>('none')
   const [typeTimers, setTypeTimers] = React.useState<Record<string, number>>({
     MCQ: 180,
     PARSON: 300,
     DEBUG: 600,
     ESSAY: 600,
+    entire_quiz: 5400,
   })
   const [category, setCategory] = React.useState('')
   const [isSecure, setIsSecure] = React.useState<boolean>(true)
@@ -47,7 +48,7 @@ export function useTemplateManager(
     setFlashcard('')
     setWeek('')
     setTimingMode('none')
-    setTypeTimers({ MCQ: 180, PARSON: 300, DEBUG: 600, ESSAY: 600 })
+    setTypeTimers({ MCQ: 180, PARSON: 300, DEBUG: 600, ESSAY: 600, entire_quiz: 5400 })
     setCategory('')
     setIsSecure(true)
     setAllowGroupSubmission(false)
@@ -70,8 +71,17 @@ export function useTemplateManager(
       setDescription(fullTemplate.description || '')
       setFlashcard(fullTemplate.flashcard || '')
       setWeek(fullTemplate.week ?? '')
-      setTimingMode((fullTemplate.timingMode || 'none') as any)
-      setTypeTimers((fullTemplate.typeTimers || { MCQ: 180, PARSON: 300, DEBUG: 600, ESSAY: 600 }) as any)
+      let parsedTimers: Record<string, number> = { MCQ: 180, PARSON: 300, DEBUG: 600, ESSAY: 600, entire_quiz: 5400 }
+      if (fullTemplate.typeTimers) {
+        if (typeof fullTemplate.typeTimers === 'string') {
+          try {
+            parsedTimers = { ...parsedTimers, ...JSON.parse(fullTemplate.typeTimers) }
+          } catch {}
+        } else if (typeof fullTemplate.typeTimers === 'object') {
+          parsedTimers = { ...parsedTimers, ...(fullTemplate.typeTimers as Record<string, number>) }
+        }
+      }
+      setTypeTimers(parsedTimers)
       setCategory((fullTemplate as any).category || '')
       setIsSecure((fullTemplate as any).isSecure ?? true)
       setAllowGroupSubmission((fullTemplate as any).allowGroupSubmission ?? false)

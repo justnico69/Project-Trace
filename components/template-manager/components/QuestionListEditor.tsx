@@ -22,7 +22,7 @@ interface QuestionListEditorProps {
   questions: Question[]
   enabledParts: QuestionType[]
   activeTab: QuestionType
-  timingMode: 'none' | 'per_type' | 'per_question'
+  timingMode: 'none' | 'per_type' | 'per_question' | 'entire_quiz'
   setActiveTab: (tab: QuestionType) => void
   disablePart: (type: QuestionType) => void
   addQuestion: (type: QuestionType) => void

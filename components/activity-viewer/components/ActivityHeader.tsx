@@ -19,7 +19,7 @@ interface ActivityHeaderProps {
   questions: Question[]
   isQuestionAnswered: (q: Question) => boolean
   onSelectQuestion: (index: number) => void
-  timingMode: 'none' | 'per_type' | 'per_question'
+  timingMode: 'none' | 'per_type' | 'per_question' | 'entire_quiz'
   timeFormatted: string
   questionTimeRemaining: Record<string, number>
   typeTimeRemaining?: Record<string, number>
@@ -89,9 +89,9 @@ export function ActivityHeader({
         </div>
         
         {timingMode !== 'none' && (
-          <div className="flex items-center gap-2 bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-mono font-bold text-base sm:text-xl border border-red-100 dark:border-red-900/30 shrink-0 self-end sm:self-auto">
-            <ClockIcon className="size-4 sm:size-5" />
-            {timeFormatted}
+          <div className="flex items-center gap-2 bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-mono font-bold text-sm sm:text-base md:text-lg border border-red-100 dark:border-red-900/30 shrink-0 self-end sm:self-auto shadow-xs whitespace-nowrap">
+            <ClockIcon className="size-4 sm:size-5 shrink-0" />
+            <span>{timeFormatted}</span>
           </div>
         )}
       </div>

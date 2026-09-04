@@ -42,7 +42,7 @@ const instructorNav = [
   },
 
   {
-    title: 'ClassWork Templates',
+    title: 'Class Work Templates',
     url: '/instructor/templates',
     icon: BookOpenIcon,
     tooltip: 'Build reusable classwork activities for your classes',

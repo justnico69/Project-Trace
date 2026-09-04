@@ -33,7 +33,7 @@ export interface Template {
   description?: string
   flashcard?: string
   week?: number | null
-  timingMode?: 'none' | 'per_type' | 'per_question'
+  timingMode?: 'none' | 'per_type' | 'per_question' | 'entire_quiz'
   typeTimers?: Record<string, number>
   isSecure?: boolean
   allowGroupSubmission?: boolean
