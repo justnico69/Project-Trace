@@ -301,7 +301,7 @@ export function StudentDashboardClient({
                   className="gap-2 h-8 text-xs"
                 >
                   <RefreshCwIcon className={`size-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-                  Check for new quizzes
+                  Refresh
                 </Button>
               </div>
               {activities.length === 0 ? (

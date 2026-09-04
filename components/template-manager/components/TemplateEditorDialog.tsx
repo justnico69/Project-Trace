@@ -232,7 +232,13 @@ export function TemplateEditorDialog({
               <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Timer Settings</h3>
               <div className="space-y-3 bg-muted/30 p-4 rounded-xl border">
                 <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input type="radio" className="size-4" checked={timingMode === 'none'} onChange={() => setTimingMode('none')} />
+                  <input
+                    type="radio"
+                    name="timingModeGroup"
+                    className="size-4 text-primary"
+                    checked={timingMode === 'none'}
+                    onChange={() => setTimingMode('none')}
+                  />
                   <span className="font-medium">No Timer</span>
                 </label>
                 <p className="text-xs text-muted-foreground ml-6">Students can take as much time as they need.</p>
@@ -240,38 +246,107 @@ export function TemplateEditorDialog({
               
               <div className="space-y-3 bg-muted/30 p-4 rounded-xl border">
                 <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input type="radio" className="size-4" checked={timingMode === 'entire_quiz'} onChange={() => setTimingMode('entire_quiz')} />
+                  <input
+                    type="radio"
+                    name="timingModeGroup"
+                    className="size-4 text-primary"
+                    checked={timingMode === 'entire_quiz'}
+                    onChange={() => {
+                      setTimingMode('entire_quiz')
+                      setTypeTimers(prev => ({ ...prev, entire_quiz: prev['entire_quiz'] || 5400 }))
+                    }}
+                  />
                   <span className="font-medium">Entire Quiz / Exam Timer</span>
                 </label>
                 <p className="text-xs text-muted-foreground ml-6">Set a total continuous time limit for the entire exam from start to finish.</p>
               </div>
 
               {timingMode === 'entire_quiz' && (
-                <div className="space-y-3 pt-4 border-t">
-                  <h4 className="text-xs font-semibold text-muted-foreground uppercase">Total Exam Duration</h4>
-                  <div className="flex justify-between items-center text-sm gap-2">
-                    <span className="font-medium">Total Duration</span>
-                    <div className="flex items-center gap-1 w-28">
-                      <Input 
-                        type="number" 
-                        min={1}
-                        className="h-8 bg-background" 
-                        value={Math.floor((typeTimers['entire_quiz'] || 5400) / 60)} 
-                        onChange={e => {
-                          const val = Math.max(1, parseInt(e.target.value) || 1)
-                          setTypeTimers(prev => ({ ...prev, entire_quiz: val * 60 }))
-                        }}
-                      />
-                      <span className="text-xs text-muted-foreground font-medium">min</span>
+                <div className="space-y-3 pt-3 p-3.5 bg-muted/20 rounded-xl border">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Total Exam Duration</h4>
+                    <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                      {Math.floor((typeTimers['entire_quiz'] || 5400) / 3600)}h {Math.floor(((typeTimers['entire_quiz'] || 5400) % 3600) / 60)}m ({Math.floor((typeTimers['entire_quiz'] || 5400) / 60)} mins)
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Hours</label>
+                      <div className="flex items-center gap-1.5">
+                        <Input 
+                          type="number" 
+                          min={0}
+                          max={12}
+                          className="h-8 bg-background" 
+                          value={Math.floor((typeTimers['entire_quiz'] || 5400) / 3600)} 
+                          onChange={e => {
+                            const h = Math.max(0, parseInt(e.target.value) || 0)
+                            const m = Math.floor(((typeTimers['entire_quiz'] || 5400) % 3600) / 60)
+                            const totalSec = Math.max(60, (h * 3600) + (m * 60))
+                            setTypeTimers(prev => ({ ...prev, entire_quiz: totalSec }))
+                          }}
+                        />
+                        <span className="text-xs text-muted-foreground font-medium">hr</span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Minutes</label>
+                      <div className="flex items-center gap-1.5">
+                        <Input 
+                          type="number" 
+                          min={0}
+                          max={59}
+                          className="h-8 bg-background" 
+                          value={Math.floor(((typeTimers['entire_quiz'] || 5400) % 3600) / 60)} 
+                          onChange={e => {
+                            const m = Math.max(0, Math.min(59, parseInt(e.target.value) || 0))
+                            const h = Math.floor((typeTimers['entire_quiz'] || 5400) / 3600)
+                            const totalSec = Math.max(60, (h * 3600) + (m * 60))
+                            setTypeTimers(prev => ({ ...prev, entire_quiz: totalSec }))
+                          }}
+                        />
+                        <span className="text-xs text-muted-foreground font-medium">min</span>
+                      </div>
                     </div>
                   </div>
-                  <p className="text-[11px] text-muted-foreground">e.g. 90 min = 1 hr 30 mins. Timer runs continuously when started.</p>
+
+                  {/* Quick Preset Buttons */}
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {[
+                      { label: '30m', sec: 1800 },
+                      { label: '1 Hour', sec: 3600 },
+                      { label: '1h 30m (90m)', sec: 5400 },
+                      { label: '2 Hours', sec: 7200 },
+                      { label: '3 Hours', sec: 10800 },
+                    ].map(preset => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => setTypeTimers(prev => ({ ...prev, entire_quiz: preset.sec }))}
+                        className={`text-[11px] px-2 py-0.5 rounded border transition-colors ${
+                          (typeTimers['entire_quiz'] || 5400) === preset.sec
+                            ? 'bg-primary text-primary-foreground border-primary font-medium'
+                            : 'bg-background hover:bg-muted text-muted-foreground'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
 
               <div className="space-y-3 bg-muted/30 p-4 rounded-xl border">
                 <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input type="radio" className="size-4" checked={timingMode === 'per_type'} onChange={() => setTimingMode('per_type')} />
+                  <input
+                    type="radio"
+                    name="timingModeGroup"
+                    className="size-4 text-primary"
+                    checked={timingMode === 'per_type'}
+                    onChange={() => setTimingMode('per_type')}
+                  />
                   <span className="font-medium">Per Question Type</span>
                 </label>
                 <p className="text-xs text-muted-foreground ml-6">Set a shared timer for all questions of a specific type.</p>
@@ -279,7 +354,13 @@ export function TemplateEditorDialog({
 
               <div className="space-y-3 bg-muted/30 p-4 rounded-xl border">
                 <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input type="radio" className="size-4" checked={timingMode === 'per_question'} onChange={() => setTimingMode('per_question')} />
+                  <input
+                    type="radio"
+                    name="timingModeGroup"
+                    className="size-4 text-primary"
+                    checked={timingMode === 'per_question'}
+                    onChange={() => setTimingMode('per_question')}
+                  />
                   <span className="font-medium">Custom Per Question</span>
                 </label>
                 <p className="text-xs text-muted-foreground ml-6">Set individual timers on each question directly.</p>

@@ -71,8 +71,17 @@ export function useTemplateManager(
       setDescription(fullTemplate.description || '')
       setFlashcard(fullTemplate.flashcard || '')
       setWeek(fullTemplate.week ?? '')
-      setTimingMode((fullTemplate.timingMode || 'none') as any)
-      setTypeTimers((fullTemplate.typeTimers || { MCQ: 180, PARSON: 300, DEBUG: 600, ESSAY: 600 }) as any)
+      let parsedTimers: Record<string, number> = { MCQ: 180, PARSON: 300, DEBUG: 600, ESSAY: 600, entire_quiz: 5400 }
+      if (fullTemplate.typeTimers) {
+        if (typeof fullTemplate.typeTimers === 'string') {
+          try {
+            parsedTimers = { ...parsedTimers, ...JSON.parse(fullTemplate.typeTimers) }
+          } catch {}
+        } else if (typeof fullTemplate.typeTimers === 'object') {
+          parsedTimers = { ...parsedTimers, ...(fullTemplate.typeTimers as Record<string, number>) }
+        }
+      }
+      setTypeTimers(parsedTimers)
       setCategory((fullTemplate as any).category || '')
       setIsSecure((fullTemplate as any).isSecure ?? true)
       setAllowGroupSubmission((fullTemplate as any).allowGroupSubmission ?? false)
