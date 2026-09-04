@@ -59,8 +59,8 @@ interface TemplateEditorDialogProps {
   jsonString: string
   setJsonString: (str: string) => void
   onImportJson: () => void
-  timingMode: 'none' | 'per_type' | 'per_question'
-  setTimingMode: (mode: 'none' | 'per_type' | 'per_question') => void
+  timingMode: 'none' | 'per_type' | 'per_question' | 'entire_quiz'
+  setTimingMode: (mode: 'none' | 'per_type' | 'per_question' | 'entire_quiz') => void
   typeTimers: Record<string, number>
   setTypeTimers: React.Dispatch<React.SetStateAction<Record<string, number>>>
   onSave: () => void
@@ -116,7 +116,7 @@ export function TemplateEditorDialog({
       <DialogContent className="sm:max-w-[98vw] lg:max-w-[1600px] w-full h-[95vh] flex flex-col p-0 gap-0 overflow-hidden">
         {/* Header */}
         <div className="p-6 pb-4 border-b shrink-0">
-          <DialogTitle className="text-2xl">{editId ? 'Edit ClassWork Template' : 'Create ClassWork Template'}</DialogTitle>
+          <DialogTitle className="text-2xl">{editId ? 'Edit Class Work Template' : 'Create Class Work Template'}</DialogTitle>
           <DialogDescription>Build a reusable classwork that can be deployed to any section.</DialogDescription>
         </div>
         
@@ -238,6 +238,37 @@ export function TemplateEditorDialog({
                 <p className="text-xs text-muted-foreground ml-6">Students can take as much time as they need.</p>
               </div>
               
+              <div className="space-y-3 bg-muted/30 p-4 rounded-xl border">
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input type="radio" className="size-4" checked={timingMode === 'entire_quiz'} onChange={() => setTimingMode('entire_quiz')} />
+                  <span className="font-medium">Entire Quiz / Exam Timer</span>
+                </label>
+                <p className="text-xs text-muted-foreground ml-6">Set a total continuous time limit for the entire exam from start to finish.</p>
+              </div>
+
+              {timingMode === 'entire_quiz' && (
+                <div className="space-y-3 pt-4 border-t">
+                  <h4 className="text-xs font-semibold text-muted-foreground uppercase">Total Exam Duration</h4>
+                  <div className="flex justify-between items-center text-sm gap-2">
+                    <span className="font-medium">Total Duration</span>
+                    <div className="flex items-center gap-1 w-28">
+                      <Input 
+                        type="number" 
+                        min={1}
+                        className="h-8 bg-background" 
+                        value={Math.floor((typeTimers['entire_quiz'] || 5400) / 60)} 
+                        onChange={e => {
+                          const val = Math.max(1, parseInt(e.target.value) || 1)
+                          setTypeTimers(prev => ({ ...prev, entire_quiz: val * 60 }))
+                        }}
+                      />
+                      <span className="text-xs text-muted-foreground font-medium">min</span>
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">e.g. 90 min = 1 hr 30 mins. Timer runs continuously when started.</p>
+                </div>
+              )}
+
               <div className="space-y-3 bg-muted/30 p-4 rounded-xl border">
                 <label className="flex items-center gap-2 text-sm cursor-pointer">
                   <input type="radio" className="size-4" checked={timingMode === 'per_type'} onChange={() => setTimingMode('per_type')} />

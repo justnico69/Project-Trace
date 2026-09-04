@@ -19,7 +19,7 @@ interface ActivityHeaderProps {
   questions: Question[]
   isQuestionAnswered: (q: Question) => boolean
   onSelectQuestion: (index: number) => void
-  timingMode: 'none' | 'per_type' | 'per_question'
+  timingMode: 'none' | 'per_type' | 'per_question' | 'entire_quiz'
   timeFormatted: string
   questionTimeRemaining: Record<string, number>
   typeTimeRemaining?: Record<string, number>

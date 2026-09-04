@@ -47,7 +47,7 @@ export interface QuizTemplate {
   id: string
   title: string
   description: string | null
-  timingMode?: 'none' | 'per_type' | 'per_question'
+  timingMode?: 'none' | 'per_type' | 'per_question' | 'entire_quiz'
   typeTimers?: Record<string, number>
   isSecure?: boolean
   questions: Question[]
@@ -131,6 +131,7 @@ export function ActivityViewer({ activity, initialDraft }: ActivityViewerProps) 
     timingMode,
     typeTimeRemaining,
     questionTimeRemaining,
+    entireQuizTimeRemaining,
     formatTime
   } = useActivityTimer(
     template,
@@ -138,11 +139,18 @@ export function ActivityViewer({ activity, initialDraft }: ActivityViewerProps) 
     startConfirmed,
     currentQuestionIndex,
     showResultModal,
-    handleNextOrSubmit
+    handleNextOrSubmit,
+    handleSubmit,
+    activity.id
   )
 
   function handlePreviousQuestion() {
     if (currentQuestionIndex > 0) {
+      if (timingMode === 'entire_quiz') {
+        setCurrentQuestionIndex(currentQuestionIndex - 1)
+        return
+      }
+
       // Find the previous question that hasn't timed out
       let targetIndex = currentQuestionIndex - 1
       while (targetIndex >= 0) {
@@ -168,6 +176,7 @@ export function ActivityViewer({ activity, initialDraft }: ActivityViewerProps) 
 
   const hasValidPrevious = React.useMemo(() => {
     if (currentQuestionIndex === 0) return false
+    if (timingMode === 'entire_quiz') return true
     for (let i = currentQuestionIndex - 1; i >= 0; i--) {
       const q = questions[i]
       if (timingMode === 'per_type') {
@@ -195,7 +204,9 @@ export function ActivityViewer({ activity, initialDraft }: ActivityViewerProps) 
 
   if (!currentQuestion) return null
 
-  const timeFormatted = timingMode === 'per_type' 
+  const timeFormatted = timingMode === 'entire_quiz'
+    ? formatTime(entireQuizTimeRemaining)
+    : timingMode === 'per_type' 
     ? formatTime(typeTimeRemaining[currentQuestion.type] || 0) 
     : formatTime(questionTimeRemaining[currentQuestion.id] ?? (currentQuestion.duration || 60))
 
