@@ -37,6 +37,8 @@ export function useTemplateManager(
   })
   const [category, setCategory] = React.useState('')
   const [isSecure, setIsSecure] = React.useState<boolean>(true)
+  const [allowGroupSubmission, setAllowGroupSubmission] = React.useState<boolean>(false)
+  const [maxGroupSize, setMaxGroupSize] = React.useState<number>(4)
 
   function resetBuilder() {
     setEditId(null)
@@ -48,6 +50,8 @@ export function useTemplateManager(
     setTypeTimers({ MCQ: 180, PARSON: 300, DEBUG: 600, ESSAY: 600 })
     setCategory('')
     setIsSecure(true)
+    setAllowGroupSubmission(false)
+    setMaxGroupSize(4)
     resetQuestions()
   }
 
@@ -70,6 +74,8 @@ export function useTemplateManager(
       setTypeTimers((fullTemplate.typeTimers || { MCQ: 180, PARSON: 300, DEBUG: 600, ESSAY: 600 }) as any)
       setCategory((fullTemplate as any).category || '')
       setIsSecure((fullTemplate as any).isSecure ?? true)
+      setAllowGroupSubmission((fullTemplate as any).allowGroupSubmission ?? false)
+      setMaxGroupSize((fullTemplate as any).maxGroupSize ?? 4)
       setQuestions((fullTemplate.questions as any) || [])
 
       const types = new Set<QuestionType>(((fullTemplate.questions as any) || []).map((q: Question) => q.type))
@@ -115,9 +121,9 @@ export function useTemplateManager(
     let res;
     const weekValue = week === '' ? null : week
     if (editId) {
-      res = await updateQuizTemplateAction({ templateId: editId, title, description, flashcard, week: weekValue, timingMode, typeTimers, category: category || null, isSecure, questions })
+      res = await updateQuizTemplateAction({ templateId: editId, title, description, flashcard, week: weekValue, timingMode, typeTimers, category: category || null, isSecure, allowGroupSubmission, maxGroupSize, questions })
     } else {
-      res = await createQuizTemplateAction({ title, description, flashcard, week: weekValue, timingMode, typeTimers, category: category || null, isSecure, questions })
+      res = await createQuizTemplateAction({ title, description, flashcard, week: weekValue, timingMode, typeTimers, category: category || null, isSecure, allowGroupSubmission, maxGroupSize, questions })
     }
 
     if (res.success) {
@@ -199,6 +205,10 @@ export function useTemplateManager(
     setCategory,
     isSecure,
     setIsSecure,
+    allowGroupSubmission,
+    setAllowGroupSubmission,
+    maxGroupSize,
+    setMaxGroupSize,
     groupedTemplates,
     openEdit,
     handleSave,

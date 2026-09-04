@@ -229,21 +229,30 @@ const submitActivitySchema = z.object({
   focusLost: z.boolean().default(false),
   violationCount: z.number().min(0).max(100).default(0),
   timeTaken: z.number().int().nonnegative().optional(),
+  partnerIds: z.array(z.string().uuid()).max(9).optional(), // max 10 members including leader
 });
 
 async function submitActivity(input: z.infer<typeof submitActivitySchema>, user: UserContext) {
-  // Check if already submitted
-  const existing = await prisma.submission.findUnique({
+  const allUserIds = [user.userId];
+  if (input.partnerIds && input.partnerIds.length > 0) {
+    // ensure unique
+    input.partnerIds.forEach((id) => {
+      if (!allUserIds.includes(id)) allUserIds.push(id);
+    });
+  }
+
+  // Check if any user has already submitted
+  const existingSubmissions = await prisma.submission.findMany({
     where: {
-      userId_activityId: {
-        userId: user.userId,
-        activityId: input.activityId,
-      },
+      activityId: input.activityId,
+      userId: { in: allUserIds },
     },
+    select: { userId: true, user: { select: { name: true } } },
   });
 
-  if (existing) {
-    throw new ActionError('You have already submitted this activity.');
+  if (existingSubmissions.length > 0) {
+    const names = existingSubmissions.map(s => s.user.name).join(', ');
+    throw new ActionError(`Submission rejected: ${names} already submitted this activity.`);
   }
 
   const activityAccess = await requireStudentAccessToActivity(input.activityId, user);
@@ -255,6 +264,37 @@ async function submitActivity(input: z.infer<typeof submitActivitySchema>, user:
 
   if (!activity) {
     throw new ActionError('Activity not found.');
+  }
+
+  if (input.partnerIds && input.partnerIds.length > 0) {
+    if (!activity.template.allowGroupSubmission) {
+      throw new ActionError('Group submission is not enabled for this activity.');
+    }
+    if (allUserIds.length > activity.template.maxGroupSize) {
+      throw new ActionError(`Maximum group size is ${activity.template.maxGroupSize}. You selected ${allUserIds.length}.`);
+    }
+
+    // Verify all partners are enrolled in the same section
+    const sectionRoster = await prisma.roster.findMany({
+      where: { sectionId: activity.sectionId },
+      select: { studentId: true },
+    });
+    const sectionUnivIds = new Set(sectionRoster.map(r => r.studentId));
+
+    const partners = await prisma.user.findMany({
+      where: { id: { in: input.partnerIds } },
+      select: { id: true, universityId: true, name: true },
+    });
+
+    if (partners.length !== input.partnerIds.length) {
+      throw new ActionError('One or more selected partners were not found.');
+    }
+
+    for (const p of partners) {
+      if (!sectionUnivIds.has(p.universityId)) {
+        throw new ActionError(`Partner ${p.name} is not enrolled in this section.`);
+      }
+    }
   }
 
   // Calculate scores using dedicated grading service
@@ -277,43 +317,60 @@ async function submitActivity(input: z.infer<typeof submitActivitySchema>, user:
   try {
     submission = await prisma.$transaction(async (tx) => {
       // Re-verify inside transaction to catch concurrent race conditions
-      const existingInTx = await tx.submission.findUnique({
+      const existingInTx = await tx.submission.findMany({
         where: {
-          userId_activityId: {
-            userId: user.userId,
-            activityId: input.activityId,
-          },
+          activityId: input.activityId,
+          userId: { in: allUserIds },
         },
+        select: { userId: true },
       });
 
-      if (existingInTx) {
-        throw new ActionError('You have already submitted this activity.');
+      if (existingInTx.length > 0) {
+        throw new ActionError('One or more users have already submitted this activity.');
       }
 
-      const newSubmission = await tx.submission.create({
-        data: {
-          userId: user.userId,
-          activityId: input.activityId,
-          score: finalPercentage,
-          focusLost: input.focusLost,
-          violationCount: input.violationCount,
-          timeTaken: input.timeTaken,
-          answers: input.answers,
-        },
-      });
+      let groupId = null;
+      if (input.partnerIds && input.partnerIds.length > 0) {
+        const group = await tx.submissionGroup.create({
+          data: { activityId: input.activityId },
+        });
+        groupId = group.id;
+      }
 
-      // Auto-mark session attendance if an active quiz-only session exists
-      await markQuizAttendanceInTransaction(tx, activity.sectionId, user.userId);
+      // Create submissions for all users
+      const newSubmissions = await Promise.all(
+        allUserIds.map((uid) =>
+          tx.submission.create({
+            data: {
+              userId: uid,
+              activityId: input.activityId,
+              groupId,
+              score: finalPercentage,
+              focusLost: input.focusLost,
+              violationCount: input.violationCount,
+              timeTaken: input.timeTaken,
+              answers: input.answers,
+            },
+          })
+        )
+      );
 
-      // Clean up any in-progress draft for this activity
+      // Auto-mark session attendance for all users if active quiz-only session exists
+      await Promise.all(
+        allUserIds.map((uid) =>
+          markQuizAttendanceInTransaction(tx, activity.sectionId, uid).catch(() => {})
+        )
+      );
+
+      // Clean up any in-progress drafts for these users
       await tx.submissionDraft.deleteMany({
         where: {
-          userId: user.userId,
           activityId: input.activityId,
+          userId: { in: allUserIds },
         },
       });
 
-      return newSubmission;
+      return newSubmissions[0]; // Return leader's submission
     });
   } catch (error: any) {
     if (error instanceof ActionError) throw error;
@@ -588,4 +645,81 @@ export const getStudentSubmissionReviewAction = createSafeAction(
   getStudentSubmissionReviewSchema,
   ['STUDENT'],
   getStudentSubmissionReview,
+);
+
+// ---------------------------------------------------------------------------
+// getSectionRosterAction (for partner selection)
+// ---------------------------------------------------------------------------
+
+const getSectionRosterSchema = z.object({
+  activityId: z.string().uuid(),
+});
+
+async function getSectionRoster(input: z.infer<typeof getSectionRosterSchema>, user: UserContext) {
+  const activity = await prisma.sectionActivity.findUnique({
+    where: { id: input.activityId },
+    select: { 
+      sectionId: true, 
+      template: { 
+        select: { 
+          allowGroupSubmission: true, 
+          maxGroupSize: true 
+        } 
+      } 
+    },
+  });
+
+  if (!activity) throw new ActionError('Activity not found.');
+  if (!activity.template.allowGroupSubmission) throw new ActionError('Group submission is not enabled for this activity.');
+
+  const roster = await prisma.roster.findMany({
+    where: { sectionId: activity.sectionId },
+    include: {
+      section: {
+        select: {
+          id: true,
+          course: {
+            select: { title: true }
+          }
+        }
+      }
+    }
+  });
+
+  // Fetch users matching the roster
+  const studentIds = roster.map((r) => r.studentId);
+  const users = await prisma.user.findMany({
+    where: {
+      universityId: { in: studentIds },
+      id: { not: user.userId }, // Exclude current user
+    },
+    select: {
+      id: true,
+      universityId: true,
+      name: true,
+    },
+    orderBy: { name: 'asc' },
+  });
+
+  // Find users who have already submitted this activity
+  const existingSubmissions = await prisma.submission.findMany({
+    where: {
+      activityId: input.activityId,
+      userId: { in: users.map(u => u.id) },
+    },
+    select: { userId: true },
+  });
+
+  const submittedUserIds = new Set(existingSubmissions.map(s => s.userId));
+
+  return users.map(u => ({
+    ...u,
+    hasSubmitted: submittedUserIds.has(u.id),
+  }));
+}
+
+export const getSectionRosterAction = createSafeAction(
+  getSectionRosterSchema,
+  ['STUDENT'],
+  getSectionRoster,
 );

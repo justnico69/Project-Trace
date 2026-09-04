@@ -4,16 +4,34 @@ import { ShieldAlertIcon, ShieldCheckIcon, SmartphoneIcon, AlertTriangleIcon } f
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { GroupPartnerSelector } from './GroupPartnerSelector'
 
 interface StartConfirmationModalProps {
   onStart: () => void
   isSecure?: boolean
   latePenalty?: number
+  activity?: any
+  onPartnersSelected?: (partnerIds: string[]) => void
 }
 
-export function StartConfirmationModal({ onStart, isSecure = true, latePenalty = 0 }: StartConfirmationModalProps) {
+export function StartConfirmationModal({ onStart, isSecure = true, latePenalty = 0, activity, onPartnersSelected }: StartConfirmationModalProps) {
   const router = useRouter()
   const isMobile = useIsMobile()
+
+  const isGroupAllowed = activity?.template?.allowGroupSubmission === true || activity?.allowGroupSubmission === true
+
+  const renderGroupSelector = () => {
+    if (!isGroupAllowed) return null
+    return (
+      <div className="border-t pt-4">
+        <GroupPartnerSelector 
+          activityId={activity.id} 
+          maxGroupSize={activity?.template?.maxGroupSize || activity?.maxGroupSize || 4} 
+          onSelectionChange={(ids) => onPartnersSelected?.(ids)} 
+        />
+      </div>
+    )
+  }
 
   if (!isSecure) {
     return (
@@ -53,6 +71,8 @@ export function StartConfirmationModal({ onStart, isSecure = true, latePenalty =
               </div>
             </div>
           )}
+
+          {renderGroupSelector()}
 
           <div className="pt-3 border-t flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3">
             <Button 
@@ -111,7 +131,7 @@ export function StartConfirmationModal({ onStart, isSecure = true, latePenalty =
         </div>
 
         {latePenalty > 0 && (
-          <div className="mx-4 sm:mx-8 p-3 bg-amber-500/10 border border-amber-500/30 rounded-lg text-xs text-amber-900 dark:text-amber-300 flex items-start gap-2">
+          <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-lg text-xs text-amber-900 dark:text-amber-300 flex items-start gap-2">
             <AlertTriangleIcon className="size-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
             <div>
               <span className="font-bold">Late Submission Policy (-{latePenalty}%):</span> A {latePenalty}% proportional penalty will be deducted from your final earned score upon submission.
@@ -119,7 +139,9 @@ export function StartConfirmationModal({ onStart, isSecure = true, latePenalty =
           </div>
         )}
 
-        <div className="p-4 sm:p-8 pt-3 border-t flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3">
+        {renderGroupSelector()}
+
+        <div className="pt-3 border-t flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3">
           <Button 
             variant="outline"
             onClick={() => router.push('/student')}

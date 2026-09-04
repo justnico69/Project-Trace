@@ -92,6 +92,8 @@ export function ActivityViewer({ activity, initialDraft }: ActivityViewerProps) 
     violationCount,
   } = useAntiCheatMonitor(isSubmittingRef, isSecure, initialDraft?.violationCount || 0, activity.id)
 
+  const [partnerIds, setPartnerIds] = React.useState<string[]>([])
+
   const {
     answers,
     isSubmitting,
@@ -110,7 +112,7 @@ export function ActivityViewer({ activity, initialDraft }: ActivityViewerProps) 
     handleSubmit,
     handleSubmitWithGuard,
     isQuestionAnswered
-  } = useActivitySubmission(activity, questions, focusLostReported, violationCount, isSubmittingRef, initialDraft, startConfirmed)
+  } = useActivitySubmission(activity, questions, focusLostReported, violationCount, isSubmittingRef, initialDraft, startConfirmed, partnerIds)
 
   useMobileQuizLock(startConfirmed && !showResultModal && isSecure)
 
@@ -182,7 +184,13 @@ export function ActivityViewer({ activity, initialDraft }: ActivityViewerProps) 
   }, [currentQuestionIndex, timingMode, questions, questionTimeRemaining, typeTimeRemaining])
 
   if (!startConfirmed) {
-    return <StartConfirmationModal onStart={() => setStartConfirmed(true)} isSecure={isSecure} latePenalty={(activity as any).latePenalty || 0} />
+    return <StartConfirmationModal 
+      onStart={() => setStartConfirmed(true)} 
+      isSecure={isSecure} 
+      latePenalty={(activity as any).latePenalty || 0} 
+      activity={activity}
+      onPartnersSelected={setPartnerIds}
+    />
   }
 
   if (!currentQuestion) return null

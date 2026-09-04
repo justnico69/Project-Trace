@@ -171,7 +171,7 @@ export function SectionDashboard({
       const res = await getSubmissionsAction({ 
         activityId: viewSubmissionsActivityId || undefined,
         page: submissionsPage, 
-        pageSize: 15
+        pageSize: 50
       })
       if (res.success && res.data) {
         setSubmissionsData((res.data as any).data)
@@ -192,13 +192,16 @@ export function SectionDashboard({
   }, [fetchSubmissions])
 
   const handleScoreUpdated = React.useCallback((submissionId: string, earnedPoints: number, scorePercent: number) => {
-    setSubmissionsData(prev =>
-      prev.map(s =>
-        s.id === submissionId
-          ? { ...s, score: scorePercent, pointsEarned: earnedPoints }
-          : s
-      )
-    )
+    setSubmissionsData(prev => {
+      const target = prev.find(s => s.id === submissionId)
+      const targetGroupId = target?.groupId
+      return prev.map(s => {
+        if (s.id === submissionId || (targetGroupId && s.groupId === targetGroupId)) {
+          return { ...s, score: scorePercent, pointsEarned: earnedPoints }
+        }
+        return s
+      })
+    })
   }, [])
 
   // Fetch submissions when dialog opens or page changes

@@ -655,6 +655,18 @@ async function getSubmissions(
     createdAt: true,
     focusLost: true,
     violationCount: true,
+    groupId: true,
+    submissionGroup: {
+      select: {
+        submissions: {
+          select: {
+            user: {
+              select: { name: true, universityId: true }
+            }
+          }
+        }
+      }
+    },
     user: {
       select: {
         universityId: true,
@@ -1531,18 +1543,44 @@ async function resetSubmission(input: z.infer<typeof resetSubmissionSchema>, use
   await requireSectionOwnership(submission.activity.sectionId, user);
 
   await prisma.$transaction(async (tx) => {
-    // 1. Delete submission
-    await tx.submission.delete({
-      where: { id: input.submissionId },
-    });
+    if (submission.groupId) {
+      const groupSubmissions = await tx.submission.findMany({
+        where: { groupId: submission.groupId },
+        select: { userId: true },
+      });
+      const userIds = groupSubmissions.map((s) => s.userId);
 
-    // 2. Delete any lingering draft for this user & activity
-    await tx.submissionDraft.deleteMany({
-      where: {
-        userId: submission.userId,
-        activityId: submission.activityId,
-      },
-    });
+      // 1. Delete all submissions for this group
+      await tx.submission.deleteMany({
+        where: { groupId: submission.groupId },
+      });
+
+      // 2. Delete drafts for all members of this group
+      await tx.submissionDraft.deleteMany({
+        where: {
+          userId: { in: userIds },
+          activityId: submission.activityId,
+        },
+      });
+
+      // 3. Clean up the submissionGroup record
+      await tx.submissionGroup.delete({
+        where: { id: submission.groupId },
+      }).catch(() => {});
+    } else {
+      // 1. Delete single submission
+      await tx.submission.delete({
+        where: { id: input.submissionId },
+      });
+
+      // 2. Delete any lingering draft for this user & activity
+      await tx.submissionDraft.deleteMany({
+        where: {
+          userId: submission.userId,
+          activityId: submission.activityId,
+        },
+      });
+    }
   });
 
   revalidatePath(`/instructor/sections/${submission.activity.sectionId}`);

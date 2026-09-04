@@ -123,6 +123,8 @@ model QuizTemplate {
   questions    Json
   category     String? // e.g. "QUIZ" | "PRELIM" | "MIDTERM" | "FINAL"
   isSecure     Boolean  @default(true) // If false, disables anti-cheat monitor and fullscreen lock
+  allowGroupSubmission Boolean @default(false)
+  maxGroupSize         Int     @default(4)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -166,15 +168,28 @@ model SectionActivity {
   gradebookColumn GradebookColumn? @relation(fields: [gradebookColumnId], references: [id], onDelete: SetNull)
   submissions     Submission[]
   drafts          SubmissionDraft[]
+  submissionGroups SubmissionGroup[]
 
   @@index([sectionId])
   @@index([templateId])
+}
+
+model SubmissionGroup {
+  id         String       @id @default(uuid())
+  activityId String
+  createdAt  DateTime     @default(now())
+
+  activity    SectionActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  submissions Submission[]
+
+  @@index([activityId])
 }
 
 model Submission {
   id             String   @id @default(uuid())
   userId         String
   activityId     String
+  groupId        String?
   score          Float
   focusLost      Boolean  @default(false)
   violationCount Int      @default(0)
@@ -182,11 +197,13 @@ model Submission {
   answers        Json?
   createdAt      DateTime @default(now())
 
-  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  activity SectionActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activity        SectionActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  submissionGroup SubmissionGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
 
   @@unique([userId, activityId])
   @@index([activityId])
+  @@index([groupId])
 }
 
 model SubmissionDraft {
