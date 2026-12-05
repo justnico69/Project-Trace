@@ -115,7 +115,7 @@ export function TemplateManager({ templates, currentPage = 1, totalPages = 1 }: 
         <div className="relative z-10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-semibold uppercase tracking-wider text-green-700 dark:text-green-400">Content</span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">ClassWork Templates</h1>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">Class Work Templates</h1>
             <p className="text-sm text-muted-foreground">Build reusable activities, quizzes, and classwork for your sections.</p>
           </div>
           

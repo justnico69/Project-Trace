@@ -104,3 +104,36 @@ export async function requireStudentAccessToActivity(activityId: string, user: A
 
   return activity;
 }
+
+/**
+ * Verifies that every given User ID is a STUDENT enrolled in the specified section's roster.
+ * Throws ActionError if any student is missing or not enrolled.
+ */
+export async function requireEnrolledStudentsInSection(sectionId: string, studentIds: string[]) {
+  const uniqueIds = Array.from(new Set(studentIds));
+  if (uniqueIds.length === 0) return;
+
+  const [students, rosterEntries] = await Promise.all([
+    prisma.user.findMany({
+      where: { id: { in: uniqueIds }, role: 'STUDENT' },
+      select: { id: true, universityId: true },
+    }),
+    prisma.roster.findMany({
+      where: { sectionId },
+      select: { studentId: true },
+    }),
+  ]);
+
+  if (students.length !== uniqueIds.length) {
+    throw new ActionError('One or more students were not found.');
+  }
+
+  const rosterSet = new Set(rosterEntries.map((r) => r.studentId.trim().toLowerCase()));
+  for (const s of students) {
+    const univ = (s.universityId || '').trim().toLowerCase();
+    const idLower = s.id.toLowerCase();
+    if (!rosterSet.has(univ) && !rosterSet.has(idLower)) {
+      throw new ActionError('One or more students are not enrolled in this section.');
+    }
+  }
+}

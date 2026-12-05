@@ -1,36 +1,37 @@
 'use client'
 
-import React, { useMemo } from 'react'
+import React, { useMemo, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import { BookOpenIcon } from 'lucide-react'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { BookOpenIcon, LockIcon } from 'lucide-react'
+import type { StudentInfo } from '@/lib/grade-calculator'
 
-// Calculator
-import { calculateAllStudentGrades } from '@/lib/grade-calculator'
-
-// Hooks
-import { useGradebookSettings } from './gradebook/hooks/useGradebookSettings'
-import { useGradebookColumns } from './gradebook/hooks/useGradebookColumns'
-import { useGradebookRecords } from './gradebook/hooks/useGradebookRecords'
-import { useGradebookTutorial } from './gradebook/hooks/useGradebookTutorial'
-
-// Components
+import {
+  useGradebookRecords,
+  type GradePeriod,
+  type InitialGradebookRecord,
+} from './gradebook/hooks/useGradebookRecords'
 import { GradebookHeader } from './gradebook/components/GradebookHeader'
 import { GradebookTable } from './gradebook/components/GradebookTable'
-import { GradebookSettingsDialog } from './gradebook/components/GradebookSettingsDialog'
-import { GradebookTutorialSheet } from './gradebook/components/GradebookTutorialSheet'
-import { GradeDetailsSheet } from './gradebook/components/GradeDetailsSheet'
-import { AddColumnDialog } from './gradebook/components/AddColumnDialog'
 
 interface GradebookManagerProps {
   sectionId: string
-  students: any[]
-  initialSettings: any
-  initialRecords: any[]
-  sessions: any[]
-  submissions: any[]
-  deployedActivities: any[]
-  initialColumns: any[]
-  initialScores: any[]
+  students: StudentInfo[]
+  initialSettings?: { midtermPosted?: boolean; finalPosted?: boolean } | null
+  initialRecords: InitialGradebookRecord[]
+  sessions?: unknown[]
+  submissions?: unknown[]
+  deployedActivities?: unknown[]
+  initialColumns?: unknown[]
+  initialScores?: unknown[]
 }
 
 export function GradebookManager({
@@ -38,184 +39,135 @@ export function GradebookManager({
   students,
   initialSettings,
   initialRecords,
-  sessions,
-  submissions,
-  deployedActivities,
-  initialColumns = [],
-  initialScores = [],
 }: GradebookManagerProps) {
-  const {
-    columns,
-    addColumnOpen,
-    setAddColumnOpen,
-    newColName,
-    setNewColName,
-    newColMaxScore,
-    setNewColMaxScore,
-    newColWeight,
-    setNewColWeight,
-    newColPeriod,
-    setNewColPeriod,
-    isAddingCol,
-    handleAddColumn,
-    handleDeleteColumn
-  } = useGradebookColumns(sectionId, initialColumns)
-
-  const midtermColumns = columns.filter(c => c.period === 'MIDTERM')
-  const finalColumns = columns.filter(c => c.period === 'FINAL')
-
-  const {
-    settings,
-    showSettings,
-    setShowSettings,
-    isSavingSettings,
-    midtermSum,
-    finalSum,
-    overallSum,
-    isSettingsValid,
-    loadComprehensiveTemplate,
-    loadNonComprehensiveTemplate,
-    handleSettingsChange,
-    saveSettings
-  } = useGradebookSettings(sectionId, initialSettings, midtermColumns, finalColumns)
-
-  const {
-    showTutorial,
-    tutorialStep,
-    setTutorialStep,
-    handleOpenTutorial
-  } = useGradebookTutorial()
-
-  const {
-    records,
-    scores,
-    savingStudents,
-    selectedDetails,
-    setSelectedDetails,
-    handleUpdateRecord,
-    handleOverrideFinalGrade,
-    handleUpdateScore
-  } = useGradebookRecords(sectionId, initialRecords, initialScores)
-
-  const studentCalculations = useMemo(() => {
-    return calculateAllStudentGrades(
-      students,
-      settings,
-      records,
-      sessions,
-      submissions,
-      columns,
-      scores,
-      deployedActivities
+  const sortedStudents = useMemo(() => {
+    return [...students].sort((a, b) =>
+      (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' })
     )
-  }, [students, settings, records, sessions, submissions, columns, scores, deployedActivities])
+  }, [students])
+  const [clearPeriod, setClearPeriod] = useState<GradePeriod | null>(null)
 
-  const getPassingThreshold = (max: number): number => {
-    if (max === 10) return 7
-    return Math.round(max * 0.75)
-  }
+  const {
+    gradesByStudent,
+    midtermPosted,
+    finalPosted,
+    pendingChanges,
+    isBulkSaving,
+    postingPeriod,
+    setPostingPeriod,
+    isPosting,
+    handleLocalChange,
+    handleCommitCell,
+    handlePasteColumn,
+    handleClearColumn,
+    handleConfirmPost,
+  } = useGradebookRecords(sectionId, initialRecords, initialSettings)
 
-  const getDynamicScoreStyle = (score: number | null | undefined, max: number) => {
-    if (score === null || score === undefined || isNaN(score)) return ""
-    const threshold = getPassingThreshold(max)
-    if (score >= threshold) {
-      return "border-emerald-500/50 text-emerald-600 dark:text-emerald-400 focus-visible:ring-emerald-500 font-semibold bg-emerald-50/20 dark:bg-emerald-950/10"
-    } else {
-      return "border-rose-500/50 text-rose-600 dark:text-rose-400 focus-visible:ring-rose-500 font-semibold bg-rose-50/20 dark:bg-rose-950/10"
-    }
-  }
+  const periodLabel = postingPeriod === 'MIDTERM' ? 'Midterm' : 'Final'
 
   return (
-    <Card className="shadow-lg border-border/50 bg-background/50 backdrop-blur-xl">
-      <CardHeader className="border-b bg-muted/20 pb-6 px-6 pt-8 flex flex-row items-center justify-between">
-        <div>
-          <CardTitle className="text-3xl font-bold tracking-tight text-foreground flex items-center gap-3">
-            <BookOpenIcon className="size-8 text-primary" />
-            Class Gradebook
-          </CardTitle>
-          <CardDescription className="text-base mt-2 text-muted-foreground/80 font-medium">
-            Manage Midterm and Final grades for this section
-          </CardDescription>
-        </div>
+    <Card className="shadow-sm border-border/50 bg-background/50">
+      <CardHeader className="border-b bg-muted/20 pb-5 px-4 sm:px-6 pt-6">
+        <CardTitle className="text-xl sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
+          <BookOpenIcon className="size-6 text-primary shrink-0" />
+          Class Gradebook
+        </CardTitle>
+        <CardDescription className="text-xs sm:text-sm text-muted-foreground">
+          Enter or paste Midterm and Final grades from your Excel sheet. Once posted, grades are locked and visible to students.
+        </CardDescription>
       </CardHeader>
-      <CardContent className="p-6 overflow-hidden flex flex-col min-h-[500px]">
-        <GradebookHeader 
-          isSettingsValid={isSettingsValid}
-          midtermSum={midtermSum}
-          finalSum={finalSum}
-          overallSum={overallSum}
-          onOpenSettings={() => setShowSettings(true)}
-          onOpenTutorial={() => handleOpenTutorial(true)}
-          onOpenAddColumn={() => setAddColumnOpen(true)}
+
+      <CardContent className="p-4 sm:p-6">
+        <GradebookHeader
+          midtermPosted={midtermPosted}
+          finalPosted={finalPosted}
+          hasPendingChanges={pendingChanges.MIDTERM || pendingChanges.FINAL}
+          isBulkSaving={isBulkSaving}
+          onRequestPost={setPostingPeriod}
         />
 
-        <GradebookTable 
-          students={students}
-          columns={columns}
-          settings={settings}
-          records={records}
-          scores={scores}
-          sessions={sessions}
-          submissions={submissions}
-          deployedActivities={deployedActivities}
-          savingStudents={savingStudents}
-          onUpdateRecord={handleUpdateRecord}
-          onUpdateScore={handleUpdateScore}
-          onOverrideFinal={handleOverrideFinalGrade}
-          onOpenDetails={(studentId, type, period) => setSelectedDetails({ studentId, type, period })}
-          onDeleteColumn={handleDeleteColumn}
-          getDynamicScoreStyle={getDynamicScoreStyle}
+        <GradebookTable
+          students={sortedStudents}
+          gradesByStudent={gradesByStudent}
+          midtermPosted={midtermPosted}
+          finalPosted={finalPosted}
+          isBulkSaving={isBulkSaving}
+          onLocalChange={handleLocalChange}
+          onCommitCell={handleCommitCell}
+          onPasteColumn={(startIndex, period, text, html) =>
+            handlePasteColumn(startIndex, period, text, sortedStudents, html)
+          }
+          onClearColumn={setClearPeriod}
         />
       </CardContent>
 
-      <GradebookSettingsDialog 
-        open={showSettings}
-        onOpenChange={setShowSettings}
-        settings={settings}
-        onSettingsChange={handleSettingsChange}
-        onSave={saveSettings}
-        isSaving={isSavingSettings}
-        isSettingsValid={isSettingsValid}
-        midtermSum={midtermSum}
-        finalSum={finalSum}
-        overallSum={overallSum}
-      />
+      {/* Confirm & Post Lock Dialog */}
+      <Dialog
+        open={postingPeriod !== null}
+        onOpenChange={(open) => {
+          if (!open && !isPosting) setPostingPeriod(null)
+        }}
+      >
+        <DialogContent className="w-[95vw] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <LockIcon className="size-5 text-primary" />
+              Confirm &amp; Post {periodLabel} Grades?
+            </DialogTitle>
+            <DialogDescription className="text-sm pt-1">
+              Confirming saves any pending <strong>{periodLabel}</strong> grades, makes them visible to students, and <strong>locks them from further editing</strong>.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0 mt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPostingPeriod(null)}
+              disabled={isPosting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={() => handleConfirmPost(sortedStudents)}
+              disabled={isPosting}
+            >
+              {isPosting ? 'Posting...' : `Confirm & Post ${periodLabel}`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-      <GradebookTutorialSheet 
-        showTutorial={showTutorial}
-        tutorialStep={tutorialStep}
-        onOpenChange={handleOpenTutorial}
-        onNext={() => setTutorialStep((s: number) => s + 1)}
-        onPrev={() => setTutorialStep((s: number) => s - 1)}
-        onFinish={() => handleOpenTutorial(false)}
-        onLoadComprehensive={loadComprehensiveTemplate}
-        onLoadNonComprehensive={loadNonComprehensiveTemplate}
-      />
-
-      <AddColumnDialog 
-        open={addColumnOpen}
-        onOpenChange={setAddColumnOpen}
-        newColName={newColName}
-        setNewColName={setNewColName}
-        newColMaxScore={newColMaxScore}
-        setNewColMaxScore={setNewColMaxScore}
-        newColWeight={newColWeight}
-        setNewColWeight={setNewColWeight}
-        newColPeriod={newColPeriod}
-        setNewColPeriod={setNewColPeriod}
-        onAdd={handleAddColumn}
-        isAdding={isAddingCol}
-      />
-
-      <GradeDetailsSheet 
-        selectedDetails={selectedDetails}
-        onClose={() => setSelectedDetails(null)}
-        student={selectedDetails ? students.find(s => s.id === selectedDetails.studentId) : null}
-        deployedActivities={deployedActivities}
-        sessions={sessions}
-        submissions={submissions}
-        getPassingThreshold={getPassingThreshold}
-      />
+      <Dialog
+        open={clearPeriod !== null}
+        onOpenChange={(open) => {
+          if (!open) setClearPeriod(null)
+        }}
+      >
+        <DialogContent className="w-[95vw] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Clear all {clearPeriod === 'MIDTERM' ? 'Midterm' : 'Final'} grades?</DialogTitle>
+            <DialogDescription>
+              This clears every grade in the {clearPeriod === 'MIDTERM' ? 'Midterm' : 'Final'} column on this page. The change stays unsaved until you post that period.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0 mt-2">
+            <Button type="button" variant="outline" onClick={() => setClearPeriod(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                if (clearPeriod) handleClearColumn(clearPeriod, sortedStudents)
+                setClearPeriod(null)
+              }}
+            >
+              Clear Column
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   )
 }

@@ -1,210 +1,93 @@
-import { useMemo } from 'react'
+import React from 'react'
 import { Input } from '@/components/ui/input'
-import {
-  getUSTPGrade,
-  CalculatedStudentGrade,
-  StudentInfo,
-  GradebookRecordData,
-  GradebookColumnData
-} from '@/lib/grade-calculator'
+import type { StudentInfo } from '@/lib/grade-calculator'
+import type { GradePeriod, StudentGradeState } from '../hooks/useGradebookRecords'
 
 interface GradebookRowProps {
+  index: number
   student: StudentInfo
-  calc: CalculatedStudentGrade
-  record?: GradebookRecordData
-  midtermColumns: GradebookColumnData[]
-  finalColumns: GradebookColumnData[]
-  isSaving: boolean
-  onUpdateRecord: (studentId: string, field: string, value: number | null) => void
-  onUpdateScore: (studentId: string, columnId: string, score: number | null) => void
-  onOverrideFinal: (studentId: string, value: string | null) => void
-  onOpenDetails: (studentId: string, type: 'attendance' | 'quizzes', period: 'MIDTERM' | 'FINAL') => void
-  getDynamicScoreStyle: (score: number | null | undefined, max: number) => string
+  grades: StudentGradeState
+  midtermPosted: boolean
+  finalPosted: boolean
+  onLocalChange: (studentId: string, period: GradePeriod, value: string) => void
+  onCommitCell: (studentId: string, period: GradePeriod) => void
+  onPasteColumn: (startIndex: number, period: GradePeriod, rawText: string, htmlText?: string) => Promise<boolean>
 }
 
 export function GradebookRow({
+  index,
   student,
-  calc,
-  record,
-  midtermColumns,
-  finalColumns,
-  isSaving: _isSaving,
-  onUpdateRecord,
-  onUpdateScore,
-  onOverrideFinal,
-  onOpenDetails,
-  getDynamicScoreStyle
+  grades,
+  midtermPosted,
+  finalPosted,
+  onLocalChange,
+  onCommitCell,
+  onPasteColumn,
 }: GradebookRowProps) {
-  const midtermUSTP = useMemo(() => getUSTPGrade(calc.calculatedMidterm, 'MIDTERM'), [calc.calculatedMidterm])
-  const finalUSTP = useMemo(() => getUSTPGrade(calc.calculatedOverallFinal, 'FINAL'), [calc.calculatedOverallFinal])
+  const handlePaste = (period: GradePeriod) => async (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const text = e.clipboardData.getData('text/plain')
+    const html = e.clipboardData.getData('text/html')
+    if (!text && !html) return
+    const rows = text.split(/\r\n|\n|\r/).filter((line) => line.trim() !== '')
+    const htmlRows = html.match(/<tr[\s>]/gi) ?? []
+    if (rows.length > 1 || htmlRows.length > 1) {
+      e.preventDefault()
+      await onPasteColumn(index, period, text, html)
+    }
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.currentTarget.blur()
+    }
+  }
 
   return (
-    <tr className="hover:bg-muted/30 transition-colors group">
-      {/* Student Info */}
-      <td className="p-3 border-b border-r bg-background sticky left-0 z-20 group-hover:bg-muted/30 transition-colors align-middle shadow-[1px_0_0_0_rgba(0,0,0,0.05)] dark:shadow-[1px_0_0_0_rgba(255,255,255,0.05)]">
-        <div className="font-semibold text-sm">{student.name}</div>
-        <div className="text-xs text-muted-foreground">{student.universityId}</div>
+    <tr className="hover:bg-muted/30 transition-colors border-b last:border-b-0">
+      <td className="p-3 border-r text-xs text-muted-foreground w-12 text-center">
+        {index + 1}
       </td>
-
-      {/* Midterm Attendance */}
-      <td 
-        className="p-3 border-b text-center align-middle relative hover:bg-accent/40 cursor-pointer transition-colors"
-        onClick={() => onOpenDetails(student.id, 'attendance', 'MIDTERM')}
-        title="Click to view detailed attendance breakdown"
-      >
-        <div className="absolute inset-y-0 right-0 w-px bg-border/50" />
+      <td className="p-3 border-r align-middle">
+        <div className="font-semibold text-sm text-foreground">{student.name}</div>
+        <div className="text-xs text-muted-foreground font-mono">{student.universityId}</div>
+      </td>
+      <td className="p-2.5 border-r text-center align-middle">
         <div className="flex items-center justify-center">
-          <Input 
-            className="w-full max-w-[80px] h-8 text-center bg-transparent border-transparent hover:border-input focus:border-input focus:bg-background transition-colors text-sm font-semibold"
-            type="number"
-            placeholder={Math.round(calc.midtermAttendanceVal).toString()}
-            value={record?.midtermAttendanceScore ?? ''}
-            onClick={(e) => e.stopPropagation()}
-            onChange={(e) => {
-              const val = e.target.value ? parseFloat(e.target.value) : null
-              onUpdateRecord(student.id, 'midtermAttendanceScore', val)
-            }}
+          <Input
+            aria-label={`Midterm grade for ${student.name}`}
+            value={grades.midtermGrade}
+            disabled={midtermPosted}
+            placeholder="—"
+            onChange={(e) => onLocalChange(student.id, 'MIDTERM', e.target.value)}
+            onBlur={() => onCommitCell(student.id, 'MIDTERM')}
+            onPaste={handlePaste('MIDTERM')}
+            onKeyDown={handleKeyDown}
+            className={`w-full max-w-[120px] h-9 text-center text-sm font-semibold transition-colors ${
+              midtermPosted
+                ? 'bg-muted/50 text-muted-foreground cursor-not-allowed'
+                : 'bg-background'
+            }`}
           />
         </div>
       </td>
-
-      {/* Midterm Quizzes */}
-      <td 
-        className="p-3 border-b text-center align-middle relative hover:bg-accent/40 cursor-pointer transition-colors"
-        onClick={() => onOpenDetails(student.id, 'quizzes', 'MIDTERM')}
-        title="Click to view detailed quizzes breakdown"
-      >
-        <div className="absolute inset-y-0 right-0 w-px bg-border/50" />
+      <td className="p-2.5 text-center align-middle">
         <div className="flex items-center justify-center">
-          <Input 
-            className="w-full max-w-[80px] h-8 text-center bg-transparent border-transparent hover:border-input focus:border-input focus:bg-background transition-colors text-sm font-semibold"
-            type="number"
-            placeholder={Math.round(calc.midtermQuizzesVal).toString()}
-            value={record?.midtermQuizzesScore ?? ''}
-            onClick={(e) => e.stopPropagation()}
-            onChange={(e) => {
-              const val = e.target.value ? parseFloat(e.target.value) : null
-              onUpdateRecord(student.id, 'midtermQuizzesScore', val)
-            }}
+          <Input
+            aria-label={`Final grade for ${student.name}`}
+            value={grades.finalGrade}
+            disabled={finalPosted}
+            placeholder="—"
+            onChange={(e) => onLocalChange(student.id, 'FINAL', e.target.value)}
+            onBlur={() => onCommitCell(student.id, 'FINAL')}
+            onPaste={handlePaste('FINAL')}
+            onKeyDown={handleKeyDown}
+            className={`w-full max-w-[120px] h-9 text-center text-sm font-semibold transition-colors ${
+              finalPosted
+                ? 'bg-muted/50 text-muted-foreground cursor-not-allowed'
+                : 'bg-background'
+            }`}
           />
         </div>
-      </td>
-
-      {/* Midterm Dynamic Columns */}
-      {midtermColumns.map(col => {
-        const score = calc.columnScores[col.id]
-        return (
-          <td key={col.id} className="p-3 border-b text-center align-middle relative">
-            <div className="absolute inset-y-0 right-0 w-px bg-border/50" />
-            <div className="flex items-center justify-center">
-              <Input 
-                className={`w-full max-w-[80px] h-8 text-center bg-transparent transition-colors text-sm font-semibold ${getDynamicScoreStyle(score, col.maxScore)}`}
-                type="number"
-                placeholder={score !== null && score !== undefined ? Math.round(score).toString() : '-'}
-                value={score ?? ''}
-                onChange={(e) => {
-                  const val = e.target.value ? parseFloat(e.target.value) : null
-                  onUpdateScore(student.id, col.id, val)
-                }}
-              />
-            </div>
-          </td>
-        )
-      })}
-
-      {/* Midterm Grade */}
-      <td className="p-3 border-b border-r-2 border-r-border/60 text-center align-middle bg-emerald-50/30 dark:bg-emerald-950/20 font-bold">
-        <div className="flex flex-col items-center justify-center">
-          <span className={`text-base ${midtermUSTP.color}`}>{midtermUSTP.grade}</span>
-          <span className="text-[10px] text-muted-foreground mt-0.5 leading-none">{calc.calculatedMidterm.toFixed(2)}%</span>
-        </div>
-      </td>
-
-      {/* Final Attendance */}
-      <td 
-        className="p-3 border-b text-center align-middle relative hover:bg-accent/40 cursor-pointer transition-colors"
-        onClick={() => onOpenDetails(student.id, 'attendance', 'FINAL')}
-        title="Click to view detailed attendance breakdown"
-      >
-        <div className="absolute inset-y-0 right-0 w-px bg-border/50" />
-        <div className="flex items-center justify-center">
-          <Input 
-            className="w-full max-w-[80px] h-8 text-center bg-transparent border-transparent hover:border-input focus:border-input focus:bg-background transition-colors text-sm font-semibold"
-            type="number"
-            placeholder={Math.round(calc.finalAttendanceVal).toString()}
-            value={record?.finalAttendanceScore ?? ''}
-            onClick={(e) => e.stopPropagation()}
-            onChange={(e) => {
-              const val = e.target.value ? parseFloat(e.target.value) : null
-              onUpdateRecord(student.id, 'finalAttendanceScore', val)
-            }}
-          />
-        </div>
-      </td>
-
-      {/* Final Quizzes */}
-      <td 
-        className="p-3 border-b text-center align-middle relative hover:bg-accent/40 cursor-pointer transition-colors"
-        onClick={() => onOpenDetails(student.id, 'quizzes', 'FINAL')}
-        title="Click to view detailed quizzes breakdown"
-      >
-        <div className="absolute inset-y-0 right-0 w-px bg-border/50" />
-        <div className="flex items-center justify-center">
-          <Input 
-            className="w-full max-w-[80px] h-8 text-center bg-transparent border-transparent hover:border-input focus:border-input focus:bg-background transition-colors text-sm font-semibold"
-            type="number"
-            placeholder={Math.round(calc.finalQuizzesVal).toString()}
-            value={record?.finalQuizzesScore ?? ''}
-            onClick={(e) => e.stopPropagation()}
-            onChange={(e) => {
-              const val = e.target.value ? parseFloat(e.target.value) : null
-              onUpdateRecord(student.id, 'finalQuizzesScore', val)
-            }}
-          />
-        </div>
-      </td>
-
-      {/* Final Dynamic Columns */}
-      {finalColumns.map(col => {
-        const score = calc.columnScores[col.id]
-        return (
-          <td key={col.id} className="p-3 border-b text-center align-middle relative">
-            <div className="absolute inset-y-0 right-0 w-px bg-border/50" />
-            <div className="flex items-center justify-center">
-              <Input 
-                className={`w-full max-w-[80px] h-8 text-center bg-transparent transition-colors text-sm font-semibold ${getDynamicScoreStyle(score, col.maxScore)}`}
-                type="number"
-                placeholder={score !== null && score !== undefined ? Math.round(score).toString() : '-'}
-                value={score ?? ''}
-                onChange={(e) => {
-                  const val = e.target.value ? parseFloat(e.target.value) : null
-                  onUpdateScore(student.id, col.id, val)
-                }}
-              />
-            </div>
-          </td>
-        )
-      })}
-
-      {/* Final Grade Calculation */}
-      <td className="p-3 border-b border-r border-r-border/50 text-center align-middle bg-blue-50/30 dark:bg-blue-950/20 font-bold">
-        <div className="flex flex-col items-center justify-center">
-          <span className={`text-base ${finalUSTP.color}`}>{finalUSTP.grade}</span>
-          <span className="text-[10px] text-muted-foreground mt-0.5 leading-none">{calc.calculatedOverallFinal.toFixed(2)}%</span>
-        </div>
-      </td>
-
-      {/* Final Override (INC / 5.00) */}
-      <td className="p-3 border-b text-center align-middle">
-        <select 
-          className="bg-transparent border rounded px-2 py-1 text-sm font-semibold focus:ring-1 focus:ring-primary w-24"
-          value={record?.finalGradeOverride || ''}
-          onChange={(e) => onOverrideFinal(student.id, e.target.value || null)}
-        >
-          <option value="">Auto ({finalUSTP.grade})</option>
-          <option value="INC">INC</option>
-          <option value="5.00">5.00 (Drop)</option>
-        </select>
       </td>
     </tr>
   )

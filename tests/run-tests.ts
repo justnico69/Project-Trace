@@ -6,3 +6,4 @@ import './rate-limit.test';
 import './jwt.test';
 import './observability.test';
 import './grading.test';
+import './gradebook-paste.test';

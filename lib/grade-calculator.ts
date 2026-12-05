@@ -27,6 +27,7 @@ export interface GradebookRecordData {
   midtermQuizzesScore?: number | null
   finalAttendanceScore?: number | null
   finalQuizzesScore?: number | null
+  finalGradeScore?: number | null
   finalGradeOverride?: string | null
   [key: string]: any
 }
@@ -96,29 +97,78 @@ export interface CalculatedStudentGrade {
   calculatedMidterm: number
   calculatedFinalPeriod: number
   calculatedOverallFinal: number
+  finalGradeScore: number | null
   finalGradeOverride: string | null
+  isFinalOverridden: boolean
 }
+
+export const USTP_GRADE_MAP: Record<string, USTPGradeResult> = {
+  '1.00': { grade: '1.00', label: 'Excellent', color: 'text-green-700 dark:text-green-400 font-extrabold' },
+  '1.25': { grade: '1.25', label: 'Superior', color: 'text-green-600 dark:text-green-400 font-bold' },
+  '1.50': { grade: '1.50', label: 'Very Good', color: 'text-green-600 dark:text-green-400 font-bold' },
+  '1.75': { grade: '1.75', label: 'Good', color: 'text-green-600 dark:text-green-400 font-semibold' },
+  '2.00': { grade: '2.00', label: 'Good', color: 'text-foreground font-semibold' },
+  '2.25': { grade: '2.25', label: 'Satisfactory', color: 'text-foreground font-semibold' },
+  '2.50': { grade: '2.50', label: 'Fairly Satisfactory', color: 'text-foreground' },
+  '2.75': { grade: '2.75', label: 'Fair', color: 'text-yellow-600 dark:text-yellow-500' },
+  '3.00': { grade: '3.00', label: 'Passing', color: 'text-yellow-600 dark:text-yellow-500 font-medium' },
+  '3.25': { grade: '3.25', label: 'Conditional', color: 'text-orange-600 dark:text-orange-500 font-medium' },
+  '3.50': { grade: '3.50', label: 'Conditional', color: 'text-orange-600 dark:text-orange-500 font-medium' },
+  '3.75': { grade: '3.75', label: 'Conditional', color: 'text-orange-600 dark:text-orange-500 font-medium' },
+  '4.00': { grade: '4.00', label: 'Conditional', color: 'text-orange-600 dark:text-orange-500 font-medium' },
+  '5.00': { grade: '5.00', label: 'Failed', color: 'text-red-600 dark:text-red-500 font-bold' },
+  'INC': { grade: 'INC', label: 'Incomplete', color: 'text-amber-600 dark:text-amber-400 font-bold' },
+  'DRP': { grade: 'DRP', label: 'Dropped', color: 'text-muted-foreground font-bold' },
+}
+
+export const ALLOWED_FINAL_GRADE_OVERRIDES = [
+  '1.00', '1.25', '1.50', '1.75', '2.00', '2.25', '2.50', '2.75', '3.00', '5.00', 'INC', 'DRP',
+] as const
 
 export function getUSTPGrade(percentage: number, period: 'MIDTERM' | 'FINAL'): USTPGradeResult {
   const roundPct = Math.round(percentage)
-  if (roundPct >= 97) return { grade: '1.00', label: 'Excellent', color: 'text-green-700 dark:text-green-400 font-extrabold' }
-  if (roundPct >= 94) return { grade: '1.25', label: 'Superior', color: 'text-green-600 dark:text-green-400 font-bold' }
-  if (roundPct >= 91) return { grade: '1.50', label: 'Very Good', color: 'text-green-600 dark:text-green-400 font-bold' }
-  if (roundPct >= 88) return { grade: '1.75', label: 'Good', color: 'text-green-600 dark:text-green-400 font-semibold' }
-  if (roundPct >= 85) return { grade: '2.00', label: 'Good', color: 'text-foreground font-semibold' }
-  if (roundPct >= 82) return { grade: '2.25', label: 'Satisfactory', color: 'text-foreground font-semibold' }
-  if (roundPct >= 79) return { grade: '2.50', label: 'Fairly Satisfactory', color: 'text-foreground' }
-  if (roundPct >= 76) return { grade: '2.75', label: 'Fair', color: 'text-yellow-600 dark:text-yellow-500' }
-  if (roundPct >= 75) return { grade: '3.00', label: 'Passing', color: 'text-yellow-600 dark:text-yellow-500 font-medium' }
+  if (roundPct >= 97) return USTP_GRADE_MAP['1.00']
+  if (roundPct >= 94) return USTP_GRADE_MAP['1.25']
+  if (roundPct >= 91) return USTP_GRADE_MAP['1.50']
+  if (roundPct >= 88) return USTP_GRADE_MAP['1.75']
+  if (roundPct >= 85) return USTP_GRADE_MAP['2.00']
+  if (roundPct >= 82) return USTP_GRADE_MAP['2.25']
+  if (roundPct >= 79) return USTP_GRADE_MAP['2.50']
+  if (roundPct >= 76) return USTP_GRADE_MAP['2.75']
+  if (roundPct >= 75) return USTP_GRADE_MAP['3.00']
 
   if (period === 'MIDTERM') {
-    if (roundPct === 74) return { grade: '3.25', label: 'Conditional', color: 'text-orange-600 dark:text-orange-500 font-medium' }
-    if (roundPct === 73) return { grade: '3.50', label: 'Conditional', color: 'text-orange-600 dark:text-orange-500 font-medium' }
-    if (roundPct === 72) return { grade: '3.75', label: 'Conditional', color: 'text-orange-600 dark:text-orange-500 font-medium' }
-    if (roundPct === 71) return { grade: '4.00', label: 'Conditional', color: 'text-orange-600 dark:text-orange-500 font-medium' }
+    if (roundPct === 74) return USTP_GRADE_MAP['3.25']
+    if (roundPct === 73) return USTP_GRADE_MAP['3.50']
+    if (roundPct === 72) return USTP_GRADE_MAP['3.75']
+    if (roundPct === 71) return USTP_GRADE_MAP['4.00']
   }
 
-  return { grade: '5.00', label: 'Failed', color: 'text-red-600 dark:text-red-500 font-bold' }
+  return USTP_GRADE_MAP['5.00']
+}
+
+export function resolveFinalDisplayGrade(
+  calc: Pick<CalculatedStudentGrade, 'calculatedOverallFinal' | 'finalGradeOverride' | 'finalGradeScore'>
+): USTPGradeResult & { isOverridden: boolean } {
+  const override = calc.finalGradeOverride?.trim()
+  if (override) {
+    const mapped = USTP_GRADE_MAP[override.toUpperCase()] || USTP_GRADE_MAP[override]
+    if (mapped) {
+      return { ...mapped, isOverridden: true }
+    }
+    return {
+      grade: override,
+      label: 'Final Grade',
+      color: 'text-primary font-bold',
+      isOverridden: true,
+    }
+  }
+
+  const hasScoreOverride = calc.finalGradeScore !== null && calc.finalGradeScore !== undefined
+  return {
+    ...getUSTPGrade(calc.calculatedOverallFinal, 'FINAL'),
+    isOverridden: hasScoreOverride,
+  }
 }
 
 function parseActivityQuestionCount(act: DeployedActivityData): number {
@@ -264,7 +314,13 @@ export function calculateStudentGrade(
     calculatedOverallFinal = (calculatedMidterm * (1/3)) + (calculatedFinalPeriod * (2/3))
   }
 
+  const hasFinalScoreOverride = record.finalGradeScore !== undefined && record.finalGradeScore !== null
+  if (hasFinalScoreOverride) {
+    calculatedOverallFinal = record.finalGradeScore as number
+  }
+
   const finalGradeOverride = record.finalGradeOverride || null
+  const finalGradeScore = hasFinalScoreOverride ? (record.finalGradeScore as number) : null
 
   const columnScores: Record<string, number | null> = {}
   columns.forEach(col => {
@@ -281,7 +337,9 @@ export function calculateStudentGrade(
     calculatedMidterm,
     calculatedFinalPeriod,
     calculatedOverallFinal,
+    finalGradeScore,
     finalGradeOverride,
+    isFinalOverridden: Boolean(finalGradeOverride || hasFinalScoreOverride),
   }
 }
 
@@ -485,6 +543,14 @@ export function calculateAllStudentGrades(
       calculatedOverallFinal = (calculatedMidterm * (1 / 3)) + (calculatedFinalPeriod * (2 / 3))
     }
 
+    const hasFinalScoreOverride = record.finalGradeScore !== undefined && record.finalGradeScore !== null
+    if (hasFinalScoreOverride) {
+      calculatedOverallFinal = record.finalGradeScore as number
+    }
+
+    const finalGradeOverride = record.finalGradeOverride || null
+    const finalGradeScore = hasFinalScoreOverride ? (record.finalGradeScore as number) : null
+
     results[studentId] = {
       student,
       midtermAttendanceVal,
@@ -495,7 +561,9 @@ export function calculateAllStudentGrades(
       calculatedMidterm,
       calculatedFinalPeriod,
       calculatedOverallFinal,
-      finalGradeOverride: record.finalGradeOverride || null,
+      finalGradeScore,
+      finalGradeOverride,
+      isFinalOverridden: Boolean(finalGradeOverride || hasFinalScoreOverride),
     }
   }
 
