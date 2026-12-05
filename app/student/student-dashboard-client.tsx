@@ -36,12 +36,12 @@ export function StudentDashboardClient({
   activeSessions: initialActiveSessions,
   activities: initialActivities,
   events: initialEvents,
-  gradebookSettings,
-  gradebookRecords,
+  gradebookSettings: initialGradebookSettings,
+  gradebookRecords: initialGradebookRecords,
   sessions: initialSessions,
   submissions: initialSubmissions,
-  sections,
-  gradebookColumns,
+  sections: initialSections,
+  gradebookColumns: initialGradebookColumns,
   gradebookScores: initialScores,
   resources: initialResources,
   submissionDrafts: initialSubmissionDrafts,
@@ -52,8 +52,12 @@ export function StudentDashboardClient({
   const [activeSessions, setActiveSessions] = React.useState<any[]>(initialActiveSessions)
   const [activities, setActivities] = React.useState<any[]>(initialActivities)
   const [events, setEvents] = React.useState<any[]>(initialEvents)
+  const [gradebookSettings, setGradebookSettings] = React.useState<any[]>(initialGradebookSettings)
+  const [gradebookRecords, setGradebookRecords] = React.useState<any[]>(initialGradebookRecords)
   const [sessions, setSessions] = React.useState<any[]>(initialSessions)
   const [submissions, setSubmissions] = React.useState<any[]>(initialSubmissions)
+  const [sections, setSections] = React.useState<any[]>(initialSections)
+  const [gradebookColumns, setGradebookColumns] = React.useState<any[]>(initialGradebookColumns)
   const [gradebookScores, setGradebookScores] = React.useState<any[]>(initialScores)
   const [resources, setResources] = React.useState<any[]>(initialResources)
   const [submissionDrafts, setSubmissionDrafts] = React.useState<any[]>(initialSubmissionDrafts || [])
@@ -80,8 +84,12 @@ export function StudentDashboardClient({
 
         if (Array.isArray(data.activities)) setActivities(data.activities)
         if (Array.isArray(data.events)) setEvents(data.events)
+        if (Array.isArray(data.gradebookSettings)) setGradebookSettings(data.gradebookSettings)
+        if (Array.isArray(data.gradebookRecords)) setGradebookRecords(data.gradebookRecords)
         if (Array.isArray(data.sessions)) setSessions(data.sessions)
         if (Array.isArray(data.submissions)) setSubmissions(data.submissions)
+        if (Array.isArray(data.sections)) setSections(data.sections)
+        if (Array.isArray(data.gradebookColumns)) setGradebookColumns(data.gradebookColumns)
         if (Array.isArray(data.gradebookScores)) setGradebookScores(data.gradebookScores)
         if (Array.isArray(data.resources)) setResources(data.resources)
         if (Array.isArray(data.submissionDrafts)) setSubmissionDrafts(data.submissionDrafts)
@@ -328,16 +336,34 @@ export function StudentDashboardClient({
           )}
 
           {activeTab === 'grades' && (
-            <StudentGrades 
-              user={user}
-              sections={sections}
-              gradebookSettings={gradebookSettings}
-              gradebookRecords={gradebookRecords}
-              sessions={sessions}
-              submissions={submissions}
-              gradebookColumns={gradebookColumns}
-              gradebookScores={gradebookScores}
-            />
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-xl font-bold tracking-tight">My Grades</h2>
+                  <p className="text-xs text-muted-foreground">Only your own course grades are visible here.</p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleRefresh}
+                  disabled={isRefreshing}
+                  className="gap-2 h-9 text-xs self-start sm:self-auto"
+                >
+                  <RefreshCwIcon className={`size-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                  Refresh Grades
+                </Button>
+              </div>
+              <StudentGrades 
+                user={user}
+                sections={sections}
+                gradebookSettings={gradebookSettings}
+                gradebookRecords={gradebookRecords}
+                sessions={sessions}
+                submissions={submissions}
+                gradebookColumns={gradebookColumns}
+                gradebookScores={gradebookScores}
+              />
+            </div>
           )}
         </div>
       </SidebarInset>

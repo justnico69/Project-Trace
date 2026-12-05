@@ -1,70 +1,70 @@
 import { useMemo } from 'react'
-import { calculateStudentGrade, getUSTPGrade } from '@/lib/grade-calculator'
+import { USTP_GRADE_MAP, type USTPGradeResult } from '@/lib/grade-calculator'
+
+export interface StudentGradeSectionItem {
+  id: string
+  name: string
+  course?: { title?: string | null; code?: string | null } | null
+  instructor?: { name?: string | null } | null
+}
+
+interface StudentGradeSettingsItem {
+  sectionId: string
+  midtermPosted?: boolean
+  finalPosted?: boolean
+}
+
+interface StudentGradeRecordItem {
+  sectionId: string
+  midtermGrade?: string | null
+  finalGrade?: string | null
+}
 
 interface StudentGradesInput {
   user: { id?: string; universityId: string; name: string }
-  sections: any[]
-  gradebookSettings: any[]
-  gradebookRecords: any[]
-  sessions: any[]
-  submissions: any[]
-  gradebookColumns?: any[]
-  gradebookScores?: any[]
+  sections: StudentGradeSectionItem[]
+  gradebookSettings: StudentGradeSettingsItem[]
+  gradebookRecords: StudentGradeRecordItem[]
+  sessions?: unknown[]
+  submissions?: unknown[]
+  gradebookColumns?: unknown[]
+  gradebookScores?: unknown[]
+}
+
+function formatPostedGrade(rawGrade: string | null | undefined): USTPGradeResult | null {
+  const val = rawGrade?.trim()
+  if (!val) return null
+  const mapped = USTP_GRADE_MAP[val.toUpperCase()] || USTP_GRADE_MAP[val]
+  if (mapped) return mapped
+  return {
+    grade: val,
+    label: 'Posted',
+    color: 'text-foreground font-bold',
+  }
 }
 
 export function useStudentGrades({
-  user,
   sections,
   gradebookSettings,
   gradebookRecords,
-  sessions,
-  submissions,
-  gradebookColumns = [],
-  gradebookScores = [],
 }: StudentGradesInput) {
   const sectionGrades = useMemo(() => {
     return sections.map((section) => {
-      const settings = gradebookSettings.find((s) => s.sectionId === section.id) || {}
-      const record = gradebookRecords.find((r) => r.sectionId === section.id && r.studentId === user.id) || {}
+      const settings = gradebookSettings.find((s) => s.sectionId === section.id)
+      const record = gradebookRecords.find((r) => r.sectionId === section.id)
 
-      const sectionSessions = sessions.filter((s) => s.sectionId === section.id)
-      const sectionSubmissions = submissions.filter((sub) => sub.activity?.sectionId === section.id && sub.userId === user.id)
-
-      const sectionCols = gradebookColumns.filter((c) => c.sectionId === section.id)
-      const sectionScrs = gradebookScores.filter((s) => s.column?.sectionId === section.id)
-
-      const sectionActivities = submissions
-        .filter((sub) => sub.activity?.sectionId === section.id)
-        .map((sub) => sub.activity)
-        .filter((act, idx, self) => act && self.findIndex((a) => a.id === act.id) === idx)
-
-      const calc = calculateStudentGrade(
-        user,
-        settings,
-        record,
-        sectionSessions,
-        sectionSubmissions,
-        sectionCols,
-        sectionScrs,
-        sectionActivities
-      )
-
-      const midtermUSTP = getUSTPGrade(calc.calculatedMidterm, 'MIDTERM')
-      const finalUSTP = getUSTPGrade(calc.calculatedOverallFinal, 'FINAL')
-
-      const midtermColumns = sectionCols.filter((c) => c.period === 'MIDTERM')
-      const finalColumns = sectionCols.filter((c) => c.period === 'FINAL')
+      const midtermPosted = Boolean(settings?.midtermPosted)
+      const finalPosted = Boolean(settings?.finalPosted)
 
       return {
         section,
-        calc,
-        midtermUSTP,
-        finalUSTP,
-        midtermColumns,
-        finalColumns,
+        midtermPosted,
+        finalPosted,
+        midtermDisplay: midtermPosted ? formatPostedGrade(record?.midtermGrade) : null,
+        finalDisplay: finalPosted ? formatPostedGrade(record?.finalGrade) : null,
       }
     })
-  }, [user, sections, gradebookSettings, gradebookRecords, sessions, submissions, gradebookColumns, gradebookScores])
+  }, [sections, gradebookSettings, gradebookRecords])
 
   return { sectionGrades }
 }

@@ -5,6 +5,8 @@ import { SectionDashboard } from './section-dashboard'
 import { verifyToken } from '@/lib/auth/jwt'
 import { requireSectionOwnership } from '@/lib/auth/ownership'
 
+export const dynamic = 'force-dynamic'
+
 export default async function SectionPage({ params }: { params: Promise<{ sectionId: string }> }) {
   const { sectionId } = await params
 
@@ -32,23 +34,27 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
     redirect('/instructor/sections')
   }
 
-  // Get registered students for this section's roster
+  // Get registered students for this section's roster (sorted alphabetically by name)
   const rosterStudentIds = section.rosters.map(r => r.studentId.trim())
-  const registeredUsers = await prisma.user.findMany({
-    where: {
-      OR: [
-        { universityId: { in: rosterStudentIds } },
-        { id: { in: rosterStudentIds } }
-      ],
-      role: 'STUDENT'
-    },
-    select: {
-      id: true,
-      universityId: true,
-      name: true,
-      email: true,
-    }
-  })
+  const rosterFilter = rosterStudentIds.flatMap(id => [
+    { universityId: { equals: id, mode: 'insensitive' as const } },
+    { id },
+  ])
+  const registeredUsers = rosterFilter.length > 0
+    ? await prisma.user.findMany({
+        where: {
+          OR: rosterFilter,
+          role: 'STUDENT',
+        },
+        orderBy: { name: 'asc' },
+        select: {
+          id: true,
+          universityId: true,
+          name: true,
+          email: true,
+        },
+      })
+    : []
 
   // Format section data for the client component
   const formattedSection = {

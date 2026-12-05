@@ -1,34 +1,35 @@
 import { SignJWT, jwtVerify } from 'jose';
 
-function getJwtSecret(): Uint8Array {
+function getSecretKey(): Uint8Array {
   const secret = process.env.JWT_SECRET;
   if (!secret) {
-    throw new Error('JWT_SECRET environment variable is missing. Application cannot perform token operations without a secure JWT secret.');
+    throw new Error(
+      'JWT_SECRET environment variable is missing. Application cannot perform token operations without a secure JWT secret.'
+    );
   }
   return new TextEncoder().encode(secret);
 }
 
+export type TokenType = 'access' | 'refresh';
+
 export interface TokenPayload {
   userId: string;
   role: 'STUDENT' | 'INSTRUCTOR' | 'SUPER_ADMIN';
-  type?: 'access' | 'refresh';
+  type?: TokenType;
   [key: string]: any;
 }
 
 export async function signToken(
   payload: TokenPayload,
   expiresIn: string = '15m',
-  tokenType: 'access' | 'refresh' = 'access'
+  tokenType: TokenType = 'access'
 ) {
-  const fullPayload = {
-    ...payload,
-    type: tokenType,
-  };
-  return new SignJWT(fullPayload)
+  const secret = getSecretKey();
+  return new SignJWT({ ...payload, type: tokenType } as Record<string, unknown>)
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime(expiresIn)
-    .sign(getJwtSecret());
+    .sign(secret);
 }
 
 export async function generateAuthTokens(payload: TokenPayload) {
@@ -39,16 +40,17 @@ export async function generateAuthTokens(payload: TokenPayload) {
 
 export async function verifyToken(
   token: string,
-  expectedType: 'access' | 'refresh' = 'access'
+  expectedType: TokenType = 'access'
 ): Promise<TokenPayload | null> {
   try {
-    const { payload } = await jwtVerify(token, getJwtSecret());
-    const typedPayload = payload as unknown as TokenPayload;
-    if (typedPayload.type && typedPayload.type !== expectedType) {
+    const secret = getSecretKey();
+    const { payload } = await jwtVerify(token, secret);
+    const decoded = payload as unknown as TokenPayload;
+    if (!decoded || decoded.type !== expectedType) {
       return null;
     }
-    return typedPayload;
-  } catch (error) {
+    return decoded;
+  } catch {
     // Return null silently for expired or invalid tokens
     return null;
   }

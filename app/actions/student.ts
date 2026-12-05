@@ -36,6 +36,8 @@ async function fetchStudentDashboardData(sectionIds: string[], userId: string) {
       select: {
         id: true,
         openMode: true,
+        period: true,
+        gradebookColumnId: true,
         scheduledOpenAt: true,
         scheduledCloseAt: true,
         createdAt: true,
@@ -87,22 +89,37 @@ async function fetchStudentDashboardData(sectionIds: string[], userId: string) {
     }),
     prisma.gradebookSettings.findMany({
       where: { sectionId: { in: sectionIds } },
+      select: {
+        sectionId: true,
+        midtermPosted: true,
+        midtermPostedAt: true,
+        finalPosted: true,
+        finalPostedAt: true,
+      },
     }),
     prisma.gradebookRecord.findMany({
       where: { studentId: userId, sectionId: { in: sectionIds } },
+      select: {
+        id: true,
+        sectionId: true,
+        midtermGrade: true,
+        finalGrade: true,
+      },
     }),
     prisma.classSession.findMany({
       where: { sectionId: { in: sectionIds } },
       take: 50,
       select: {
         id: true,
+        sectionId: true,
+        period: true,
         createdAt: true,
         isActive: true,
         duration: true,
         updatedAt: true,
         attendances: {
           where: { userId },
-          select: { status: true },
+          select: { userId: true, status: true },
         },
       },
       orderBy: { createdAt: 'desc' },
@@ -111,12 +128,21 @@ async function fetchStudentDashboardData(sectionIds: string[], userId: string) {
       where: { userId, activity: { sectionId: { in: sectionIds } } },
       take: 50,
       select: {
+        userId: true,
         score: true,
         activityId: true,
         focusLost: true,
         violationCount: true,
         timeTaken: true,
-        activity: { select: { sectionId: true } },
+        activity: {
+          select: {
+            id: true,
+            sectionId: true,
+            period: true,
+            gradebookColumnId: true,
+            template: { select: { questions: true } },
+          },
+        },
       },
     }),
     prisma.section.findMany({
@@ -130,9 +156,24 @@ async function fetchStudentDashboardData(sectionIds: string[], userId: string) {
     }),
     prisma.gradebookColumn.findMany({
       where: { sectionId: { in: sectionIds } },
+      select: {
+        id: true,
+        sectionId: true,
+        name: true,
+        maxScore: true,
+        weight: true,
+        period: true,
+      },
     }),
     prisma.gradebookScore.findMany({
       where: { studentId: userId, column: { sectionId: { in: sectionIds } } },
+      select: {
+        id: true,
+        columnId: true,
+        studentId: true,
+        score: true,
+        column: { select: { sectionId: true } },
+      },
     }),
     prisma.sectionResource.findMany({
       where: { sectionId: { in: sectionIds } },
@@ -156,11 +197,29 @@ async function fetchStudentDashboardData(sectionIds: string[], userId: string) {
     }),
   ]);
 
+  const postedSettingsMap = new Map(
+    gradebookSettings.map((s) => [
+      s.sectionId,
+      { midtermPosted: Boolean(s.midtermPosted), finalPosted: Boolean(s.finalPosted) },
+    ])
+  );
+
+  // Security guard: mask unposted draft grades so students cannot see them before confirmation
+  const safeGradebookRecords = gradebookRecords.map((rec) => {
+    const flags = postedSettingsMap.get(rec.sectionId);
+    return {
+      id: rec.id,
+      sectionId: rec.sectionId,
+      midtermGrade: flags?.midtermPosted ? rec.midtermGrade : null,
+      finalGrade: flags?.finalPosted ? rec.finalGrade : null,
+    };
+  });
+
   return {
     activities,
     events,
     gradebookSettings,
-    gradebookRecords,
+    gradebookRecords: safeGradebookRecords,
     sessions,
     submissions,
     sections,
@@ -656,6 +715,8 @@ const getSectionRosterSchema = z.object({
 });
 
 async function getSectionRoster(input: z.infer<typeof getSectionRosterSchema>, user: UserContext) {
+  await requireStudentAccessToActivity(input.activityId, user);
+
   const activity = await prisma.sectionActivity.findUnique({
     where: { id: input.activityId },
     select: { 

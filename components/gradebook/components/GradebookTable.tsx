@@ -1,141 +1,207 @@
+import React from 'react'
+import { LockIcon, Trash2Icon } from 'lucide-react'
+import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { Trash2Icon } from 'lucide-react'
+import type { StudentInfo } from '@/lib/grade-calculator'
+import type { GradePeriod, StudentGradeState } from '../hooks/useGradebookRecords'
 import { GradebookRow } from './GradebookRow'
-import { calculateStudentGrade } from '@/lib/grade-calculator'
 
 interface GradebookTableProps {
-  students: any[]
-  columns: any[]
-  settings: any
-  records: any
-  scores: any[]
-  sessions: any[]
-  submissions: any[]
-  deployedActivities: any[]
-  savingStudents: Record<string, boolean>
-  onUpdateRecord: (studentId: string, field: string, value: number | null) => void
-  onUpdateScore: (studentId: string, columnId: string, score: number | null) => void
-  onOverrideFinal: (studentId: string, value: string | null) => void
-  onOpenDetails: (studentId: string, type: 'attendance'|'quizzes', period: 'MIDTERM'|'FINAL') => void
-  onDeleteColumn: (columnId: string, columnName: string) => void
-  getDynamicScoreStyle: (score: number | null | undefined, max: number) => string
+  students: StudentInfo[]
+  gradesByStudent: Record<string, StudentGradeState>
+  midtermPosted: boolean
+  finalPosted: boolean
+  isBulkSaving: boolean
+  onLocalChange: (studentId: string, period: GradePeriod, value: string) => void
+  onCommitCell: (studentId: string, period: GradePeriod) => void
+  onPasteColumn: (startIndex: number, period: GradePeriod, rawText: string, htmlText?: string) => Promise<boolean>
+  onClearColumn: (period: GradePeriod) => void
 }
 
 export function GradebookTable({
   students,
-  columns,
-  settings,
-  records,
-  scores,
-  sessions,
-  submissions,
-  deployedActivities,
-  savingStudents,
-  onUpdateRecord,
-  onUpdateScore,
-  onOverrideFinal,
-  onOpenDetails,
-  onDeleteColumn,
-  getDynamicScoreStyle
+  gradesByStudent,
+  midtermPosted,
+  finalPosted,
+  isBulkSaving,
+  onLocalChange,
+  onCommitCell,
+  onPasteColumn,
+  onClearColumn,
 }: GradebookTableProps) {
-  const midtermColumns = columns.filter(c => c.period === 'MIDTERM')
-  const finalColumns = columns.filter(c => c.period === 'FINAL')
+  if (students.length === 0) {
+    return (
+      <div className="border rounded-xl p-8 text-center text-sm text-muted-foreground italic bg-card">
+        No students enrolled in this section.
+      </div>
+    )
+  }
+
+  const handleMobilePaste =
+    (index: number, period: GradePeriod) =>
+    async (e: React.ClipboardEvent<HTMLInputElement>) => {
+      const text = e.clipboardData.getData('text/plain')
+      const html = e.clipboardData.getData('text/html')
+      if (!text && !html) return
+      const rows = text.split(/\r\n|\n|\r/).filter((line) => line.trim() !== '')
+      const htmlRows = html.match(/<tr[\s>]/gi) ?? []
+      if (rows.length > 1 || htmlRows.length > 1) {
+        e.preventDefault()
+        await onPasteColumn(index, period, text, html)
+      }
+    }
 
   return (
-    <div className="border rounded-xl overflow-hidden bg-card shadow-xs">
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm text-left border-collapse min-w-max">
-          <thead>
-            {/* Top Header Grouping */}
-            <tr className="bg-muted/40 border-b text-muted-foreground uppercase text-[10px] tracking-wider font-bold">
-              <th className="p-2 border-r text-center sticky left-0 z-20 bg-muted/95 backdrop-blur-xs w-48">Student Info</th>
-              <th colSpan={2 + midtermColumns.length + 1} className="p-2 border-r-2 border-r-border/60 text-center bg-emerald-50/30 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-400">Midterm Period ({settings.midtermContributionWeight}%)</th>
-              <th colSpan={2 + finalColumns.length + 1} className="p-2 border-r text-center bg-blue-50/30 dark:bg-blue-950/20 text-blue-800 dark:text-blue-400">Final Period ({settings.finalContributionWeight}%)</th>
-              <th colSpan={1} className="p-2 text-center text-primary">Final Override</th>
-            </tr>
-            {/* Sub Header (Actual Columns) */}
-            <tr className="bg-muted/20 border-b text-xs font-semibold text-muted-foreground whitespace-nowrap">
-              <th className="p-3 border-r sticky left-0 z-20 bg-background shadow-[1px_0_0_0_rgba(0,0,0,0.05)] dark:shadow-[1px_0_0_0_rgba(255,255,255,0.05)] w-48">Student</th>
-              
-              <th className="p-3 border-r font-medium text-center relative group min-w-[100px]">
-                Midterm Attendance<br/><span className="text-[10px] opacity-70">({settings.midtermAttendanceWeight}%)</span>
-              </th>
-              <th className="p-3 border-r font-medium text-center relative group min-w-[100px]">
-                Midterm Quizzes<br/><span className="text-[10px] opacity-70">({settings.midtermQuizzesWeight}%)</span>
-              </th>
-              {midtermColumns.map(col => (
-                <th key={col.id} className="p-3 border-r font-medium text-center relative group min-w-[100px]">
-                  {col.name}<br/><span className="text-[10px] opacity-70">({col.weight}%) max: {col.maxScore}</span>
-                  <Button variant="ghost" size="icon-sm" className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 h-5 w-5 text-destructive" onClick={() => onDeleteColumn(col.id, col.name)}>
-                    <Trash2Icon className="size-3" />
-                  </Button>
+    <>
+      {/* Desktop Table */}
+      <div className="hidden md:block border rounded-xl overflow-hidden bg-card shadow-xs">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-left border-collapse">
+            <thead>
+              <tr className="bg-muted/30 border-b text-xs font-semibold text-muted-foreground">
+                <th className="p-3 border-r text-center w-12">#</th>
+                <th className="p-3 border-r">Student</th>
+                <th className="p-2 border-r text-center w-44">
+                  <div className="flex items-center justify-center gap-1">
+                    Midterm Grade
+                    {midtermPosted && <LockIcon className="size-3.5 text-emerald-600" />}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-7 text-muted-foreground hover:text-destructive"
+                      aria-label="Clear all midterm grades"
+                      title="Clear all midterm grades"
+                      disabled={midtermPosted || isBulkSaving}
+                      onClick={() => onClearColumn('MIDTERM')}
+                    >
+                      <Trash2Icon className="size-3.5" />
+                    </Button>
+                  </div>
                 </th>
-              ))}
-              <th className="p-3 border-r-2 border-r-border/60 font-bold text-center text-emerald-700 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/20 min-w-[100px]">
-                Midterm Grade
-              </th>
-
-              <th className="p-3 border-r font-medium text-center relative group min-w-[100px]">
-                Final Attendance<br/><span className="text-[10px] opacity-70">({settings.finalAttendanceWeight}%)</span>
-              </th>
-              <th className="p-3 border-r font-medium text-center relative group min-w-[100px]">
-                Final Quizzes<br/><span className="text-[10px] opacity-70">({settings.finalQuizzesWeight}%)</span>
-              </th>
-              {finalColumns.map(col => (
-                <th key={col.id} className="p-3 border-r font-medium text-center relative group min-w-[100px]">
-                  {col.name}<br/><span className="text-[10px] opacity-70">({col.weight}%) max: {col.maxScore}</span>
-                  <Button variant="ghost" size="icon-sm" className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 h-5 w-5 text-destructive" onClick={() => onDeleteColumn(col.id, col.name)}>
-                    <Trash2Icon className="size-3" />
-                  </Button>
+                <th className="p-2 text-center w-44">
+                  <div className="flex items-center justify-center gap-1">
+                    Final Grade
+                    {finalPosted && <LockIcon className="size-3.5 text-emerald-600" />}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-7 text-muted-foreground hover:text-destructive"
+                      aria-label="Clear all final grades"
+                      title="Clear all final grades"
+                      disabled={finalPosted || isBulkSaving}
+                      onClick={() => onClearColumn('FINAL')}
+                    >
+                      <Trash2Icon className="size-3.5" />
+                    </Button>
+                  </div>
                 </th>
-              ))}
-              <th className="p-3 border-r font-bold text-center text-blue-700 dark:text-blue-400 bg-blue-50/30 dark:bg-blue-950/20 min-w-[100px]">
-                Final Grade
-              </th>
-
-              <th className="p-3 text-center min-w-25">Rating</th>
-            </tr>
-          </thead>
-          <tbody>
-            {students.length === 0 ? (
-              <tr>
-                <td colSpan={100} className="p-8 text-center text-muted-foreground italic">No students enrolled in this section.</td>
               </tr>
-            ) : (
-              students.map(student => {
-                const record = records[student.id]
-                const calc = calculateStudentGrade(
-                  student,
-                  settings,
-                  record,
-                  sessions,
-                  submissions,
-                  columns,
-                  scores,
-                  deployedActivities
-                )
-
+            </thead>
+            <tbody>
+              {students.map((student, idx) => {
+                const grades = gradesByStudent[student.id] ?? { midtermGrade: '', finalGrade: '' }
                 return (
-                  <GradebookRow 
+                  <GradebookRow
                     key={student.id}
+                    index={idx}
                     student={student}
-                    calc={calc}
-                    record={record}
-                    midtermColumns={midtermColumns}
-                    finalColumns={finalColumns}
-                    isSaving={!!savingStudents[student.id]}
-                    onUpdateRecord={onUpdateRecord}
-                    onUpdateScore={onUpdateScore}
-                    onOverrideFinal={onOverrideFinal}
-                    onOpenDetails={onOpenDetails}
-                    getDynamicScoreStyle={getDynamicScoreStyle}
+                    grades={grades}
+                    midtermPosted={midtermPosted}
+                    finalPosted={finalPosted}
+                    onLocalChange={onLocalChange}
+                    onCommitCell={onCommitCell}
+                    onPasteColumn={onPasteColumn}
                   />
                 )
-              })
-            )}
-          </tbody>
-        </table>
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
-    </div>
+
+      {/* Mobile Card List */}
+      <div className="md:hidden space-y-3">
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={midtermPosted || isBulkSaving}
+            onClick={() => onClearColumn('MIDTERM')}
+          >
+            <Trash2Icon className="size-3.5" />
+            Clear Midterm
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={finalPosted || isBulkSaving}
+            onClick={() => onClearColumn('FINAL')}
+          >
+            <Trash2Icon className="size-3.5" />
+            Clear Final
+          </Button>
+        </div>
+        {students.map((student, idx) => {
+          const grades = gradesByStudent[student.id] ?? { midtermGrade: '', finalGrade: '' }
+          return (
+            <div key={student.id} className="rounded-xl border bg-card p-3.5 space-y-3 shadow-xs">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-semibold text-sm text-foreground truncate">
+                    {idx + 1}. {student.name}
+                  </div>
+                  <div className="text-xs text-muted-foreground font-mono">
+                    {student.universityId}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <div className="text-[11px] font-medium text-muted-foreground flex items-center justify-between gap-1">
+                    <span className="flex items-center gap-1">
+                      Midterm
+                      {midtermPosted && <LockIcon className="size-3 text-emerald-600" />}
+                    </span>
+                  </div>
+                  <Input
+                    aria-label={`Midterm grade for ${student.name}`}
+                    value={grades.midtermGrade}
+                    disabled={midtermPosted}
+                    placeholder="—"
+                    onChange={(e) => onLocalChange(student.id, 'MIDTERM', e.target.value)}
+                    onBlur={() => onCommitCell(student.id, 'MIDTERM')}
+                    onPaste={handleMobilePaste(idx, 'MIDTERM')}
+                    className="h-10 text-center text-sm font-semibold"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <div className="text-[11px] font-medium text-muted-foreground flex items-center justify-between gap-1">
+                    <span className="flex items-center gap-1">
+                      Final
+                      {finalPosted && <LockIcon className="size-3 text-emerald-600" />}
+                    </span>
+                  </div>
+                  <Input
+                    aria-label={`Final grade for ${student.name}`}
+                    value={grades.finalGrade}
+                    disabled={finalPosted}
+                    placeholder="—"
+                    onChange={(e) => onLocalChange(student.id, 'FINAL', e.target.value)}
+                    onBlur={() => onCommitCell(student.id, 'FINAL')}
+                    onPaste={handleMobilePaste(idx, 'FINAL')}
+                    className="h-10 text-center text-sm font-semibold"
+                  />
+                </div>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </>
   )
 }

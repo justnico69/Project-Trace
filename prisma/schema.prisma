@@ -313,21 +313,27 @@ model HourLog {
 }
 
 model GradebookSettings {
-  id                      String @id @default(uuid())
-  sectionId               String @unique
-  finalExamType           String @default("COMPREHENSIVE") // "COMPREHENSIVE" | "NON_COMPREHENSIVE"
+  id                      String    @id @default(uuid())
+  sectionId               String    @unique
+  finalExamType           String    @default("COMPREHENSIVE") // "COMPREHENSIVE" | "NON_COMPREHENSIVE"
   
   // Midterm Weighting (out of 100%)
-  midtermQuizzesWeight    Float  @default(20.0)
-  midtermAttendanceWeight Float  @default(10.0)
+  midtermQuizzesWeight    Float     @default(20.0)
+  midtermAttendanceWeight Float     @default(10.0)
 
   // Final Period Weighting (out of 100%)
-  finalQuizzesWeight    Float @default(20.0)
-  finalAttendanceWeight Float @default(10.0)
+  finalQuizzesWeight    Float       @default(20.0)
+  finalAttendanceWeight Float       @default(10.0)
 
   // Overall Calculation
-  midtermContributionWeight Float @default(33.33)
-  finalContributionWeight   Float @default(66.67)
+  midtermContributionWeight Float   @default(33.33)
+  finalContributionWeight   Float   @default(66.67)
+
+  // Grade Posting Locks (once posted, column becomes read-only & visible to students)
+  midtermPosted           Boolean   @default(false)
+  midtermPostedAt         DateTime?
+  finalPosted             Boolean   @default(false)
+  finalPostedAt           DateTime?
 
   section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
 }
@@ -336,11 +342,14 @@ model GradebookRecord {
   id                     String   @id @default(uuid())
   sectionId              String
   studentId              String
-  midtermAttendanceScore Float? // Manual override percentage
-  midtermQuizzesScore    Float? // Manual override percentage
-  finalAttendanceScore   Float? // Manual override percentage
-  finalQuizzesScore      Float? // Manual override percentage
-  finalGradeOverride     String? // "INC", "5.00", etc.
+  midtermGrade           String?  // Manual/pasted Midterm grade (empty by default)
+  finalGrade             String?  // Manual/pasted Final grade (empty by default)
+  midtermAttendanceScore Float?   // Legacy override percentage
+  midtermQuizzesScore    Float?   // Legacy override percentage
+  finalAttendanceScore   Float?   // Legacy override percentage
+  finalQuizzesScore      Float?   // Legacy override percentage
+  finalGradeScore        Float?   // Legacy final percentage score override
+  finalGradeOverride     String?  // Legacy override
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
 

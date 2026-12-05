@@ -4,46 +4,43 @@ import { createSafeAction, ActionError } from '@/lib/safe-action';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
-import { requireSectionOwnership } from '@/lib/auth/ownership';
+import { requireSectionOwnership, requireEnrolledStudentsInSection } from '@/lib/auth/ownership';
+import { ALLOWED_FINAL_GRADE_OVERRIDES } from '@/lib/grade-calculator';
+import { normalizeGradeEntry } from '@/lib/excel-grade-parser';
 import { buildDetailedQuestionReviews } from '@/lib/services/grading.service';
+
+async function assertPeriodUnlocked(sectionId: string, period: 'MIDTERM' | 'FINAL') {
+  const settings = await prisma.gradebookSettings.findUnique({
+    where: { sectionId },
+    select: { midtermPosted: true, finalPosted: true },
+  });
+  if (period === 'MIDTERM' && settings?.midtermPosted) {
+    throw new ActionError('Midterm grades have already been posted and locked.');
+  }
+  if (period === 'FINAL' && settings?.finalPosted) {
+    throw new ActionError('Final grades have already been posted and locked.');
+  }
+}
 
 // ---------------------------------------------------------------------------
 // 1. saveGradebookRecordAction (Overrides for defaults)
 // ---------------------------------------------------------------------------
 const saveGradebookRecordSchema = z.object({
-  sectionId: z.string(),
-  studentId: z.string(),
+  sectionId: z.string().uuid(),
+  studentId: z.string().uuid(),
   midtermAttendanceScore: z.number().min(0).max(100).nullable().optional(),
   midtermQuizzesScore: z.number().min(0).max(100).nullable().optional(),
   finalAttendanceScore: z.number().min(0).max(100).nullable().optional(),
   finalQuizzesScore: z.number().min(0).max(100).nullable().optional(),
-  finalGradeOverride: z.string().nullable().optional(),
+  finalGradeScore: z.number().min(0).max(100).nullable().optional(),
+  finalGradeOverride: z.enum(ALLOWED_FINAL_GRADE_OVERRIDES).nullable().optional(),
 });
 
 async function saveGradebookRecord(input: z.infer<typeof saveGradebookRecordSchema>, _user: any) {
   const { sectionId, studentId, ...scores } = input;
 
   await requireSectionOwnership(sectionId, _user);
-
-  const student = await prisma.user.findUnique({ where: { id: studentId } });
-  if (!student || !student.universityId) throw new ActionError('Student not found.');
-
-  const cleanUnivId = student.universityId.trim();
-  const enrollment = await prisma.roster.findFirst({
-    where: {
-      sectionId,
-      OR: [
-        { studentId: cleanUnivId },
-        { studentId: { equals: cleanUnivId, mode: 'insensitive' } },
-        { studentId: studentId },
-      ],
-    },
-    select: { id: true },
-  });
-
-  if (!enrollment) {
-    throw new ActionError('Student is not enrolled in this section.');
-  }
+  await requireEnrolledStudentsInSection(sectionId, [studentId]);
 
   const record = await prisma.gradebookRecord.upsert({
     where: {
@@ -61,6 +58,7 @@ async function saveGradebookRecord(input: z.infer<typeof saveGradebookRecordSche
   });
 
   revalidatePath(`/instructor/sections/${sectionId}`);
+  revalidatePath('/student');
   return { success: true, record };
 }
 
@@ -158,11 +156,20 @@ async function deleteGradebookColumn(input: z.infer<typeof deleteGradebookColumn
   const { sectionId, columnId } = input;
   await requireSectionOwnership(sectionId, _user);
 
+  const column = await prisma.gradebookColumn.findFirst({
+    where: { id: columnId, sectionId },
+    select: { id: true },
+  });
+  if (!column) {
+    throw new ActionError('Column not found in this section.');
+  }
+
   await prisma.gradebookColumn.delete({
-    where: { id: columnId },
+    where: { id: column.id },
   });
 
   revalidatePath(`/instructor/sections/${sectionId}`);
+  revalidatePath('/student');
   return { success: true };
 }
 
@@ -176,21 +183,22 @@ export const deleteGradebookColumnAction = createSafeAction(
 // 5. saveGradebookScoreAction
 // ---------------------------------------------------------------------------
 const saveGradebookScoreSchema = z.object({
-  sectionId: z.string(),
-  columnId: z.string(),
-  studentId: z.string(),
+  sectionId: z.string().uuid(),
+  columnId: z.string().uuid(),
+  studentId: z.string().uuid(),
   score: z.number().min(0).nullable(),
 });
 
 async function saveGradebookScore(input: z.infer<typeof saveGradebookScoreSchema>, _user: any) {
   const { sectionId, columnId, studentId, score } = input;
   await requireSectionOwnership(sectionId, _user);
+  await requireEnrolledStudentsInSection(sectionId, [studentId]);
 
-  const column = await prisma.gradebookColumn.findUnique({
-    where: { id: columnId },
+  const column = await prisma.gradebookColumn.findFirst({
+    where: { id: columnId, sectionId },
   });
 
-  if (!column) throw new ActionError('Column not found.');
+  if (!column) throw new ActionError('Column not found in this section.');
   if (score !== null && score > column.maxScore) {
     throw new ActionError(`Score cannot exceed maximum points of ${column.maxScore}.`);
   }
@@ -214,6 +222,7 @@ async function saveGradebookScore(input: z.infer<typeof saveGradebookScoreSchema
   }
 
   revalidatePath(`/instructor/sections/${sectionId}`);
+  revalidatePath('/student');
   return { success: true, score: dbScore };
 }
 
@@ -221,6 +230,172 @@ export const saveGradebookScoreAction = createSafeAction(
   saveGradebookScoreSchema,
   ['INSTRUCTOR', 'SUPER_ADMIN'],
   saveGradebookScore
+);
+
+// ---------------------------------------------------------------------------
+// 5b. savePeriodGradeAction (Single manual cell edit for Midterm / Final)
+// ---------------------------------------------------------------------------
+const savePeriodGradeSchema = z.object({
+  sectionId: z.string().uuid(),
+  studentId: z.string().uuid(),
+  period: z.enum(['MIDTERM', 'FINAL']),
+  grade: z.string().max(16).nullable(),
+});
+
+async function savePeriodGrade(input: z.infer<typeof savePeriodGradeSchema>, user: any) {
+  const { sectionId, studentId, period, grade } = input;
+
+  await requireSectionOwnership(sectionId, user);
+  await assertPeriodUnlocked(sectionId, period);
+  await requireEnrolledStudentsInSection(sectionId, [studentId]);
+
+  let normalizedGrade: string | null = null;
+  if (grade !== null) {
+    const parsed = normalizeGradeEntry(grade);
+    if (parsed.error) {
+      throw new ActionError(parsed.error);
+    }
+    normalizedGrade = parsed.value;
+  }
+
+  const fieldData =
+    period === 'MIDTERM'
+      ? { midtermGrade: normalizedGrade }
+      : { finalGrade: normalizedGrade };
+
+  const record = await prisma.gradebookRecord.upsert({
+    where: {
+      sectionId_studentId: { sectionId, studentId },
+    },
+    update: fieldData,
+    create: {
+      sectionId,
+      studentId,
+      ...fieldData,
+    },
+  });
+
+  revalidatePath(`/instructor/sections/${sectionId}`);
+  return { success: true, record };
+}
+
+export const savePeriodGradeAction = createSafeAction(
+  savePeriodGradeSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  savePeriodGrade
+);
+
+// ---------------------------------------------------------------------------
+// 5c. bulkSavePeriodGradesAction (Spreadsheet Ctrl+V column fill-down)
+// ---------------------------------------------------------------------------
+const bulkPeriodGradeEntrySchema = z.object({
+  studentId: z.string().uuid(),
+  grade: z.string().max(16).nullable(),
+});
+
+const bulkSavePeriodGradesSchema = z.object({
+  sectionId: z.string().uuid(),
+  period: z.enum(['MIDTERM', 'FINAL']),
+  entries: z.array(bulkPeriodGradeEntrySchema).min(1).max(300),
+});
+
+async function bulkSavePeriodGrades(input: z.infer<typeof bulkSavePeriodGradesSchema>, user: any) {
+  const { sectionId, period, entries } = input;
+
+  await requireSectionOwnership(sectionId, user);
+  await assertPeriodUnlocked(sectionId, period);
+
+  const dedupedMap = new Map<string, string | null>();
+  for (const entry of entries) {
+    if (entry.grade === null) {
+      dedupedMap.set(entry.studentId, null);
+    } else {
+      const parsed = normalizeGradeEntry(entry.grade);
+      if (parsed.error) {
+        throw new ActionError(parsed.error);
+      }
+      dedupedMap.set(entry.studentId, parsed.value);
+    }
+  }
+
+  const uniqueEntries = Array.from(dedupedMap.entries()).map(([studentId, grade]) => ({
+    studentId,
+    grade,
+  }));
+
+  await requireEnrolledStudentsInSection(
+    sectionId,
+    uniqueEntries.map((e) => e.studentId)
+  );
+
+  const records = await prisma.$transaction(
+    uniqueEntries.map(({ studentId, grade }) => {
+      const fieldData =
+        period === 'MIDTERM'
+          ? { midtermGrade: grade }
+          : { finalGrade: grade };
+      return prisma.gradebookRecord.upsert({
+        where: {
+          sectionId_studentId: { sectionId, studentId },
+        },
+        update: fieldData,
+        create: {
+          sectionId,
+          studentId,
+          ...fieldData,
+        },
+      });
+    })
+  );
+
+  revalidatePath(`/instructor/sections/${sectionId}`);
+  return { success: true, count: records.length, records };
+}
+
+export const bulkSavePeriodGradesAction = createSafeAction(
+  bulkSavePeriodGradesSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  bulkSavePeriodGrades
+);
+
+// ---------------------------------------------------------------------------
+// 5d. postSectionGradesAction (Confirm, lock & publish Midterm/Final grades)
+// ---------------------------------------------------------------------------
+const postSectionGradesSchema = z.object({
+  sectionId: z.string().uuid(),
+  period: z.enum(['MIDTERM', 'FINAL']),
+});
+
+async function postSectionGrades(input: z.infer<typeof postSectionGradesSchema>, user: any) {
+  const { sectionId, period } = input;
+
+  await requireSectionOwnership(sectionId, user);
+  await assertPeriodUnlocked(sectionId, period);
+
+  const now = new Date();
+  const lockData =
+    period === 'MIDTERM'
+      ? { midtermPosted: true, midtermPostedAt: now }
+      : { finalPosted: true, finalPostedAt: now };
+
+  const settings = await prisma.gradebookSettings.upsert({
+    where: { sectionId },
+    update: lockData,
+    create: {
+      sectionId,
+      ...lockData,
+    },
+  });
+
+  revalidatePath(`/instructor/sections/${sectionId}`);
+  revalidatePath('/student');
+  return { success: true, period, postedAt: now.toISOString(), settings };
+}
+
+export const postSectionGradesAction = createSafeAction(
+  postSectionGradesSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  postSectionGrades
 );
 
 // ---------------------------------------------------------------------------

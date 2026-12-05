@@ -1,65 +1,87 @@
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Settings2Icon, PlusIcon, CalculatorIcon, AlertTriangleIcon } from 'lucide-react'
+import { CheckCircle2Icon, ClipboardIcon, LockIcon, SendIcon } from 'lucide-react'
+import type { GradePeriod } from '../hooks/useGradebookRecords'
 
 interface GradebookHeaderProps {
-  isSettingsValid: boolean
-  midtermSum: number
-  finalSum: number
-  overallSum: number
-  onOpenSettings: () => void
-  onOpenTutorial: () => void
-  onOpenAddColumn: () => void
+  midtermPosted: boolean
+  finalPosted: boolean
+  hasPendingChanges: boolean
+  isBulkSaving: boolean
+  onRequestPost: (period: GradePeriod) => void
 }
 
 export function GradebookHeader({
-  isSettingsValid,
-  midtermSum,
-  finalSum,
-  overallSum,
-  onOpenSettings,
-  onOpenTutorial,
-  onOpenAddColumn
+  midtermPosted,
+  finalPosted,
+  hasPendingChanges,
+  isBulkSaving,
+  onRequestPost,
 }: GradebookHeaderProps) {
   return (
-    <>
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4 bg-muted/20 p-4 rounded-xl border border-border/50">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-emerald-500/10 rounded-lg">
-            <CalculatorIcon className="size-5 text-emerald-600 dark:text-emerald-500" />
-          </div>
-          <div>
-            <h3 className="font-semibold text-sm">Grade Calculation Active</h3>
-            <p className="text-xs text-muted-foreground">Midterm Grade {overallSum - 50}% + Final Period {50}%</p>
-          </div>
+    <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-5 gap-3 bg-muted/20 p-4 rounded-xl border border-border/50">
+      <div className="flex items-start gap-3">
+        <div className="p-2 bg-primary/10 rounded-lg shrink-0">
+          <ClipboardIcon className="size-4 text-primary" />
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={onOpenTutorial}>
-             Help & Policies
-          </Button>
-          <Button variant="outline" size="sm" onClick={onOpenSettings} className="gap-2 border-primary/20 hover:bg-primary/5">
-            <Settings2Icon className="size-4" /> Default Settings
-          </Button>
-          <Button size="sm" onClick={onOpenAddColumn} className="gap-2">
-            <PlusIcon className="size-4" /> Add Custom Column
-          </Button>
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className="font-semibold text-sm">Excel Column Copy &amp; Paste Ready</h3>
+            {hasPendingChanges && (
+              <Badge variant="outline" className="text-[11px]">
+                Unsaved changes
+              </Badge>
+            )}
+            {isBulkSaving && (
+              <Badge variant="secondary" className="text-[11px]">
+                Saving and posting...
+              </Badge>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Students are listed alphabetically. Click a grade cell and press <strong>Ctrl+V</strong> to fill down from Excel. Changes stay on this page until you post that period.
+          </p>
         </div>
       </div>
 
-      {!isSettingsValid && (
-        <div className="mb-6 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-900/50 p-4 rounded-xl flex gap-3 text-yellow-800 dark:text-yellow-200 text-sm">
-          <AlertTriangleIcon className="size-5 shrink-0" />
-          <div>
-            <strong>Grading weights are currently unbalanced</strong>
-            <p className="mt-1 opacity-80 text-xs">
-              Weights must equal exactly 100% per period. 
-              Midterm weights total <strong>{midtermSum}%</strong>. 
-              Final weights total <strong>{finalSum}%</strong>. 
-              Please adjust column weights or default settings.
-            </p>
-          </div>
-        </div>
-      )}
-    </>
+      <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+        {midtermPosted ? (
+          <Badge className="h-9 px-3 gap-1.5 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 shadow-none">
+            <LockIcon className="size-3.5" />
+            Midterm Posted
+          </Badge>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onRequestPost('MIDTERM')}
+            disabled={isBulkSaving}
+            className="gap-1.5 h-9 flex-1 sm:flex-none"
+          >
+            <SendIcon className="size-3.5" />
+            Post Midterm Grades
+          </Button>
+        )}
+
+        {finalPosted ? (
+          <Badge className="h-9 px-3 gap-1.5 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 shadow-none">
+            <CheckCircle2Icon className="size-3.5" />
+            Final Posted
+          </Badge>
+        ) : (
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => onRequestPost('FINAL')}
+            disabled={isBulkSaving}
+            className="gap-1.5 h-9 flex-1 sm:flex-none"
+          >
+            <SendIcon className="size-3.5" />
+            Post Final Grades
+          </Button>
+        )}
+      </div>
+    </div>
   )
 }

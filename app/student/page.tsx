@@ -11,13 +11,17 @@ import { prisma } from '@/lib/prisma'
 
 import { StudentDashboardClient } from './student-dashboard-client'
 
+export const dynamic = 'force-dynamic'
+
 export default async function StudentDashboardPage() {
   const cookieStore = await cookies()
   const token = cookieStore.get('access_token')?.value
 
   if (!token) redirect('/login')
-  const userToken = await verifyToken(token)
-  if (!userToken) redirect('/login')
+  const userToken = await verifyToken(token, 'access')
+  if (!userToken || userToken.role !== 'STUDENT') {
+    redirect(userToken?.role === 'SUPER_ADMIN' ? '/admin' : (userToken?.role === 'INSTRUCTOR' ? '/instructor' : '/login'))
+  }
 
   const dbUser = await prisma.user.findUnique({
     where: { id: userToken.userId },

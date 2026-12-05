@@ -5,6 +5,8 @@ import { verifyToken } from '@/lib/auth/jwt'
 import { prisma } from '@/lib/prisma'
 import { requireStudentAccessToActivity } from '@/lib/auth/ownership'
 
+export const dynamic = 'force-dynamic'
+
 export default async function ActivityPage({ params }: { params: Promise<{ activityId: string }> }) {
   const { activityId } = await params
 

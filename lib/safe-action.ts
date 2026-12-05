@@ -29,8 +29,8 @@ export function createSafeAction<TInput, TOutput>(
         throw new ActionError('Unauthorized: Missing access token');
       }
 
-      const decoded = await verifyToken(token);
-      if (!decoded) {
+      const decoded = await verifyToken(token, 'access');
+      if (!decoded || !decoded.userId || !decoded.role) {
         throw new ActionError('Unauthorized: Invalid or expired access token');
       }
 
