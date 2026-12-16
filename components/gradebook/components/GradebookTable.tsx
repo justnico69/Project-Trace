@@ -11,8 +11,10 @@ interface GradebookTableProps {
   gradesByStudent: Record<string, StudentGradeState>
   midtermPosted: boolean
   finalPosted: boolean
+  editingPeriods: Record<GradePeriod, boolean>
   isBulkSaving: boolean
   onLocalChange: (studentId: string, period: GradePeriod, value: string) => void
+  onStudentClick: (student: StudentInfo) => void
   onCommitCell: (studentId: string, period: GradePeriod) => void
   onPasteColumn: (startIndex: number, period: GradePeriod, rawText: string, htmlText?: string) => Promise<boolean>
   onClearColumn: (period: GradePeriod) => void
@@ -23,8 +25,10 @@ export function GradebookTable({
   gradesByStudent,
   midtermPosted,
   finalPosted,
+  editingPeriods,
   isBulkSaving,
   onLocalChange,
+  onStudentClick,
   onCommitCell,
   onPasteColumn,
   onClearColumn,
@@ -64,7 +68,7 @@ export function GradebookTable({
                 <th className="p-2 border-r text-center w-44">
                   <div className="flex items-center justify-center gap-1">
                     Midterm Grade
-                    {midtermPosted && <LockIcon className="size-3.5 text-emerald-600" />}
+                    {midtermPosted && !editingPeriods.MIDTERM && <LockIcon className="size-3.5 text-emerald-600" />}
                     <Button
                       type="button"
                       variant="ghost"
@@ -72,7 +76,7 @@ export function GradebookTable({
                       className="size-7 text-muted-foreground hover:text-destructive"
                       aria-label="Clear all midterm grades"
                       title="Clear all midterm grades"
-                      disabled={midtermPosted || isBulkSaving}
+                      disabled={(midtermPosted && !editingPeriods.MIDTERM) || isBulkSaving}
                       onClick={() => onClearColumn('MIDTERM')}
                     >
                       <Trash2Icon className="size-3.5" />
@@ -82,7 +86,7 @@ export function GradebookTable({
                 <th className="p-2 text-center w-44">
                   <div className="flex items-center justify-center gap-1">
                     Final Grade
-                    {finalPosted && <LockIcon className="size-3.5 text-emerald-600" />}
+                    {finalPosted && !editingPeriods.FINAL && <LockIcon className="size-3.5 text-emerald-600" />}
                     <Button
                       type="button"
                       variant="ghost"
@@ -90,7 +94,7 @@ export function GradebookTable({
                       className="size-7 text-muted-foreground hover:text-destructive"
                       aria-label="Clear all final grades"
                       title="Clear all final grades"
-                      disabled={finalPosted || isBulkSaving}
+                      disabled={(finalPosted && !editingPeriods.FINAL) || isBulkSaving}
                       onClick={() => onClearColumn('FINAL')}
                     >
                       <Trash2Icon className="size-3.5" />
@@ -101,7 +105,12 @@ export function GradebookTable({
             </thead>
             <tbody>
               {students.map((student, idx) => {
-                const grades = gradesByStudent[student.id] ?? { midtermGrade: '', finalGrade: '' }
+                const grades = gradesByStudent[student.id] ?? {
+                  midtermGrade: '',
+                  finalGrade: '',
+                  midtermFeedback: '',
+                  finalFeedback: '',
+                }
                 return (
                   <GradebookRow
                     key={student.id}
@@ -110,7 +119,10 @@ export function GradebookTable({
                     grades={grades}
                     midtermPosted={midtermPosted}
                     finalPosted={finalPosted}
+                    midtermEditing={editingPeriods.MIDTERM}
+                    finalEditing={editingPeriods.FINAL}
                     onLocalChange={onLocalChange}
+                    onStudentClick={onStudentClick}
                     onCommitCell={onCommitCell}
                     onPasteColumn={onPasteColumn}
                   />
@@ -128,7 +140,7 @@ export function GradebookTable({
             type="button"
             variant="outline"
             size="sm"
-            disabled={midtermPosted || isBulkSaving}
+            disabled={(midtermPosted && !editingPeriods.MIDTERM) || isBulkSaving}
             onClick={() => onClearColumn('MIDTERM')}
           >
             <Trash2Icon className="size-3.5" />
@@ -138,7 +150,7 @@ export function GradebookTable({
             type="button"
             variant="outline"
             size="sm"
-            disabled={finalPosted || isBulkSaving}
+            disabled={(finalPosted && !editingPeriods.FINAL) || isBulkSaving}
             onClick={() => onClearColumn('FINAL')}
           >
             <Trash2Icon className="size-3.5" />
@@ -146,14 +158,24 @@ export function GradebookTable({
           </Button>
         </div>
         {students.map((student, idx) => {
-          const grades = gradesByStudent[student.id] ?? { midtermGrade: '', finalGrade: '' }
+          const grades = gradesByStudent[student.id] ?? {
+            midtermGrade: '',
+            finalGrade: '',
+            midtermFeedback: '',
+            finalFeedback: '',
+          }
           return (
             <div key={student.id} className="rounded-xl border bg-card p-3.5 space-y-3 shadow-xs">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="font-semibold text-sm text-foreground truncate">
+                  <button
+                    type="button"
+                    onClick={() => onStudentClick(student)}
+                    aria-label={`View ${student.name}'s activity summary and feedback`}
+                    className="truncate text-left font-semibold text-sm text-primary hover:underline underline-offset-2"
+                  >
                     {idx + 1}. {student.name}
-                  </div>
+                  </button>
                   <div className="text-xs text-muted-foreground font-mono">
                     {student.universityId}
                   </div>
@@ -165,13 +187,13 @@ export function GradebookTable({
                   <div className="text-[11px] font-medium text-muted-foreground flex items-center justify-between gap-1">
                     <span className="flex items-center gap-1">
                       Midterm
-                      {midtermPosted && <LockIcon className="size-3 text-emerald-600" />}
+                      {midtermPosted && !editingPeriods.MIDTERM && <LockIcon className="size-3 text-emerald-600" />}
                     </span>
                   </div>
                   <Input
                     aria-label={`Midterm grade for ${student.name}`}
                     value={grades.midtermGrade}
-                    disabled={midtermPosted}
+                    disabled={midtermPosted && !editingPeriods.MIDTERM}
                     placeholder="—"
                     onChange={(e) => onLocalChange(student.id, 'MIDTERM', e.target.value)}
                     onBlur={() => onCommitCell(student.id, 'MIDTERM')}
@@ -183,13 +205,13 @@ export function GradebookTable({
                   <div className="text-[11px] font-medium text-muted-foreground flex items-center justify-between gap-1">
                     <span className="flex items-center gap-1">
                       Final
-                      {finalPosted && <LockIcon className="size-3 text-emerald-600" />}
+                      {finalPosted && !editingPeriods.FINAL && <LockIcon className="size-3 text-emerald-600" />}
                     </span>
                   </div>
                   <Input
                     aria-label={`Final grade for ${student.name}`}
                     value={grades.finalGrade}
-                    disabled={finalPosted}
+                    disabled={finalPosted && !editingPeriods.FINAL}
                     placeholder="—"
                     onChange={(e) => onLocalChange(student.id, 'FINAL', e.target.value)}
                     onBlur={() => onCommitCell(student.id, 'FINAL')}

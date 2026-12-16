@@ -93,6 +93,7 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
       id: true,
       sectionId: true,
       templateId: true,
+      gradebookColumnId: true,
       isActive: true,
       openMode: true,
       period: true,
@@ -118,60 +119,17 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
     orderBy: { createdAt: 'desc' },
   })
 
-  // Fetch Gradebook settings, records, sessions, student submissions, columns, scores, and resources
-  const [gradebookSettings, gradebookRecords, sessions, studentSubmissions, gradebookColumns, gradebookScores, sectionResources] = await Promise.all([
+  // Fetch the section's Gradebook settings, records, columns, and resources.
+  const [gradebookSettings, gradebookRecords, gradebookColumns, sectionResources] = await Promise.all([
     prisma.gradebookSettings.findUnique({
       where: { sectionId }
     }),
     prisma.gradebookRecord.findMany({
       where: { sectionId }
     }),
-    prisma.classSession.findMany({
-      where: { sectionId },
-      orderBy: { createdAt: 'desc' },
-      select: {
-        id: true,
-        sectionId: true,
-        code: true,
-        attendanceMode: true,
-        period: true,
-        isActive: true,
-        duration: true,
-        expiresAt: true,
-        endedAt: true,
-        createdAt: true,
-        updatedAt: true,
-        attendances: {
-          select: {
-            id: true,
-            sessionId: true,
-            userId: true,
-            rollCall: true,
-            quizSubmit: true,
-            status: true,
-          }
-        }
-      }
-    }),
-    prisma.submission.findMany({
-      where: {
-        userId: { in: registeredUsers.map(u => u.id) },
-        activity: { sectionId }
-      },
-      take: 200,
-      orderBy: { createdAt: 'desc' },
-      select: {
-        userId: true,
-        score: true,
-        activityId: true
-      }
-    }),
     prisma.gradebookColumn.findMany({
       where: { sectionId },
       orderBy: { createdAt: 'asc' }
-    }),
-    prisma.gradebookScore.findMany({
-      where: { column: { sectionId } }
     }),
     prisma.sectionResource.findMany({
       where: { sectionId },
@@ -188,10 +146,7 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
         deployedActivities={deployedActivities}
         gradebookSettings={gradebookSettings}
         gradebookRecords={gradebookRecords}
-        sessions={sessions}
-        submissions={studentSubmissions}
         gradebookColumns={gradebookColumns}
-        gradebookScores={gradebookScores}
         resources={sectionResources}
       />
     </div>

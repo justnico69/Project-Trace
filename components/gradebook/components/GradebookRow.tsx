@@ -9,7 +9,10 @@ interface GradebookRowProps {
   grades: StudentGradeState
   midtermPosted: boolean
   finalPosted: boolean
+  midtermEditing: boolean
+  finalEditing: boolean
   onLocalChange: (studentId: string, period: GradePeriod, value: string) => void
+  onStudentClick: (student: StudentInfo) => void
   onCommitCell: (studentId: string, period: GradePeriod) => void
   onPasteColumn: (startIndex: number, period: GradePeriod, rawText: string, htmlText?: string) => Promise<boolean>
 }
@@ -20,7 +23,10 @@ export function GradebookRow({
   grades,
   midtermPosted,
   finalPosted,
+  midtermEditing,
+  finalEditing,
   onLocalChange,
+  onStudentClick,
   onCommitCell,
   onPasteColumn,
 }: GradebookRowProps) {
@@ -48,46 +54,49 @@ export function GradebookRow({
         {index + 1}
       </td>
       <td className="p-3 border-r align-middle">
-        <div className="font-semibold text-sm text-foreground">{student.name}</div>
+        <button
+          type="button"
+          onClick={() => onStudentClick(student)}
+          aria-label={`View ${student.name}'s activity summary and feedback`}
+          className="text-left font-semibold text-sm text-primary hover:underline underline-offset-2"
+        >
+          {student.name}
+        </button>
         <div className="text-xs text-muted-foreground font-mono">{student.universityId}</div>
       </td>
       <td className="p-2.5 border-r text-center align-middle">
-        <div className="flex items-center justify-center">
-          <Input
-            aria-label={`Midterm grade for ${student.name}`}
-            value={grades.midtermGrade}
-            disabled={midtermPosted}
-            placeholder="—"
-            onChange={(e) => onLocalChange(student.id, 'MIDTERM', e.target.value)}
-            onBlur={() => onCommitCell(student.id, 'MIDTERM')}
-            onPaste={handlePaste('MIDTERM')}
-            onKeyDown={handleKeyDown}
-            className={`w-full max-w-[120px] h-9 text-center text-sm font-semibold transition-colors ${
-              midtermPosted
-                ? 'bg-muted/50 text-muted-foreground cursor-not-allowed'
-                : 'bg-background'
-            }`}
-          />
-        </div>
+        <Input
+          aria-label={`Midterm grade for ${student.name}`}
+          value={grades.midtermGrade}
+          disabled={midtermPosted && !midtermEditing}
+          placeholder="—"
+          onChange={(e) => onLocalChange(student.id, 'MIDTERM', e.target.value)}
+          onBlur={() => onCommitCell(student.id, 'MIDTERM')}
+          onPaste={handlePaste('MIDTERM')}
+          onKeyDown={handleKeyDown}
+          className={`w-full max-w-[120px] h-9 text-center text-sm font-semibold transition-colors ${
+            midtermPosted && !midtermEditing
+              ? 'bg-muted/50 text-muted-foreground cursor-not-allowed'
+              : 'bg-background'
+          }`}
+        />
       </td>
       <td className="p-2.5 text-center align-middle">
-        <div className="flex items-center justify-center">
-          <Input
-            aria-label={`Final grade for ${student.name}`}
-            value={grades.finalGrade}
-            disabled={finalPosted}
-            placeholder="—"
-            onChange={(e) => onLocalChange(student.id, 'FINAL', e.target.value)}
-            onBlur={() => onCommitCell(student.id, 'FINAL')}
-            onPaste={handlePaste('FINAL')}
-            onKeyDown={handleKeyDown}
-            className={`w-full max-w-[120px] h-9 text-center text-sm font-semibold transition-colors ${
-              finalPosted
-                ? 'bg-muted/50 text-muted-foreground cursor-not-allowed'
-                : 'bg-background'
-            }`}
-          />
-        </div>
+        <Input
+          aria-label={`Final grade for ${student.name}`}
+          value={grades.finalGrade}
+          disabled={finalPosted && !finalEditing}
+          placeholder="—"
+          onChange={(e) => onLocalChange(student.id, 'FINAL', e.target.value)}
+          onBlur={() => onCommitCell(student.id, 'FINAL')}
+          onPaste={handlePaste('FINAL')}
+          onKeyDown={handleKeyDown}
+          className={`w-full max-w-[120px] h-9 text-center text-sm font-semibold transition-colors ${
+            finalPosted && !finalEditing
+              ? 'bg-muted/50 text-muted-foreground cursor-not-allowed'
+              : 'bg-background'
+          }`}
+        />
       </td>
     </tr>
   )

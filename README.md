@@ -121,6 +121,8 @@ _The live session is ended and securely archived in the history logs._
 
 ![Gradebook](images/GradeBook.png)
 _The instructor reviews the automatically computed, weighted grades for the entire class._
+Click a student in the instructor gradebook to see every deployed activity, whether that student submitted it, and the score when available. The same dialog lets instructors submit optional Midterm or Final feedback; students see the feedback once that period is posted. Students also see activities they did not submit or submitted with a zero score. Posted grades can be revised with **Edit** and saved as corrections without requiring a second post.
+In Classwork, instructors can change a deployed activity from Midterm to Final (or back). This reclassifies it in student activity summaries and lets the instructor choose a matching Gradebook column.
 
 **Student POV:**
 ![Student Grades](images/GradesStudentUI.png)

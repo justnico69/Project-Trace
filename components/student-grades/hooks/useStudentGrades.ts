@@ -1,5 +1,10 @@
 import { useMemo } from 'react'
 import { USTP_GRADE_MAP, type USTPGradeResult } from '@/lib/grade-calculator'
+import {
+  summarizeGradeFeedbackActivities,
+  type ActivityFeedbackSummary,
+  type GradeFeedbackActivity,
+} from '@/lib/grade-feedback'
 
 export interface StudentGradeSectionItem {
   id: string
@@ -18,11 +23,14 @@ interface StudentGradeRecordItem {
   sectionId: string
   midtermGrade?: string | null
   finalGrade?: string | null
+  midtermFeedback?: string | null
+  finalFeedback?: string | null
 }
 
 interface StudentGradesInput {
   user: { id?: string; universityId: string; name: string }
   sections: StudentGradeSectionItem[]
+  activities: GradeFeedbackActivity[]
   gradebookSettings: StudentGradeSettingsItem[]
   gradebookRecords: StudentGradeRecordItem[]
   sessions?: unknown[]
@@ -45,6 +53,7 @@ function formatPostedGrade(rawGrade: string | null | undefined): USTPGradeResult
 
 export function useStudentGrades({
   sections,
+  activities,
   gradebookSettings,
   gradebookRecords,
 }: StudentGradesInput) {
@@ -55,6 +64,10 @@ export function useStudentGrades({
 
       const midtermPosted = Boolean(settings?.midtermPosted)
       const finalPosted = Boolean(settings?.finalPosted)
+      const emptyActivityFeedback: ActivityFeedbackSummary = {
+        missingActivities: [],
+        zeroScoreActivities: [],
+      }
 
       return {
         section,
@@ -62,9 +75,17 @@ export function useStudentGrades({
         finalPosted,
         midtermDisplay: midtermPosted ? formatPostedGrade(record?.midtermGrade) : null,
         finalDisplay: finalPosted ? formatPostedGrade(record?.finalGrade) : null,
+        midtermFeedback: midtermPosted ? record?.midtermFeedback ?? null : null,
+        finalFeedback: finalPosted ? record?.finalFeedback ?? null : null,
+        midtermActivityFeedback: midtermPosted
+          ? summarizeGradeFeedbackActivities(activities, section.id, 'MIDTERM')
+          : emptyActivityFeedback,
+        finalActivityFeedback: finalPosted
+          ? summarizeGradeFeedbackActivities(activities, section.id, 'FINAL')
+          : emptyActivityFeedback,
       }
     })
-  }, [sections, gradebookSettings, gradebookRecords])
+  }, [sections, activities, gradebookSettings, gradebookRecords])
 
   return { sectionGrades }
 }

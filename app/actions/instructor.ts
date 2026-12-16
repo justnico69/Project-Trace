@@ -800,8 +800,8 @@ async function getActivityScoresForCopy(
   });
 
   // 3. Get the activity's template to calculate maxScore
-  const activity = await prisma.sectionActivity.findUnique({
-    where: { id: activityId },
+  const activity = await prisma.sectionActivity.findFirst({
+    where: { id: activityId, sectionId },
     select: {
       template: {
         select: { questions: true, title: true },
@@ -830,7 +830,7 @@ async function getActivityScoresForCopy(
 
   // 4. Get all submissions for this activity
   const submissions = await prisma.submission.findMany({
-    where: { activityId },
+    where: { activityId, activity: { sectionId } },
     select: { userId: true, score: true },
   });
 
@@ -866,7 +866,7 @@ async function getActivityScoresForCopy(
     quizTitle: activity.template.title,
     totalMaxScore,
     totalStudents: studentScores.length,
-    submittedCount: submissions.length,
+    submittedCount: studentScores.filter((student) => student.hasSubmitted).length,
     students: studentScores,
   };
 }
