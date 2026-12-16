@@ -181,6 +181,7 @@ model SubmissionGroup {
 
   activity    SectionActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
   submissions Submission[]
+  feedback    SubmissionFeedback?
 
   @@index([activityId])
 }
@@ -200,10 +201,23 @@ model Submission {
   user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   activity        SectionActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
   submissionGroup SubmissionGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  feedback        SubmissionFeedback?
 
   @@unique([userId, activityId])
   @@index([activityId])
   @@index([groupId])
+}
+
+model SubmissionFeedback {
+  id                String   @id @default(uuid())
+  submissionId      String?  @unique
+  submissionGroupId String?  @unique
+  comment           String   @db.VarChar(2000)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  submission      Submission?      @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  submissionGroup SubmissionGroup? @relation(fields: [submissionGroupId], references: [id], onDelete: Cascade)
 }
 
 model SubmissionDraft {

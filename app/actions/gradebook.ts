@@ -9,6 +9,7 @@ import { ALLOWED_FINAL_GRADE_OVERRIDES } from '@/lib/grade-calculator';
 import { normalizeGradeEntry } from '@/lib/excel-grade-parser';
 import { buildDetailedQuestionReviews } from '@/lib/services/grading.service';
 import { buildStudentActivityRows } from '@/lib/grade-feedback';
+import { hasExactlyOneFeedbackTarget, normalizeSubmissionFeedback } from '@/lib/submission-feedback';
 
 async function assertPeriodUnlocked(sectionId: string, period: 'MIDTERM' | 'FINAL') {
   const settings = await prisma.gradebookSettings.findUnique({
@@ -550,6 +551,66 @@ const getSubmissionDetailSchema = z.object({
   submissionId: z.string().uuid(),
 });
 
+const saveSubmissionFeedbackSchema = z.object({
+  submissionId: z.string().uuid().optional(),
+  submissionGroupId: z.string().uuid().optional(),
+  comment: z.string().max(2000),
+}).refine(
+  (input) => hasExactlyOneFeedbackTarget(input.submissionId, input.submissionGroupId),
+  { message: 'Specify exactly one submission or submission group.' }
+);
+
+async function saveSubmissionFeedback(
+  input: z.infer<typeof saveSubmissionFeedbackSchema>,
+  user: any
+) {
+  const sectionId = input.submissionId
+    ? (await prisma.submission.findUnique({
+        where: { id: input.submissionId },
+        select: { activity: { select: { sectionId: true } } },
+      }))?.activity.sectionId
+    : (await prisma.submissionGroup.findUnique({
+        where: { id: input.submissionGroupId },
+        select: { activity: { select: { sectionId: true } } },
+      }))?.activity.sectionId;
+
+  if (!sectionId) throw new ActionError('Submission not found.');
+
+  await requireSectionOwnership(sectionId, user);
+  const comment = normalizeSubmissionFeedback(input.comment);
+
+  if (input.submissionId) {
+    if (!comment) {
+      await prisma.submissionFeedback.deleteMany({ where: { submissionId: input.submissionId } });
+    } else {
+      await prisma.submissionFeedback.upsert({
+        where: { submissionId: input.submissionId },
+        update: { comment },
+        create: { submissionId: input.submissionId, comment },
+      });
+    }
+  } else if (input.submissionGroupId) {
+    if (!comment) {
+      await prisma.submissionFeedback.deleteMany({ where: { submissionGroupId: input.submissionGroupId } });
+    } else {
+      await prisma.submissionFeedback.upsert({
+        where: { submissionGroupId: input.submissionGroupId },
+        update: { comment },
+        create: { submissionGroupId: input.submissionGroupId, comment },
+      });
+    }
+  }
+
+  revalidatePath(`/instructor/sections/${sectionId}`);
+  return { comment };
+}
+
+export const saveSubmissionFeedbackAction = createSafeAction(
+  saveSubmissionFeedbackSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  saveSubmissionFeedback
+);
+
 async function getSubmissionDetail(input: z.infer<typeof getSubmissionDetailSchema>, user: any) {
   const submission = await prisma.submission.findUnique({
     where: { id: input.submissionId },
@@ -563,6 +624,8 @@ async function getSubmissionDetail(input: z.infer<typeof getSubmissionDetailSche
       },
       submissionGroup: {
         select: {
+          activityId: true,
+          feedback: { select: { comment: true } },
           submissions: {
             select: {
               user: {
@@ -572,6 +635,7 @@ async function getSubmissionDetail(input: z.infer<typeof getSubmissionDetailSche
           }
         }
       },
+      feedback: { select: { comment: true } },
       activity: {
         include: {
           template: true,
@@ -628,6 +692,10 @@ async function getSubmissionDetail(input: z.infer<typeof getSubmissionDetailSche
       name: s.user.name,
       universityId: s.user.universityId
     })) || [],
+    individualFeedback: submission.feedback?.comment ?? null,
+    groupFeedback: submission.submissionGroup?.activityId === submission.activityId
+      ? submission.submissionGroup.feedback?.comment ?? null
+      : null,
     detailedQuestions: buildDetailedQuestionReviews(questions, answers),
   };
 }

@@ -9,3 +9,4 @@ import './grading.test';
 import './gradebook-paste.test';
 import './grade-feedback.test';
 import './submission-links.test';
+import './submission-feedback.test';

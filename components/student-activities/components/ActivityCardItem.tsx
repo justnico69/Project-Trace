@@ -1,7 +1,15 @@
 import React from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { CheckCircleIcon, CalendarIcon, AlertTriangleIcon, FileTextIcon, ClockIcon, RotateCcwIcon } from 'lucide-react'
+import {
+  CheckCircleIcon,
+  CalendarIcon,
+  AlertTriangleIcon,
+  FileTextIcon,
+  ClockIcon,
+  RotateCcwIcon,
+  MessageSquareTextIcon,
+} from 'lucide-react'
 import { format, isBefore, isAfter } from 'date-fns'
 
 function formatDuration(seconds?: number | null): string {
@@ -88,7 +96,20 @@ export function ActivityCardItem({ activity, hasDraft = false, draftSavedAt, onS
         <h3 className="font-semibold text-base text-foreground tracking-tight">{activity.template?.title || 'Untitled Activity'}</h3>
         <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
           {hasSubmitted ? (
-            <CheckCircleIcon className="size-4.5 text-emerald-500 shrink-0 mt-0.5" />
+            <>
+              <CheckCircleIcon className="size-4.5 text-emerald-500 shrink-0 mt-0.5" aria-label="Submission complete" />
+              {submission?.hasFeedback && (
+                <Badge
+                  variant="outline"
+                  title="Your instructor has provided submission feedback"
+                  aria-label="Instructor feedback available"
+                  className="h-6 gap-1 px-1.5 text-[10px] font-semibold text-primary border-primary/30 bg-primary/5"
+                >
+                  <MessageSquareTextIcon className="size-3.5" />
+                  <span>Feedback</span>
+                </Badge>
+              )}
+            </>
           ) : !isLocked ? (
             <>
               {hasDraft && (

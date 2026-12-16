@@ -17,6 +17,7 @@ import {
   CheckCircleIcon,
   XCircleIcon,
   SparklesIcon,
+  MessageSquareTextIcon,
 } from 'lucide-react'
 import { format } from 'date-fns'
 import { getStudentSubmissionReviewAction } from '@/app/actions/student'
@@ -145,6 +146,27 @@ export function StudentReviewDialog({
                 unpenalizedScore={reviewData.unpenalizedScore}
                 penaltyPoints={reviewData.penaltyPoints}
               />
+
+              {(reviewData.submissionFeedback || reviewData.groupFeedback) && (
+                <section className="rounded-xl border border-primary/20 bg-primary/5 p-4 sm:p-5 space-y-3">
+                  <div className="flex items-center gap-2">
+                    <MessageSquareTextIcon className="size-4 text-primary" />
+                    <h3 className="text-sm font-bold text-foreground">Instructor Feedback</h3>
+                  </div>
+                  {reviewData.groupFeedback && (
+                    <div className="rounded-lg border bg-background/80 p-3 space-y-1">
+                      <p className="text-xs font-semibold text-muted-foreground">Shared with your group</p>
+                      <p className="text-sm whitespace-pre-wrap break-words">{reviewData.groupFeedback}</p>
+                    </div>
+                  )}
+                  {reviewData.submissionFeedback && (
+                    <div className="rounded-lg border bg-background/80 p-3 space-y-1">
+                      <p className="text-xs font-semibold text-muted-foreground">Feedback for you</p>
+                      <p className="text-sm whitespace-pre-wrap break-words">{reviewData.submissionFeedback}</p>
+                    </div>
+                  )}
+                </section>
+              )}
 
               {/* Locked Feedback View */}
               {!isUnlocked ? (
