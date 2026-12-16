@@ -3,7 +3,7 @@ import {
   DndContext,
   closestCenter,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
   TouchSensor,
   useSensor,
   useSensors,
@@ -28,22 +28,18 @@ export function ParsonsQuestionViewer({
   onDragEnd
 }: ParsonsQuestionViewerProps) {
   const sensors = useSensors(
-    // PointerSensor handles desktop mouse and stylus input.
-    // We use a small distance constraint here so mouse drags feel snappy.
-    useSensor(PointerSensor, {
+    // MouseSensor handles desktop mouse input (instant drag on 5px movement)
+    useSensor(MouseSensor, {
       activationConstraint: {
-        distance: 8,
+        distance: 5,
       },
     }),
-    // TouchSensor is critical for Android browsers that do not fully implement
-    // the PointerEvents spec and instead emit TouchEvents. Without this sensor
-    // those devices silently fall back to native browser scroll.
-    // The delay + tolerance constraint tells the browser: "if the user holds
-    // still for 200ms, this is a drag intent — not a scroll."
+    // TouchSensor handles all mobile and tablet touch interactions.
+    // The 200ms hold delay distinguishes an intentional drag from a page scroll.
     useSensor(TouchSensor, {
       activationConstraint: {
-        delay: 200,       // ms the user must hold before drag activates
-        tolerance: 8,    // px of movement allowed during the delay window
+        delay: 200,       // ms the user holds before drag activates
+        tolerance: 8,    // px of movement allowed during the 200ms delay window
       },
     }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
