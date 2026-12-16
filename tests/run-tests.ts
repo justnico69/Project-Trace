@@ -8,3 +8,4 @@ import './observability.test';
 import './grading.test';
 import './gradebook-paste.test';
 import './grade-feedback.test';
+import './submission-links.test';

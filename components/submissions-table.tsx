@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import {
   Table,
   TableBody,
@@ -15,10 +15,15 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { overrideSubmissionScoreAction } from '@/app/actions/gradebook'
+import { toast } from 'sonner'
+import type { SubmittedLink } from '@/lib/submission-links'
 import {
   AlertTriangleIcon,
   CheckCircleIcon,
+  CopyIcon,
   EyeIcon,
+  ExternalLinkIcon,
   UsersIcon,
   UserIcon,
   ListIcon,
@@ -34,9 +39,11 @@ interface Submission {
   totalMaxScore?: number
   pointsEarned?: number
   templateError?: boolean
+  hasExternalLinkQuestion?: boolean
   createdAt: Date | string
   user: { universityId: string; name: string }
   quizTitle: string
+  submittedLinks: SubmittedLink[]
   groupId?: string | null
   submissionGroup?: {
     submissions: {
@@ -48,6 +55,7 @@ interface Submission {
 interface SubmissionsTableProps {
   submissions: Submission[]
   onSelectSubmission: (submissionId: string) => void
+  onScoreUpdated: (submissionId: string, earnedPoints: number, scorePercent: number) => void
 }
 
 interface GroupItem {
@@ -55,6 +63,8 @@ interface GroupItem {
   primarySubmission: Submission
   members: { universityId: string; name: string }[]
   quizTitle: string
+  submittedLinks: SubmittedLink[]
+  hasExternalLinkQuestion?: boolean
   score: number
   pointsEarned: number
   totalMaxScore: number
@@ -64,7 +74,175 @@ interface GroupItem {
   focusLost: boolean
 }
 
-export function SubmissionsTable({ submissions, onSelectSubmission }: SubmissionsTableProps) {
+interface InlineScoreEditorProps {
+  submissionId: string
+  studentName: string
+  score: number
+  pointsEarned: number
+  maxPoints: number
+  groupId?: string | null
+  onScoreUpdated: (submissionId: string, earnedPoints: number, scorePercent: number) => void
+}
+
+function InlineScoreEditor({
+  submissionId,
+  studentName,
+  score,
+  pointsEarned,
+  maxPoints,
+  groupId,
+  onScoreUpdated,
+}: InlineScoreEditorProps) {
+  const [rawPoints, setRawPoints] = useState(String(pointsEarned))
+  const [isSaving, setIsSaving] = useState(false)
+
+  useEffect(() => {
+    setRawPoints(String(pointsEarned))
+  }, [pointsEarned])
+
+  async function handleSave() {
+    const points = Number(rawPoints)
+    if (!rawPoints.trim() || !Number.isFinite(points) || points < 0 || points > maxPoints) {
+      toast.error(`Enter a score between 0 and ${maxPoints}`)
+      return
+    }
+
+    const scorePercent = (points / maxPoints) * 100
+    setIsSaving(true)
+    try {
+      const result = await overrideSubmissionScoreAction({ submissionId, score: scorePercent })
+      if (!result.success) {
+        toast.error(result.error)
+        return
+      }
+
+      toast.success(groupId ? 'Group score updated' : 'Score updated')
+      onScoreUpdated(submissionId, points, scorePercent)
+    } catch {
+      toast.error('Failed to save the score. Please try again.')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-1.5 min-w-[145px]">
+      <Input
+        type="number"
+        min={0}
+        max={maxPoints}
+        step={0.5}
+        value={rawPoints}
+        onChange={(event) => setRawPoints(event.target.value)}
+        onClick={(event) => event.stopPropagation()}
+        aria-label={`Score for ${studentName}`}
+        className="h-8 w-20 text-xs font-semibold"
+      />
+      <span className="text-xs text-muted-foreground whitespace-nowrap">/ {maxPoints}</span>
+      <Button
+        type="button"
+        size="sm"
+        className="h-8 px-2.5 text-xs"
+        onClick={handleSave}
+        disabled={isSaving}
+      >
+        {isSaving ? 'Saving' : 'Save'}
+      </Button>
+      <span className="sr-only">Current percentage: {Math.round(score)}%</span>
+    </div>
+  )
+}
+
+function SubmissionStudentName({
+  submission,
+  onReview,
+}: {
+  submission: Submission
+  onReview: (submissionId: string) => void
+}) {
+  const link = submission.submittedLinks[0]
+  if (link) {
+    return (
+      <a
+        href={link.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={`Open ${submission.user.name}'s submission: ${link.prompt}`}
+        className="font-medium text-foreground hover:text-primary hover:underline"
+        onClick={(event) => event.stopPropagation()}
+      >
+        {submission.user.name}
+      </a>
+    )
+  }
+
+  return (
+    <button
+      type="button"
+      className="font-medium text-left text-foreground hover:text-primary hover:underline"
+      onClick={() => onReview(submission.id)}
+    >
+      {submission.user.name}
+    </button>
+  )
+}
+
+function SubmittedLinksCell({
+  links,
+  hasExternalLinkQuestion = false,
+}: {
+  links: SubmittedLink[]
+  hasExternalLinkQuestion?: boolean
+}) {
+  if (links.length === 0) {
+    return (
+      <span className="text-xs text-muted-foreground">
+        {hasExternalLinkQuestion ? 'No link submitted' : '—'}
+      </span>
+    )
+  }
+
+  async function copyLink(url: string) {
+    try {
+      await navigator.clipboard.writeText(url)
+      toast.success('Submission link copied')
+    } catch {
+      toast.error('Could not copy the submission link')
+    }
+  }
+
+  return (
+    <div className="space-y-1.5 min-w-[180px] max-w-[260px]">
+      {links.map((link) => (
+        <div key={`${link.prompt}-${link.url}`} className="flex items-center gap-1.5">
+          <a
+            href={link.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={`${link.prompt}: ${link.url}`}
+            className="min-w-0 flex-1 truncate text-xs text-primary underline-offset-2 hover:underline"
+          >
+            <ExternalLinkIcon className="inline size-3 mr-1" />
+            {link.url}
+          </a>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-7 shrink-0"
+            aria-label={`Copy link for ${link.prompt}`}
+            title="Copy link"
+            onClick={() => copyLink(link.url)}
+          >
+            <CopyIcon className="size-3.5" />
+          </Button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function SubmissionsTable({ submissions, onSelectSubmission, onScoreUpdated }: SubmissionsTableProps) {
   const [searchQuery, setSearchQuery] = useState('')
 
   // Determine if this activity contains any group submissions
@@ -110,6 +288,8 @@ export function SubmissionsTable({ submissions, onSelectSubmission }: Submission
             primarySubmission: sub,
             members: Array.from(uniqueMembersMap.values()),
             quizTitle: sub.quizTitle,
+            submittedLinks: sub.submittedLinks,
+            hasExternalLinkQuestion: sub.hasExternalLinkQuestion,
             score: sub.score,
             pointsEarned: earnedPts,
             totalMaxScore: maxPts,
@@ -317,6 +497,7 @@ export function SubmissionsTable({ submissions, onSelectSubmission }: Submission
                         <TableHead className="w-[100px]">Team</TableHead>
                         <TableHead>Group Members</TableHead>
                         <TableHead>Activity</TableHead>
+                        <TableHead>Submitted Link</TableHead>
                         <TableHead>Shared Score</TableHead>
                         <TableHead>Submitted</TableHead>
                         <TableHead>Audit Status</TableHead>
@@ -330,8 +511,7 @@ export function SubmissionsTable({ submissions, onSelectSubmission }: Submission
                         return (
                           <TableRow
                             key={group.groupId}
-                            className="cursor-pointer hover:bg-muted/60 transition-colors group"
-                            onClick={() => onSelectSubmission(group.primarySubmission.id)}
+                            className="hover:bg-muted/60 transition-colors group"
                           >
                             <TableCell className="font-semibold">
                               <Badge
@@ -351,7 +531,19 @@ export function SubmissionsTable({ submissions, onSelectSubmission }: Submission
                                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs bg-muted/60 border border-border/60 font-medium"
                                     >
                                       <UserIcon className="size-3 text-muted-foreground" />
-                                      <span className="text-foreground">{m.name}</span>
+                                      {group.submittedLinks[0] ? (
+                                        <a
+                                          href={group.submittedLinks[0].url}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="text-foreground hover:text-primary hover:underline"
+                                          title={`Open group submission: ${group.submittedLinks[0].prompt}`}
+                                        >
+                                          {m.name}
+                                        </a>
+                                      ) : (
+                                        <span className="text-foreground">{m.name}</span>
+                                      )}
                                       <span className="text-[10px] font-mono text-muted-foreground">
                                         ({m.universityId})
                                       </span>
@@ -368,21 +560,25 @@ export function SubmissionsTable({ submissions, onSelectSubmission }: Submission
                               {group.quizTitle}
                             </TableCell>
 
+                            <TableCell>
+                              <SubmittedLinksCell
+                                links={group.submittedLinks}
+                                hasExternalLinkQuestion={group.hasExternalLinkQuestion}
+                              />
+                            </TableCell>
+
                             <TableCell onClick={(e) => e.stopPropagation()}>
-                              {group.templateError ? (
-                                <Badge variant="outline" className="gap-1 text-destructive bg-destructive/10 border-destructive/20 font-medium">
-                                  <AlertTriangleIcon className="size-3" />
-                                  Template Error
-                                </Badge>
-                              ) : (
-                                <div className="flex items-baseline gap-1.5">
-                                  <span className="font-bold text-sm text-foreground">
-                                    {group.pointsEarned}/{group.totalMaxScore}
-                                  </span>
-                                  <span className="text-[11px] text-muted-foreground font-normal">
-                                    ({Math.round(group.score)}%)
-                                  </span>
-                                </div>
+                              <InlineScoreEditor
+                                submissionId={group.primarySubmission.id}
+                                studentName={`Group ${idx + 1}`}
+                                score={group.score}
+                                pointsEarned={group.pointsEarned}
+                                maxPoints={group.totalMaxScore}
+                                groupId={group.groupId}
+                                onScoreUpdated={onScoreUpdated}
+                              />
+                              {group.templateError && (
+                                <span className="mt-1 block text-[10px] text-destructive">Template error; using 10-point scale</span>
                               )}
                             </TableCell>
 
@@ -421,13 +617,10 @@ export function SubmissionsTable({ submissions, onSelectSubmission }: Submission
                               <Button
                                 variant="outline"
                                 size="sm"
-                                className="h-8 text-xs gap-1.5 group-hover:bg-primary group-hover:text-primary-foreground transition-colors"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  onSelectSubmission(group.primarySubmission.id)
-                                }}
+                                className="h-8 text-xs gap-1.5"
+                                onClick={() => onSelectSubmission(group.primarySubmission.id)}
                               >
-                                Grade Group
+                                Review Group
                                 <EyeIcon className="size-3" />
                               </Button>
                             </TableCell>
@@ -468,6 +661,7 @@ export function SubmissionsTable({ submissions, onSelectSubmission }: Submission
                         <TableHead>Student ID</TableHead>
                         <TableHead>Student Name</TableHead>
                         <TableHead>Activity</TableHead>
+                        <TableHead>Submitted Link</TableHead>
                         <TableHead>Score</TableHead>
                         <TableHead>Submitted</TableHead>
                         <TableHead>Security Audit</TableHead>
@@ -483,27 +677,33 @@ export function SubmissionsTable({ submissions, onSelectSubmission }: Submission
                         return (
                           <TableRow
                             key={sub.id}
-                            className="cursor-pointer hover:bg-muted/60 transition-colors group"
-                            onClick={() => onSelectSubmission(sub.id)}
+                            className="hover:bg-muted/60 transition-colors group"
                           >
                             <TableCell className="font-mono text-xs font-medium">
                               {sub.user.universityId}
                             </TableCell>
-                            <TableCell className="font-medium text-foreground text-sm">
-                              {sub.user.name}
+                            <TableCell className="text-sm">
+                              <SubmissionStudentName submission={sub} onReview={onSelectSubmission} />
                             </TableCell>
                             <TableCell className="text-muted-foreground text-xs">
                               {sub.quizTitle}
                             </TableCell>
+                            <TableCell>
+                              <SubmittedLinksCell
+                                links={sub.submittedLinks}
+                                hasExternalLinkQuestion={sub.hasExternalLinkQuestion}
+                              />
+                            </TableCell>
                             <TableCell onClick={(e) => e.stopPropagation()}>
-                              <div className="flex items-baseline gap-1.5">
-                                <span className="font-bold text-sm text-foreground">
-                                  {earnedPts}/{maxPts}
-                                </span>
-                                <span className="text-[11px] text-muted-foreground font-normal">
-                                  ({Math.round(sub.score)}%)
-                                </span>
-                              </div>
+                              <InlineScoreEditor
+                                submissionId={sub.id}
+                                studentName={sub.user.name}
+                                score={sub.score}
+                                pointsEarned={earnedPts}
+                                maxPoints={maxPts}
+                                groupId={sub.groupId}
+                                onScoreUpdated={onScoreUpdated}
+                              />
                             </TableCell>
                             <TableCell className="text-muted-foreground text-xs whitespace-nowrap">
                               {new Date(sub.createdAt).toLocaleDateString()},{' '}
@@ -524,13 +724,10 @@ export function SubmissionsTable({ submissions, onSelectSubmission }: Submission
                               <Button
                                 variant="outline"
                                 size="sm"
-                                className="h-8 text-xs gap-1.5 group-hover:bg-primary group-hover:text-primary-foreground transition-colors"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  onSelectSubmission(sub.id)
-                                }}
+                                className="h-8 text-xs gap-1.5"
+                                onClick={() => onSelectSubmission(sub.id)}
                               >
-                                Grade
+                                Review
                                 <EyeIcon className="size-3" />
                               </Button>
                             </TableCell>
@@ -560,6 +757,7 @@ export function SubmissionsTable({ submissions, onSelectSubmission }: Submission
                   <TableHead>Student ID</TableHead>
                   <TableHead>Student Name</TableHead>
                   <TableHead>Quiz</TableHead>
+                  <TableHead>Submitted Link</TableHead>
                   <TableHead>Score</TableHead>
                   <TableHead>Submitted</TableHead>
                   <TableHead>
@@ -573,6 +771,7 @@ export function SubmissionsTable({ submissions, onSelectSubmission }: Submission
                       </TooltipContent>
                     </Tooltip>
                   </TableHead>
+                  <TableHead className="text-right">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -585,15 +784,14 @@ export function SubmissionsTable({ submissions, onSelectSubmission }: Submission
                   return (
                     <TableRow
                       key={sub.id}
-                      className="cursor-pointer hover:bg-muted/60 transition-colors group"
-                      onClick={() => onSelectSubmission(sub.id)}
+                      className="hover:bg-muted/60 transition-colors group"
                     >
                       <TableCell className="font-mono text-sm group-hover:text-primary font-medium transition-colors">
                         {sub.user.universityId}
                       </TableCell>
                       <TableCell className="font-medium text-foreground">
                         <div className="flex items-center gap-2">
-                          <span>{sub.user.name}</span>
+                          <SubmissionStudentName submission={sub} onReview={onSelectSubmission} />
                           {sub.groupId && (
                             <Tooltip>
                               <TooltipTrigger>
@@ -611,35 +809,27 @@ export function SubmissionsTable({ submissions, onSelectSubmission }: Submission
                               </TooltipContent>
                             </Tooltip>
                           )}
-                          <EyeIcon className="size-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                         </div>
                       </TableCell>
                       <TableCell className="text-muted-foreground">{sub.quizTitle}</TableCell>
+                      <TableCell>
+                        <SubmittedLinksCell
+                          links={sub.submittedLinks}
+                          hasExternalLinkQuestion={sub.hasExternalLinkQuestion}
+                        />
+                      </TableCell>
                       <TableCell onClick={(e) => e.stopPropagation()}>
-                        {sub.templateError ? (
-                          <Tooltip>
-                            <TooltipTrigger className="inline-flex">
-                              <Badge variant="outline" className="gap-1 text-destructive bg-destructive/10 border-destructive/20 font-medium cursor-help">
-                                <AlertTriangleIcon className="size-3" />
-                                Template Error
-                              </Badge>
-                            </TooltipTrigger>
-                            <TooltipContent side="top" className="max-w-xs text-xs bg-card text-card-foreground border border-border shadow-xl p-3">
-                              <p className="font-semibold text-destructive">Malformed Quiz Template</p>
-                              <p className="text-muted-foreground mt-1 leading-relaxed">
-                                The questions in this quiz template could not be parsed properly. Automatic point calculations are unavailable.
-                              </p>
-                            </TooltipContent>
-                          </Tooltip>
-                        ) : (
-                          <div className="flex items-baseline gap-1.5">
-                            <span className="font-bold text-sm text-foreground">
-                              {earnedPts}/{maxPts}
-                            </span>
-                            <span className="text-[11px] text-muted-foreground font-normal">
-                              ({Math.round(sub.score)}%)
-                            </span>
-                          </div>
+                        <InlineScoreEditor
+                          submissionId={sub.id}
+                          studentName={sub.user.name}
+                          score={sub.score}
+                          pointsEarned={earnedPts}
+                          maxPoints={maxPts}
+                          groupId={sub.groupId}
+                          onScoreUpdated={onScoreUpdated}
+                        />
+                        {sub.templateError && (
+                          <span className="mt-1 block text-[10px] text-destructive">Template error; using 10-point scale</span>
                         )}
                       </TableCell>
                       <TableCell className="text-muted-foreground text-sm whitespace-nowrap">
@@ -669,6 +859,17 @@ export function SubmissionsTable({ submissions, onSelectSubmission }: Submission
                             </TooltipContent>
                           </Tooltip>
                         )}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-8 text-xs gap-1.5"
+                          onClick={() => onSelectSubmission(sub.id)}
+                        >
+                          Review
+                          <EyeIcon className="size-3" />
+                        </Button>
                       </TableCell>
                     </TableRow>
                   )

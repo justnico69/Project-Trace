@@ -153,6 +153,11 @@ export function SectionDashboard({
 
   const [viewSubmissionsActivityId, setViewSubmissionsActivityId] = React.useState<string | null>(null)
   const [viewingSubmissionId, setViewingSubmissionId] = React.useState<string | null>(null)
+  const viewedSubmissionsActivity = deployedActivities.find(
+    (activity: any) => activity.id === viewSubmissionsActivityId
+  )
+  const viewedSubmissionsActivityTitle =
+    viewedSubmissionsActivity?.template?.title || viewedSubmissionsActivity?.title || 'Selected activity'
   
   // Resource state
   const [resourceTitle, setResourceTitle] = React.useState('')
@@ -1544,14 +1549,20 @@ export function SectionDashboard({
           <DialogHeader>
             {viewingSubmissionId ? (
               <div className="flex items-center justify-between gap-4 border-b border-border/50 pb-3">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="gap-2 -ml-2 text-muted-foreground hover:text-foreground font-semibold"
-                  onClick={() => setViewingSubmissionId(null)}
-                >
-                  <ArrowLeftIcon className="size-4" /> Back to Submissions List
-                </Button>
+                <div className="min-w-0">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="gap-2 -ml-2 text-muted-foreground hover:text-foreground font-semibold"
+                    onClick={() => setViewingSubmissionId(null)}
+                  >
+                    <ArrowLeftIcon className="size-4" /> Back to Submissions List
+                  </Button>
+                  <DialogTitle className="mt-1 truncate text-base">Review Submission</DialogTitle>
+                  <DialogDescription className="truncate">
+                    Activity: <strong>{viewedSubmissionsActivityTitle}</strong>
+                  </DialogDescription>
+                </div>
                 <Badge variant="outline" className="text-xs font-mono bg-muted/40">
                   Student Review
                 </Badge>
@@ -1561,7 +1572,7 @@ export function SectionDashboard({
                 <div>
                   <DialogTitle>Student Submissions</DialogTitle>
                   <DialogDescription>
-                    Review all student scores and warnings for this deployment.
+                    Activity: <strong>{viewedSubmissionsActivityTitle}</strong>. Review student scores and warnings.
                   </DialogDescription>
                 </div>
                 <div className="flex gap-2">
@@ -1633,6 +1644,7 @@ export function SectionDashboard({
                 <SubmissionsTable 
                   submissions={submissionsData} 
                   onSelectSubmission={(id) => setViewingSubmissionId(id)}
+                  onScoreUpdated={handleScoreUpdated}
                 />
                 
                 {submissionsTotalPages > 1 && (
