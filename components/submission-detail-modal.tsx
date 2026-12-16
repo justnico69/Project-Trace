@@ -4,8 +4,13 @@ import React, { useEffect, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { Card } from '@/components/ui/card'
-import { getSubmissionDetailAction, overrideSubmissionScoreAction } from '@/app/actions/gradebook'
+import {
+  getSubmissionDetailAction,
+  overrideSubmissionScoreAction,
+  saveSubmissionFeedbackAction,
+} from '@/app/actions/gradebook'
 import { resetSubmissionAction } from '@/app/actions/instructor'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
@@ -19,7 +24,8 @@ import {
   ExternalLinkIcon,
   LinkIcon,
   RotateCcwIcon,
-  UsersIcon
+  UsersIcon,
+  MessageSquareTextIcon,
 } from 'lucide-react'
 import { QuestionCodeSnippet } from '@/components/question-code-snippet'
 
@@ -204,7 +210,10 @@ export function SubmissionDetailModal({ submissionId, onClose, onReset, onScoreU
   const [loading, setLoading] = useState(false)
   const [detail, setDetail] = useState<any>(null)
   const [rawPoints, setRawPoints] = useState<string>('')
+  const [feedbackScope, setFeedbackScope] = useState<'STUDENT' | 'GROUP'>('STUDENT')
+  const [feedbackDrafts, setFeedbackDrafts] = useState({ STUDENT: '', GROUP: '' })
   const [isSaving, setIsSaving] = useState(false)
+  const [isSavingFeedback, setIsSavingFeedback] = useState(false)
   const [isResetting, setIsResetting] = useState(false)
   const [showResetConfirm, setShowResetConfirm] = useState(false)
   const [currentPage, setCurrentPage] = useState(0)
@@ -228,6 +237,11 @@ export function SubmissionDetailModal({ submissionId, onClose, onReset, onScoreU
       if (res.success) {
         setDetail(res.data)
         setRawPoints(res.data.earnedPoints.toString())
+        setFeedbackScope(res.data.groupId ? 'GROUP' : 'STUDENT')
+        setFeedbackDrafts({
+          STUDENT: res.data.individualFeedback || '',
+          GROUP: res.data.groupFeedback || '',
+        })
       } else {
         toast.error(res.error)
         onClose()
@@ -267,6 +281,37 @@ export function SubmissionDetailModal({ submissionId, onClose, onReset, onScoreU
     }
   }
 
+  async function handleSaveFeedback() {
+    if (!detail) return
+
+    setIsSavingFeedback(true)
+    try {
+      const result = await saveSubmissionFeedbackAction({
+        ...(feedbackScope === 'GROUP'
+          ? { submissionGroupId: detail.groupId }
+          : { submissionId: detail.submissionId }),
+        comment: feedbackDrafts[feedbackScope],
+      })
+
+      if (!result.success) {
+        toast.error(result.error)
+        return
+      }
+
+      const field = feedbackScope === 'GROUP' ? 'groupFeedback' : 'individualFeedback'
+      setDetail((previous: any) => previous ? { ...previous, [field]: result.data.comment } : previous)
+      setFeedbackDrafts((previous) => ({
+        ...previous,
+        [feedbackScope]: result.data.comment || '',
+      }))
+      toast.success(result.data.comment ? 'Submission feedback saved' : 'Submission feedback cleared')
+    } catch {
+      toast.error('Failed to save feedback. Please try again.')
+    } finally {
+      setIsSavingFeedback(false)
+    }
+  }
+
   async function handleResetSubmission() {
     if (!detail) return
     setIsResetting(true)
@@ -290,6 +335,10 @@ export function SubmissionDetailModal({ submissionId, onClose, onReset, onScoreU
 
   const totalPages = detail ? Math.ceil((detail.questions?.length || 0) / questionsPerPage) : 0
   const currentQuestions = detail ? detail.questions?.slice(currentPage * questionsPerPage, (currentPage + 1) * questionsPerPage) : []
+
+  function selectFeedbackScope(scope: 'STUDENT' | 'GROUP') {
+    setFeedbackScope(scope)
+  }
 
   if (!submissionId) return null
 
@@ -445,6 +494,72 @@ export function SubmissionDetailModal({ submissionId, onClose, onReset, onScoreU
                 )}
               </div>
             </div>
+
+            <section className="rounded-xl border border-border/50 bg-card p-4 space-y-3">
+              <div className="flex items-start gap-2">
+                <MessageSquareTextIcon className="size-4 mt-0.5 text-primary shrink-0" />
+                <div className="min-w-0">
+                  <h4 className="text-sm font-semibold">Instructor Feedback</h4>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Saved comments are visible to the selected recipient immediately.
+                  </p>
+                </div>
+              </div>
+
+              {detail.groupId && (
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Feedback recipient">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={feedbackScope === 'GROUP' ? 'default' : 'outline'}
+                    onClick={() => selectFeedbackScope('GROUP')}
+                  >
+                    Entire group
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={feedbackScope === 'STUDENT' ? 'default' : 'outline'}
+                    onClick={() => selectFeedbackScope('STUDENT')}
+                  >
+                    Only {detail.studentName}
+                  </Button>
+                </div>
+              )}
+
+              <p className="text-xs text-muted-foreground">
+                {feedbackScope === 'GROUP' && detail.groupId
+                  ? `This comment will be shared with all ${detail.groupMembers?.length || ''} members of this group.`
+                  : `This comment is only for ${detail.studentName}.`}
+              </p>
+
+              <Textarea
+                value={feedbackDrafts[feedbackScope]}
+                onChange={(event) => setFeedbackDrafts((previous) => ({
+                  ...previous,
+                  [feedbackScope]: event.target.value,
+                }))}
+                maxLength={2000}
+                rows={4}
+                placeholder="Explain the score, strengths, or what the student/group should improve..."
+                aria-label="Submission feedback comment"
+                className="min-h-24 resize-y text-sm"
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground">
+                  {feedbackDrafts[feedbackScope].length}/2000 characters
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleSaveFeedback}
+                  disabled={isSavingFeedback}
+                >
+                  {isSavingFeedback ? 'Saving feedback...' : 'Save feedback'}
+                </Button>
+              </div>
+            </section>
 
             {/* Questions & Answers Breakdown */}
             <div className="space-y-4 min-w-0">

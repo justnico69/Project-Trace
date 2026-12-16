@@ -12,6 +12,10 @@ import {
 } from '@/lib/services/grading.service';
 import { markQuizAttendanceInTransaction } from '@/lib/services/attendance.service';
 import { getVisiblePeriodFeedback } from '@/lib/grade-feedback';
+import {
+  getStudentSubmissionFeedback,
+  hasStudentSubmissionFeedback,
+} from '@/lib/submission-feedback';
 
 // ---------------------------------------------------------------------------
 // Helpers & Data Aggregators
@@ -65,7 +69,19 @@ async function fetchStudentDashboardData(sectionIds: string[], userId: string) {
         },
         submissions: {
           where: { userId },
-          select: { score: true, focusLost: true, violationCount: true, timeTaken: true },
+          select: {
+            score: true,
+            focusLost: true,
+            violationCount: true,
+            timeTaken: true,
+            feedback: { select: { id: true } },
+            submissionGroup: {
+              select: {
+                activityId: true,
+                feedback: { select: { id: true } },
+              },
+            },
+          },
         },
       },
       orderBy: { createdAt: 'desc' },
@@ -215,6 +231,22 @@ async function fetchStudentDashboardData(sectionIds: string[], userId: string) {
     }),
   ]);
 
+  const safeActivities = activities.map((activity) => ({
+    ...activity,
+    submissions: activity.submissions.map((submission) => {
+      const { feedback, submissionGroup, ...safeSubmission } = submission;
+      return {
+        ...safeSubmission,
+        hasFeedback: hasStudentSubmissionFeedback({
+          submissionActivityId: activity.id,
+          hasIndividualFeedback: Boolean(feedback),
+          groupActivityId: submissionGroup?.activityId,
+          hasGroupFeedback: Boolean(submissionGroup?.feedback),
+        }),
+      };
+    }),
+  }));
+
   const postedSettingsMap = new Map(
     gradebookSettings.map((s) => [
       s.sectionId,
@@ -252,7 +284,7 @@ async function fetchStudentDashboardData(sectionIds: string[], userId: string) {
     }));
 
   return {
-    activities,
+    activities: safeActivities,
     gradeFeedbackActivities: postedGradeFeedbackActivities,
     events,
     gradebookSettings,
@@ -669,6 +701,15 @@ async function getStudentSubmissionReview(
         activityId: input.activityId,
       },
     },
+    include: {
+      feedback: { select: { comment: true } },
+      submissionGroup: {
+        select: {
+          activityId: true,
+          feedback: { select: { comment: true } },
+        },
+      },
+    },
   });
 
   if (!submission) {
@@ -689,11 +730,18 @@ async function getStudentSubmissionReview(
 
   const latePenalty = activity.latePenalty || 0;
   const penaltyPoints = latePenalty > 0 ? Math.round(unpenalizedScore * (latePenalty / 100)) : 0;
+  const submissionFeedback = getStudentSubmissionFeedback({
+    submissionActivityId: input.activityId,
+    groupActivityId: submission.submissionGroup?.activityId,
+    individualFeedback: submission.feedback?.comment,
+    groupFeedback: submission.submissionGroup?.feedback?.comment,
+  });
 
   // 5. SECURITY GUARD: If NOT unlocked, return ONLY score metadata, ZERO question/answer details
   if (!isUnlocked) {
     return {
       isUnlocked: false,
+      ...submissionFeedback,
       scheduledCloseAt: activity.scheduledCloseAt ? activity.scheduledCloseAt.toISOString() : null,
       dueDate: activity.dueDate ? activity.dueDate.toISOString() : null,
       score: submission.score,
@@ -717,6 +765,7 @@ async function getStudentSubmissionReview(
   // 6. If UNLOCKED: return full detailed question breakdown
   return {
     isUnlocked: true,
+    ...submissionFeedback,
     scheduledCloseAt: activity.scheduledCloseAt ? activity.scheduledCloseAt.toISOString() : null,
     dueDate: activity.dueDate ? activity.dueDate.toISOString() : null,
     score: submission.score,
