@@ -8,6 +8,7 @@ import { requireSectionOwnership, requireEnrolledStudentsInSection } from '@/lib
 import { ALLOWED_FINAL_GRADE_OVERRIDES } from '@/lib/grade-calculator';
 import { normalizeGradeEntry } from '@/lib/excel-grade-parser';
 import { buildDetailedQuestionReviews } from '@/lib/services/grading.service';
+import { buildStudentActivityRows } from '@/lib/grade-feedback';
 
 async function assertPeriodUnlocked(sectionId: string, period: 'MIDTERM' | 'FINAL') {
   const settings = await prisma.gradebookSettings.findUnique({
@@ -291,6 +292,7 @@ export const savePeriodGradeAction = createSafeAction(
 const bulkPeriodGradeEntrySchema = z.object({
   studentId: z.string().uuid(),
   grade: z.string().max(16).nullable(),
+  feedback: z.string().max(2000).nullable().optional(),
 });
 
 const bulkSavePeriodGradesSchema = z.object({
@@ -303,24 +305,28 @@ async function bulkSavePeriodGrades(input: z.infer<typeof bulkSavePeriodGradesSc
   const { sectionId, period, entries } = input;
 
   await requireSectionOwnership(sectionId, user);
-  await assertPeriodUnlocked(sectionId, period);
 
-  const dedupedMap = new Map<string, string | null>();
+  const dedupedMap = new Map<string, { grade: string | null; feedback?: string | null }>();
   for (const entry of entries) {
-    if (entry.grade === null) {
-      dedupedMap.set(entry.studentId, null);
-    } else {
+    let normalizedGrade: string | null = null;
+    if (entry.grade !== null) {
       const parsed = normalizeGradeEntry(entry.grade);
       if (parsed.error) {
         throw new ActionError(parsed.error);
       }
-      dedupedMap.set(entry.studentId, parsed.value);
+      normalizedGrade = parsed.value;
     }
+    dedupedMap.set(entry.studentId, {
+      grade: normalizedGrade,
+      ...(entry.feedback === undefined
+        ? {}
+        : { feedback: entry.feedback?.trim() || null }),
+    });
   }
 
-  const uniqueEntries = Array.from(dedupedMap.entries()).map(([studentId, grade]) => ({
+  const uniqueEntries = Array.from(dedupedMap.entries()).map(([studentId, values]) => ({
     studentId,
-    grade,
+    ...values,
   }));
 
   await requireEnrolledStudentsInSection(
@@ -329,11 +335,21 @@ async function bulkSavePeriodGrades(input: z.infer<typeof bulkSavePeriodGradesSc
   );
 
   const records = await prisma.$transaction(
-    uniqueEntries.map(({ studentId, grade }) => {
-      const fieldData =
-        period === 'MIDTERM'
-          ? { midtermGrade: grade }
-          : { finalGrade: grade };
+    uniqueEntries.map(({ studentId, grade, feedback }) => {
+      const fieldData: {
+        midtermGrade?: string | null;
+        finalGrade?: string | null;
+        midtermFeedback?: string | null;
+        finalFeedback?: string | null;
+      } = period === 'MIDTERM'
+        ? {
+            midtermGrade: grade,
+            ...(feedback === undefined ? {} : { midtermFeedback: feedback }),
+          }
+        : {
+            finalGrade: grade,
+            ...(feedback === undefined ? {} : { finalFeedback: feedback }),
+          };
       return prisma.gradebookRecord.upsert({
         where: {
           sectionId_studentId: { sectionId, studentId },
@@ -349,6 +365,7 @@ async function bulkSavePeriodGrades(input: z.infer<typeof bulkSavePeriodGradesSc
   );
 
   revalidatePath(`/instructor/sections/${sectionId}`);
+  revalidatePath('/student');
   return { success: true, count: records.length, records };
 }
 
@@ -356,6 +373,93 @@ export const bulkSavePeriodGradesAction = createSafeAction(
   bulkSavePeriodGradesSchema,
   ['INSTRUCTOR', 'SUPER_ADMIN'],
   bulkSavePeriodGrades
+);
+
+const saveStudentPeriodFeedbackSchema = z.object({
+  sectionId: z.string().uuid(),
+  studentId: z.string().uuid(),
+  period: z.enum(['MIDTERM', 'FINAL']),
+  feedback: z.string().max(2000).nullable(),
+});
+
+async function saveStudentPeriodFeedback(
+  input: z.infer<typeof saveStudentPeriodFeedbackSchema>,
+  user: any
+) {
+  const { sectionId, studentId, period, feedback } = input;
+
+  await requireSectionOwnership(sectionId, user);
+  await requireEnrolledStudentsInSection(sectionId, [studentId]);
+
+  const normalizedFeedback = feedback?.trim() || null;
+  const feedbackField =
+    period === 'MIDTERM'
+      ? { midtermFeedback: normalizedFeedback }
+      : { finalFeedback: normalizedFeedback };
+
+  await prisma.gradebookRecord.upsert({
+    where: { sectionId_studentId: { sectionId, studentId } },
+    update: feedbackField,
+    create: { sectionId, studentId, ...feedbackField },
+  });
+
+  revalidatePath(`/instructor/sections/${sectionId}`);
+  revalidatePath('/student');
+  return { success: true, feedback: normalizedFeedback };
+}
+
+export const saveStudentPeriodFeedbackAction = createSafeAction(
+  saveStudentPeriodFeedbackSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  saveStudentPeriodFeedback
+);
+
+const getStudentSectionActivitySummarySchema = z.object({
+  sectionId: z.string().uuid(),
+  studentId: z.string().uuid(),
+});
+
+async function getStudentSectionActivitySummary(
+  input: z.infer<typeof getStudentSectionActivitySummarySchema>,
+  user: any
+) {
+  const { sectionId, studentId } = input;
+
+  await requireSectionOwnership(sectionId, user);
+  await requireEnrolledStudentsInSection(sectionId, [studentId]);
+
+  const activities = await prisma.sectionActivity.findMany({
+    where: { sectionId },
+    select: {
+      id: true,
+      period: true,
+      template: { select: { title: true } },
+      submissions: {
+        where: { userId: studentId },
+        select: { score: true },
+      },
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+
+  const activityRows = buildStudentActivityRows(
+    activities.map(({ id, period, template }) => ({
+      id,
+      title: template.title,
+      period,
+    })),
+    activities.flatMap(({ id, submissions }) =>
+      submissions.map(({ score }) => ({ activityId: id, score }))
+    )
+  );
+
+  return { activities: activityRows };
+}
+
+export const getStudentSectionActivitySummaryAction = createSafeAction(
+  getStudentSectionActivitySummarySchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  getStudentSectionActivitySummary
 );
 
 // ---------------------------------------------------------------------------

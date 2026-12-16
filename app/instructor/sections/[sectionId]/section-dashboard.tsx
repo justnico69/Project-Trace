@@ -17,7 +17,12 @@ import { Button } from '@/components/ui/button'
 import Papa from 'papaparse'
 import { UploadIcon, TrashIcon, CheckIcon, XIcon, FileTextIcon, ClockIcon, AlertTriangleIcon, ShieldAlertIcon, ClipboardCopyIcon, CopyCheckIcon, ArrowLeftIcon, RefreshCwIcon } from 'lucide-react'
 import { uploadRosterAction, removeStudentFromSectionAction, approveStudentAction, rejectStudentAction, createResourceAction, deleteResourceAction } from '@/app/actions/instructor'
-import { deployTemplateAction, removeDeployedTemplateAction, updateSectionActivityScheduleAction } from '@/app/actions/templates'
+import {
+  deployTemplateAction,
+  removeDeployedTemplateAction,
+  updateSectionActivityPeriodAction,
+  updateSectionActivityScheduleAction,
+} from '@/app/actions/templates'
 import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
@@ -93,10 +98,7 @@ interface SectionDashboardProps {
   deployedActivities: any[]
   gradebookSettings: any
   gradebookRecords: any[]
-  sessions: any[]
-  submissions: any[]
-  gradebookColumns: any[]
-  gradebookScores: any[]
+  gradebookColumns: Array<{ id: string; name: string; period: string }>
   resources: any[]
 }
 
@@ -107,10 +109,7 @@ export function SectionDashboard({
   deployedActivities,
   gradebookSettings,
   gradebookRecords,
-  sessions,
-  submissions,
   gradebookColumns,
-  gradebookScores,
   resources
 }: SectionDashboardProps) {
   const router = useRouter()
@@ -119,6 +118,9 @@ export function SectionDashboard({
   const [removingStudent, setRemovingStudent] = React.useState<{ studentId: string; name: string } | null>(null)
   
   const [scheduleActivityId, setScheduleActivityId] = React.useState<string | null>(null)
+  const [periodActivityId, setPeriodActivityId] = React.useState<string | null>(null)
+  const [selectedActivityPeriod, setSelectedActivityPeriod] = React.useState<'MIDTERM' | 'FINAL'>('MIDTERM')
+  const [selectedActivityColumnId, setSelectedActivityColumnId] = React.useState('')
   const [scheduleIsActive, setScheduleIsActive] = React.useState(false)
   const [scheduleOpenMode, setScheduleOpenMode] = React.useState('manual')
   const [scheduledOpenAt, setScheduledOpenAt] = React.useState('')
@@ -129,6 +131,9 @@ export function SectionDashboard({
   const currentSchedulingActivity = React.useMemo(() => {
     return deployedActivities.find((a: any) => a.id === scheduleActivityId)
   }, [deployedActivities, scheduleActivityId])
+  const currentPeriodActivity = React.useMemo(() => {
+    return deployedActivities.find((activity: any) => activity.id === periodActivityId)
+  }, [deployedActivities, periodActivityId])
 
   const scheduleActivityStats = React.useMemo(() => {
     if (!currentSchedulingActivity?.template?.questions) {
@@ -148,6 +153,11 @@ export function SectionDashboard({
 
   const [viewSubmissionsActivityId, setViewSubmissionsActivityId] = React.useState<string | null>(null)
   const [viewingSubmissionId, setViewingSubmissionId] = React.useState<string | null>(null)
+  const viewedSubmissionsActivity = deployedActivities.find(
+    (activity: any) => activity.id === viewSubmissionsActivityId
+  )
+  const viewedSubmissionsActivityTitle =
+    viewedSubmissionsActivity?.template?.title || viewedSubmissionsActivity?.title || 'Selected activity'
   
   // Resource state
   const [resourceTitle, setResourceTitle] = React.useState('')
@@ -424,6 +434,53 @@ export function SectionDashboard({
     setScheduledCloseAt(activity.scheduledCloseAt ? formatLocalDate(activity.scheduledCloseAt) : '')
     setLatePenalty(activity.latePenalty || 0)
     setIsFeedbackPublished(activity.isFeedbackPublished || false)
+  }
+
+  function openActivityPeriodDialog(activity: {
+    id: string
+    period: string
+    gradebookColumnId?: string | null
+  }) {
+    const period = activity.period === 'FINAL' ? 'FINAL' : 'MIDTERM'
+    const mappedColumn = gradebookColumns.find((column) => column.id === activity.gradebookColumnId)
+    setPeriodActivityId(activity.id)
+    setSelectedActivityPeriod(period)
+    setSelectedActivityColumnId(
+      mappedColumn?.period.toUpperCase() === period ? mappedColumn.id : ''
+    )
+  }
+
+  function handleActivityPeriodChange(value: 'MIDTERM' | 'FINAL') {
+    setSelectedActivityPeriod(value)
+    const selectedColumn = gradebookColumns.find((column) => column.id === selectedActivityColumnId)
+    if (selectedColumn && selectedColumn.period.toUpperCase() !== value) {
+      setSelectedActivityColumnId('')
+    }
+  }
+
+  async function handleSaveActivityPeriod() {
+    if (!periodActivityId) return
+
+    setIsProcessing(true)
+    try {
+      const result = await updateSectionActivityPeriodAction({
+        activityId: periodActivityId,
+        period: selectedActivityPeriod,
+        gradebookColumnId: selectedActivityColumnId || null,
+      })
+      if (!result.success) {
+        toast.error(result.error || 'Failed to update activity period.')
+        return
+      }
+
+      toast.success('Activity period updated.')
+      setPeriodActivityId(null)
+      router.refresh()
+    } catch {
+      toast.error('An error occurred while updating the activity period.')
+    } finally {
+      setIsProcessing(false)
+    }
   }
 
   async function handleSaveSchedule() {
@@ -1101,6 +1158,7 @@ export function SectionDashboard({
                         ) : (
                           <Badge variant="outline" className="bg-zinc-100 dark:bg-zinc-800/60 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700 font-semibold px-2.5 py-0.5 shadow-none">Closed</Badge>
                         )}
+                        <Badge variant="outline">{activity.period === 'FINAL' ? 'Final' : 'Midterm'}</Badge>
                         {activity.isFeedbackPublished && (
                           <Badge variant="outline" className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 text-[10px] font-medium">
                             Feedback Released
@@ -1116,17 +1174,26 @@ export function SectionDashboard({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 pt-2 border-t sm:border-t-0 sm:pt-0">
-                    <Button variant="outline" size="sm" className="flex-1 sm:flex-none h-9 text-xs sm:text-sm" onClick={() => openScheduleDialog(activity)}>
+                  <div className="grid grid-cols-2 gap-2 pt-2 border-t sm:flex sm:items-center sm:border-t-0 sm:pt-0">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full sm:w-auto h-9 text-xs sm:text-sm"
+                      onClick={() => openActivityPeriodDialog(activity)}
+                      disabled={isProcessing}
+                    >
+                      Change Period
+                    </Button>
+                    <Button variant="outline" size="sm" className="w-full sm:w-auto h-9 text-xs sm:text-sm" onClick={() => openScheduleDialog(activity)}>
                       Schedule
                     </Button>
-                    <Button variant="outline" size="sm" className="flex-1 sm:flex-none h-9 text-xs sm:text-sm" onClick={() => setViewSubmissionsActivityId(activity.id)}>
+                    <Button variant="outline" size="sm" className="w-full sm:w-auto h-9 text-xs sm:text-sm" onClick={() => setViewSubmissionsActivityId(activity.id)}>
                       View Submissions
                     </Button>
                     <Button 
                       variant="destructive" 
                       size="icon"
-                      className="h-9 w-9 shrink-0"
+                      className="h-9 w-9 shrink-0 justify-self-end sm:justify-self-auto"
                       onClick={() => setDeletingActivityId(activity.id)}
                       disabled={isProcessing}
                       title="Remove Deployment"
@@ -1154,15 +1221,76 @@ export function SectionDashboard({
             students={section.registeredStudents}
             initialSettings={gradebookSettings}
             initialRecords={gradebookRecords}
-            sessions={sessions}
-            submissions={submissions}
-            deployedActivities={deployedActivities}
-            initialColumns={gradebookColumns}
-            initialScores={gradebookScores}
           />
         </TabsContent>
 
       </Tabs>
+
+      <Dialog
+        open={periodActivityId !== null}
+        onOpenChange={(open) => {
+          if (!open && !isProcessing) setPeriodActivityId(null)
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Change Activity Period</DialogTitle>
+            <DialogDescription>
+              Move {currentPeriodActivity?.template?.title || 'this activity'} between Midterm and Final. This also updates how it is grouped in the student activity summary.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="activity-period-select" className="text-sm font-medium">Period</label>
+              <select
+                id="activity-period-select"
+                value={selectedActivityPeriod}
+                disabled={isProcessing}
+                onChange={(event) => handleActivityPeriodChange(event.target.value as 'MIDTERM' | 'FINAL')}
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              >
+                <option value="MIDTERM">Midterm</option>
+                <option value="FINAL">Final</option>
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="activity-gradebook-column" className="text-sm font-medium">
+                Gradebook column
+              </label>
+              <select
+                id="activity-gradebook-column"
+                value={selectedActivityColumnId}
+                disabled={isProcessing}
+                onChange={(event) => setSelectedActivityColumnId(event.target.value)}
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              >
+                <option value="">No mapped column</option>
+                {gradebookColumns
+                  .filter((column) => column.period.toUpperCase() === selectedActivityPeriod)
+                  .map((column) => (
+                    <option key={column.id} value={column.id}>{column.name}</option>
+                  ))}
+              </select>
+              <p className="text-xs text-muted-foreground">
+                Only columns for the selected period are available. Without a mapped column, the activity is included in that period’s quiz grade calculation.
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPeriodActivityId(null)}
+              disabled={isProcessing}
+            >
+              Cancel
+            </Button>
+            <Button type="button" onClick={handleSaveActivityPeriod} disabled={isProcessing}>
+              {isProcessing ? 'Saving...' : 'Save Period'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Schedule Activity Dialog */}
       <Dialog 
@@ -1421,14 +1549,20 @@ export function SectionDashboard({
           <DialogHeader>
             {viewingSubmissionId ? (
               <div className="flex items-center justify-between gap-4 border-b border-border/50 pb-3">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="gap-2 -ml-2 text-muted-foreground hover:text-foreground font-semibold"
-                  onClick={() => setViewingSubmissionId(null)}
-                >
-                  <ArrowLeftIcon className="size-4" /> Back to Submissions List
-                </Button>
+                <div className="min-w-0">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="gap-2 -ml-2 text-muted-foreground hover:text-foreground font-semibold"
+                    onClick={() => setViewingSubmissionId(null)}
+                  >
+                    <ArrowLeftIcon className="size-4" /> Back to Submissions List
+                  </Button>
+                  <DialogTitle className="mt-1 truncate text-base">Review Submission</DialogTitle>
+                  <DialogDescription className="truncate">
+                    Activity: <strong>{viewedSubmissionsActivityTitle}</strong>
+                  </DialogDescription>
+                </div>
                 <Badge variant="outline" className="text-xs font-mono bg-muted/40">
                   Student Review
                 </Badge>
@@ -1438,7 +1572,7 @@ export function SectionDashboard({
                 <div>
                   <DialogTitle>Student Submissions</DialogTitle>
                   <DialogDescription>
-                    Review all student scores and warnings for this deployment.
+                    Activity: <strong>{viewedSubmissionsActivityTitle}</strong>. Review student scores and warnings.
                   </DialogDescription>
                 </div>
                 <div className="flex gap-2">
@@ -1510,6 +1644,7 @@ export function SectionDashboard({
                 <SubmissionsTable 
                   submissions={submissionsData} 
                   onSelectSubmission={(id) => setViewingSubmissionId(id)}
+                  onScoreUpdated={handleScoreUpdated}
                 />
                 
                 {submissionsTotalPages > 1 && (

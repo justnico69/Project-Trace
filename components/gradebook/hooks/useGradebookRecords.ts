@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   bulkSavePeriodGradesAction,
   postSectionGradesAction,
@@ -12,12 +12,16 @@ export type GradePeriod = 'MIDTERM' | 'FINAL'
 export interface StudentGradeState {
   midtermGrade: string
   finalGrade: string
+  midtermFeedback: string
+  finalFeedback: string
 }
 
 export interface InitialGradebookRecord {
   studentId: string
   midtermGrade?: string | null
   finalGrade?: string | null
+  midtermFeedback?: string | null
+  finalFeedback?: string | null
 }
 
 export function useGradebookRecords(
@@ -31,15 +35,22 @@ export function useGradebookRecords(
       map[rec.studentId] = {
         midtermGrade: rec.midtermGrade ?? '',
         finalGrade: rec.finalGrade ?? '',
+        midtermFeedback: rec.midtermFeedback ?? '',
+        finalFeedback: rec.finalFeedback ?? '',
       }
     })
     return map
   }
 
   const [gradesByStudent, setGradesByStudent] = useState<Record<string, StudentGradeState>>(buildInitialMap)
+  const savedGradesRef = useRef(buildInitialMap())
 
   const [midtermPosted, setMidtermPosted] = useState<boolean>(Boolean(initialSettings?.midtermPosted))
   const [finalPosted, setFinalPosted] = useState<boolean>(Boolean(initialSettings?.finalPosted))
+  const [editingPeriods, setEditingPeriods] = useState<Record<GradePeriod, boolean>>({
+    MIDTERM: false,
+    FINAL: false,
+  })
 
   const [pendingChanges, setPendingChanges] = useState<Record<GradePeriod, boolean>>({
     MIDTERM: false,
@@ -50,6 +61,9 @@ export function useGradebookRecords(
   const [isPosting, setIsPosting] = useState(false)
 
   const handleLocalChange = (studentId: string, period: GradePeriod, value: string) => {
+    const periodPosted = period === 'MIDTERM' ? midtermPosted : finalPosted
+    if (periodPosted && !editingPeriods[period]) return
+
     const field = period === 'MIDTERM' ? 'midtermGrade' : 'finalGrade'
     setPendingChanges((prev) => ({ ...prev, [period]: true }))
     setGradesByStudent((prev) => ({
@@ -57,15 +71,16 @@ export function useGradebookRecords(
       [studentId]: {
         midtermGrade: prev[studentId]?.midtermGrade ?? '',
         finalGrade: prev[studentId]?.finalGrade ?? '',
+        midtermFeedback: prev[studentId]?.midtermFeedback ?? '',
+        finalFeedback: prev[studentId]?.finalFeedback ?? '',
         [field]: value,
       },
     }))
   }
 
   const handleCommitCell = (studentId: string, period: GradePeriod) => {
-    if ((period === 'MIDTERM' && midtermPosted) || (period === 'FINAL' && finalPosted)) {
-      return
-    }
+    const periodPosted = period === 'MIDTERM' ? midtermPosted : finalPosted
+    if (periodPosted && !editingPeriods[period]) return
 
     const field = period === 'MIDTERM' ? 'midtermGrade' : 'finalGrade'
     const rawValue = gradesByStudent[studentId]?.[field] ?? ''
@@ -87,7 +102,8 @@ export function useGradebookRecords(
     htmlText?: string,
     forceMultiRow: boolean = false
   ): Promise<boolean> => {
-    if ((period === 'MIDTERM' && midtermPosted) || (period === 'FINAL' && finalPosted)) {
+    const periodPosted = period === 'MIDTERM' ? midtermPosted : finalPosted
+    if (periodPosted && !editingPeriods[period]) {
       toast.error(`${period === 'MIDTERM' ? 'Midterm' : 'Final'} grades are posted and locked.`)
       return true
     }
@@ -124,6 +140,8 @@ export function useGradebookRecords(
         next[studentId] = {
           midtermGrade: next[studentId]?.midtermGrade ?? '',
           finalGrade: next[studentId]?.finalGrade ?? '',
+          midtermFeedback: next[studentId]?.midtermFeedback ?? '',
+          finalFeedback: next[studentId]?.finalFeedback ?? '',
           [field]: grade ?? '',
         }
       })
@@ -135,7 +153,9 @@ export function useGradebookRecords(
         ? ` (${parsed.truncatedCount} extra row${parsed.truncatedCount === 1 ? '' : 's'} ignored)`
         : ''
     toast.success(
-      `Pasted ${entries.length} ${period === 'MIDTERM' ? 'Midterm' : 'Final'} grade${entries.length === 1 ? '' : 's'}. Click Post to save and publish.${extraNote}`
+      periodPosted
+        ? `Pasted ${entries.length} ${period === 'MIDTERM' ? 'Midterm' : 'Final'} correction${entries.length === 1 ? '' : 's'}. Save corrections to update students.${extraNote}`
+        : `Pasted ${entries.length} ${period === 'MIDTERM' ? 'Midterm' : 'Final'} grade${entries.length === 1 ? '' : 's'}. Click Post to save and publish.${extraNote}`
     )
 
     return true
@@ -146,7 +166,7 @@ export function useGradebookRecords(
 
     const period = postingPeriod
     const field = period === 'MIDTERM' ? 'midtermGrade' : 'finalGrade'
-    const entries: Array<{ studentId: string; grade: string | null }> = []
+    const entries: Array<{ studentId: string; grade: string | null; feedback: string | null }> = []
     for (const [index, student] of sortedStudents.entries()) {
       const rawGrade = gradesByStudent[student.id]?.[field] ?? ''
       const parsed = normalizeGradeEntry(rawGrade)
@@ -154,7 +174,12 @@ export function useGradebookRecords(
         toast.error(`Row ${index + 1} (${student.name}): ${parsed.error}`)
         return
       }
-      entries.push({ studentId: student.id, grade: parsed.value })
+      const feedbackField = period === 'MIDTERM' ? 'midtermFeedback' : 'finalFeedback'
+      entries.push({
+        studentId: student.id,
+        grade: parsed.value,
+        feedback: gradesByStudent[student.id]?.[feedbackField]?.trim() || null,
+      })
     }
 
     setIsPosting(true)
@@ -172,6 +197,7 @@ export function useGradebookRecords(
           return
         }
         gradesSaved = true
+        updateSavedGrades(period, entries)
         setPendingChanges((prev) => ({ ...prev, [period]: false }))
       }
 
@@ -183,6 +209,7 @@ export function useGradebookRecords(
       if (res.success) {
         if (period === 'MIDTERM') setMidtermPosted(true)
         else setFinalPosted(true)
+        updateSavedGrades(period, entries)
         toast.success(
           `${period === 'MIDTERM' ? 'Midterm' : 'Final'} grades posted and locked! Students can now view them.`
         )
@@ -207,7 +234,8 @@ export function useGradebookRecords(
   }
 
   const handleClearColumn = (period: GradePeriod, sortedStudents: StudentInfo[]) => {
-    if ((period === 'MIDTERM' && midtermPosted) || (period === 'FINAL' && finalPosted)) {
+    const periodPosted = period === 'MIDTERM' ? midtermPosted : finalPosted
+    if (periodPosted && !editingPeriods[period]) {
       toast.error(`${period === 'MIDTERM' ? 'Midterm' : 'Final'} grades are posted and locked.`)
       return
     }
@@ -221,6 +249,8 @@ export function useGradebookRecords(
         next[id] = {
           midtermGrade: next[id]?.midtermGrade ?? '',
           finalGrade: next[id]?.finalGrade ?? '',
+          midtermFeedback: next[id]?.midtermFeedback ?? '',
+          finalFeedback: next[id]?.finalFeedback ?? '',
           [field]: '',
         }
       })
@@ -228,14 +258,148 @@ export function useGradebookRecords(
     })
     setPendingChanges((prev) => ({ ...prev, [period]: true }))
     toast.success(
-      `Cleared ${period === 'MIDTERM' ? 'Midterm' : 'Final'} grades locally. Click Post to save and publish.`
+      periodPosted
+        ? `Cleared ${period === 'MIDTERM' ? 'Midterm' : 'Final'} grades locally. Save corrections to update students.`
+        : `Cleared ${period === 'MIDTERM' ? 'Midterm' : 'Final'} grades locally. Click Post to save and publish.`
     )
+  }
+
+  const updateSavedGrades = (
+    period: GradePeriod,
+    entries: Array<{ studentId: string; grade: string | null; feedback?: string | null }>
+  ) => {
+    const gradeField = period === 'MIDTERM' ? 'midtermGrade' : 'finalGrade'
+    const feedbackField = period === 'MIDTERM' ? 'midtermFeedback' : 'finalFeedback'
+    const next = { ...savedGradesRef.current }
+    setGradesByStudent((prev) => {
+      const current = { ...prev }
+      entries.forEach(({ studentId, grade, feedback }) => {
+        current[studentId] = {
+          midtermGrade: current[studentId]?.midtermGrade ?? '',
+          finalGrade: current[studentId]?.finalGrade ?? '',
+          midtermFeedback: current[studentId]?.midtermFeedback ?? '',
+          finalFeedback: current[studentId]?.finalFeedback ?? '',
+          [gradeField]: grade ?? '',
+          ...(feedback === undefined ? {} : { [feedbackField]: feedback ?? '' }),
+        }
+      })
+      return current
+    })
+    entries.forEach(({ studentId, grade, feedback }) => {
+      next[studentId] = {
+        midtermGrade: next[studentId]?.midtermGrade ?? '',
+        finalGrade: next[studentId]?.finalGrade ?? '',
+        midtermFeedback: next[studentId]?.midtermFeedback ?? '',
+        finalFeedback: next[studentId]?.finalFeedback ?? '',
+        [gradeField]: grade ?? '',
+        ...(feedback === undefined ? {} : { [feedbackField]: feedback ?? '' }),
+      }
+    })
+    savedGradesRef.current = next
+  }
+
+  const handleFeedbackSaved = (studentId: string, period: GradePeriod, feedback: string | null) => {
+    const field = period === 'MIDTERM' ? 'midtermFeedback' : 'finalFeedback'
+    const value = feedback ?? ''
+    setGradesByStudent((prev) => ({
+      ...prev,
+      [studentId]: {
+        midtermGrade: prev[studentId]?.midtermGrade ?? '',
+        finalGrade: prev[studentId]?.finalGrade ?? '',
+        midtermFeedback: prev[studentId]?.midtermFeedback ?? '',
+        finalFeedback: prev[studentId]?.finalFeedback ?? '',
+        [field]: value,
+      },
+    }))
+    savedGradesRef.current = {
+      ...savedGradesRef.current,
+      [studentId]: {
+        midtermGrade: savedGradesRef.current[studentId]?.midtermGrade ?? '',
+        finalGrade: savedGradesRef.current[studentId]?.finalGrade ?? '',
+        midtermFeedback: savedGradesRef.current[studentId]?.midtermFeedback ?? '',
+        finalFeedback: savedGradesRef.current[studentId]?.finalFeedback ?? '',
+        [field]: value,
+      },
+    }
+  }
+
+  const handleStartEditing = (period: GradePeriod) => {
+    const periodPosted = period === 'MIDTERM' ? midtermPosted : finalPosted
+    if (!periodPosted) return
+    setPendingChanges((prev) => ({ ...prev, [period]: false }))
+    setEditingPeriods((prev) => ({ ...prev, [period]: true }))
+  }
+
+  const handleCancelEditing = (period: GradePeriod, sortedStudents: StudentInfo[]) => {
+    const gradeField = period === 'MIDTERM' ? 'midtermGrade' : 'finalGrade'
+    const feedbackField = period === 'MIDTERM' ? 'midtermFeedback' : 'finalFeedback'
+    setGradesByStudent((prev) => {
+      const next = { ...prev }
+      sortedStudents.forEach(({ id }) => {
+        next[id] = {
+          midtermGrade: next[id]?.midtermGrade ?? '',
+          finalGrade: next[id]?.finalGrade ?? '',
+          midtermFeedback: next[id]?.midtermFeedback ?? '',
+          finalFeedback: next[id]?.finalFeedback ?? '',
+          [gradeField]: savedGradesRef.current[id]?.[gradeField] ?? '',
+          [feedbackField]: savedGradesRef.current[id]?.[feedbackField] ?? '',
+        }
+      })
+      return next
+    })
+    setPendingChanges((prev) => ({ ...prev, [period]: false }))
+    setEditingPeriods((prev) => ({ ...prev, [period]: false }))
+  }
+
+  const handleSaveCorrections = async (period: GradePeriod, sortedStudents: StudentInfo[]) => {
+    if (!editingPeriods[period] || !pendingChanges[period]) return
+
+    const field = period === 'MIDTERM' ? 'midtermGrade' : 'finalGrade'
+    const feedbackField = period === 'MIDTERM' ? 'midtermFeedback' : 'finalFeedback'
+    const entries: Array<{ studentId: string; grade: string | null; feedback: string | null }> = []
+    for (const [index, student] of sortedStudents.entries()) {
+      const rawGrade = gradesByStudent[student.id]?.[field] ?? ''
+      const parsed = normalizeGradeEntry(rawGrade)
+      if (parsed.error) {
+        toast.error(`Row ${index + 1} (${student.name}): ${parsed.error}`)
+        return
+      }
+      entries.push({
+        studentId: student.id,
+        grade: parsed.value,
+        feedback: gradesByStudent[student.id]?.[feedbackField]?.trim() || null,
+      })
+    }
+
+    if (entries.length === 0) return
+
+    setIsBulkSaving(true)
+    try {
+      const res = await bulkSavePeriodGradesAction({
+        sectionId,
+        period,
+        entries,
+      })
+      if (!res.success) {
+        toast.error(res.error || `Failed to save ${period === 'MIDTERM' ? 'Midterm' : 'Final'} corrections`)
+        return
+      }
+      updateSavedGrades(period, entries)
+      setPendingChanges((prev) => ({ ...prev, [period]: false }))
+      setEditingPeriods((prev) => ({ ...prev, [period]: false }))
+      toast.success(`${period === 'MIDTERM' ? 'Midterm' : 'Final'} corrections saved and visible to students.`)
+    } catch {
+      toast.error('An error occurred while saving grade corrections.')
+    } finally {
+      setIsBulkSaving(false)
+    }
   }
 
   return {
     gradesByStudent,
     midtermPosted,
     finalPosted,
+    editingPeriods,
     pendingChanges,
     isBulkSaving,
     postingPeriod,
@@ -243,6 +407,10 @@ export function useGradebookRecords(
     isPosting,
     handleLocalChange,
     handleCommitCell,
+    handleFeedbackSaved,
+    handleStartEditing,
+    handleCancelEditing,
+    handleSaveCorrections,
     handlePasteColumn,
     handleClearColumn,
     handleConfirmPost,

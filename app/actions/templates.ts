@@ -3,7 +3,9 @@
 import { createSafeAction, ActionError } from '@/lib/safe-action';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
+import { revalidatePath } from 'next/cache';
 import { requireActivityOwnership, requireSectionOwnership, requireTemplateOwnership } from '@/lib/auth/ownership';
+import type { TokenPayload } from '@/lib/auth/jwt';
 
 const createQuizTemplateSchema = z.object({
   title: z.string().min(1),
@@ -163,6 +165,23 @@ async function deployTemplate(
   await requireSectionOwnership(input.sectionId, user);
   await requireTemplateOwnership(input.templateId, user);
 
+  if (input.gradebookColumnId) {
+    const column = await prisma.gradebookColumn.findFirst({
+      where: {
+        id: input.gradebookColumnId,
+        sectionId: input.sectionId,
+      },
+      select: { id: true, period: true },
+    });
+
+    if (!column) {
+      throw new ActionError('Gradebook column not found in this section.');
+    }
+    if (column.period.toUpperCase() !== input.period) {
+      throw new ActionError('Choose a Gradebook column from the selected period.');
+    }
+  }
+
   const existing = await prisma.sectionActivity.findFirst({
     where: {
       sectionId: input.sectionId,
@@ -191,6 +210,54 @@ export const deployTemplateAction = createSafeAction(
   deployTemplateSchema,
   ['INSTRUCTOR', 'SUPER_ADMIN'],
   deployTemplate,
+);
+
+const updateSectionActivityPeriodSchema = z.object({
+  activityId: z.string().uuid(),
+  period: z.enum(['MIDTERM', 'FINAL']),
+  gradebookColumnId: z.string().uuid().nullable(),
+});
+
+async function updateSectionActivityPeriod(
+  input: z.infer<typeof updateSectionActivityPeriodSchema>,
+  user: TokenPayload,
+) {
+  const activity = await requireActivityOwnership(input.activityId, user);
+
+  if (input.gradebookColumnId) {
+    const column = await prisma.gradebookColumn.findFirst({
+      where: {
+        id: input.gradebookColumnId,
+        sectionId: activity.sectionId,
+      },
+      select: { id: true, period: true },
+    });
+
+    if (!column) {
+      throw new ActionError('Gradebook column not found in this section.');
+    }
+    if (column.period.toUpperCase() !== input.period) {
+      throw new ActionError('Choose a Gradebook column from the selected period.');
+    }
+  }
+
+  const updatedActivity = await prisma.sectionActivity.update({
+    where: { id: activity.id },
+    data: {
+      period: input.period,
+      gradebookColumnId: input.gradebookColumnId,
+    },
+  });
+
+  revalidatePath(`/instructor/sections/${activity.sectionId}`);
+  revalidatePath('/student');
+  return updatedActivity;
+}
+
+export const updateSectionActivityPeriodAction = createSafeAction(
+  updateSectionActivityPeriodSchema,
+  ['INSTRUCTOR', 'SUPER_ADMIN'],
+  updateSectionActivityPeriod,
 );
 
 const removeDeployedTemplateSchema = z.object({

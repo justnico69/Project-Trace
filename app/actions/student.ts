@@ -11,6 +11,7 @@ import {
   buildDetailedQuestionReviews 
 } from '@/lib/services/grading.service';
 import { markQuizAttendanceInTransaction } from '@/lib/services/attendance.service';
+import { getVisiblePeriodFeedback } from '@/lib/grade-feedback';
 
 // ---------------------------------------------------------------------------
 // Helpers & Data Aggregators
@@ -19,6 +20,7 @@ import { markQuizAttendanceInTransaction } from '@/lib/services/attendance.servi
 async function fetchStudentDashboardData(sectionIds: string[], userId: string) {
   const [
     activities,
+    gradeFeedbackActivities,
     events,
     gradebookSettings,
     gradebookRecords,
@@ -68,6 +70,20 @@ async function fetchStudentDashboardData(sectionIds: string[], userId: string) {
       },
       orderBy: { createdAt: 'desc' },
     }),
+    prisma.sectionActivity.findMany({
+      where: { sectionId: { in: sectionIds } },
+      select: {
+        id: true,
+        sectionId: true,
+        period: true,
+        template: { select: { title: true } },
+        submissions: {
+          where: { userId },
+          select: { score: true },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+    }),
     prisma.calendarEvent.findMany({
       where: { sectionId: { in: sectionIds } },
       take: 30,
@@ -104,6 +120,8 @@ async function fetchStudentDashboardData(sectionIds: string[], userId: string) {
         sectionId: true,
         midtermGrade: true,
         finalGrade: true,
+        midtermFeedback: true,
+        finalFeedback: true,
       },
     }),
     prisma.classSession.findMany({
@@ -212,11 +230,30 @@ async function fetchStudentDashboardData(sectionIds: string[], userId: string) {
       sectionId: rec.sectionId,
       midtermGrade: flags?.midtermPosted ? rec.midtermGrade : null,
       finalGrade: flags?.finalPosted ? rec.finalGrade : null,
+      midtermFeedback: getVisiblePeriodFeedback(rec.midtermFeedback, Boolean(flags?.midtermPosted)),
+      finalFeedback: getVisiblePeriodFeedback(rec.finalFeedback, Boolean(flags?.finalPosted)),
     };
   });
 
+  const postedGradeFeedbackActivities = gradeFeedbackActivities
+    .filter((activity) => {
+      const flags = postedSettingsMap.get(activity.sectionId)
+      const activityPeriod = activity.period.toUpperCase()
+      return activityPeriod === 'MIDTERM'
+        ? Boolean(flags?.midtermPosted)
+        : activityPeriod === 'FINAL' && Boolean(flags?.finalPosted)
+    })
+    .map((activity) => ({
+      id: activity.id,
+      sectionId: activity.sectionId,
+      period: activity.period,
+      title: activity.template.title,
+      submissions: activity.submissions,
+    }));
+
   return {
     activities,
+    gradeFeedbackActivities: postedGradeFeedbackActivities,
     events,
     gradebookSettings,
     gradebookRecords: safeGradebookRecords,

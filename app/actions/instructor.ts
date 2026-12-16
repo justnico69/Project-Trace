@@ -8,6 +8,7 @@ import { TokenPayload } from '@/lib/auth/jwt';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import { requireSectionOwnership } from '@/lib/auth/ownership';
+import { extractSubmittedLinks } from '@/lib/submission-links';
 
 async function getAccessibleSectionIds(user: TokenPayload) {
   if (user.role === 'SUPER_ADMIN') {
@@ -656,6 +657,7 @@ async function getSubmissions(
     focusLost: true,
     violationCount: true,
     groupId: true,
+    answers: true,
     submissionGroup: {
       select: {
         submissions: {
@@ -714,6 +716,7 @@ async function getSubmissions(
 
   return {
     data: submissions.map((s) => {
+      const { answers, ...submission } = s;
       let questions: any[] = [];
       let templateError = false;
       try {
@@ -740,13 +743,16 @@ async function getSubmissions(
         : 10; // Default to 10 points max if uncalculated or malformed
 
       const pointsEarned = Math.max(0, Math.round((s.score / 100) * totalMaxScore));
+      const hasExternalLinkQuestion = questions.some((question: any) => question?.type === 'EXTERNAL_LINK');
 
       return {
-        ...s,
+        ...submission,
         quizTitle: s.activity.template.title,
         totalMaxScore,
         pointsEarned,
         templateError,
+        hasExternalLinkQuestion,
+        submittedLinks: extractSubmittedLinks(questions, answers),
       };
     }),
     page,
@@ -800,8 +806,8 @@ async function getActivityScoresForCopy(
   });
 
   // 3. Get the activity's template to calculate maxScore
-  const activity = await prisma.sectionActivity.findUnique({
-    where: { id: activityId },
+  const activity = await prisma.sectionActivity.findFirst({
+    where: { id: activityId, sectionId },
     select: {
       template: {
         select: { questions: true, title: true },
@@ -830,7 +836,7 @@ async function getActivityScoresForCopy(
 
   // 4. Get all submissions for this activity
   const submissions = await prisma.submission.findMany({
-    where: { activityId },
+    where: { activityId, activity: { sectionId } },
     select: { userId: true, score: true },
   });
 
@@ -866,7 +872,7 @@ async function getActivityScoresForCopy(
     quizTitle: activity.template.title,
     totalMaxScore,
     totalStudents: studentScores.length,
-    submittedCount: submissions.length,
+    submittedCount: studentScores.filter((student) => student.hasSubmitted).length,
     students: studentScores,
   };
 }

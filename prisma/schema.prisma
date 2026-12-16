@@ -344,6 +344,8 @@ model GradebookRecord {
   studentId              String
   midtermGrade           String?  // Manual/pasted Midterm grade (empty by default)
   finalGrade             String?  // Manual/pasted Final grade (empty by default)
+  midtermFeedback        String?
+  finalFeedback          String?
   midtermAttendanceScore Float?   // Legacy override percentage
   midtermQuizzesScore    Float?   // Legacy override percentage
   finalAttendanceScore   Float?   // Legacy override percentage

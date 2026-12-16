@@ -3,10 +3,12 @@
 import React from 'react'
 import { useStudentGrades } from './student-grades/hooks/useStudentGrades'
 import { SectionGradeCard } from './student-grades/components/SectionGradeCard'
+import type { GradeFeedbackActivity } from '@/lib/grade-feedback'
 
 interface StudentGradesProps {
   user: { id?: string; universityId: string; name: string }
   sections: any[]
+  activities: GradeFeedbackActivity[]
   gradebookSettings: any[]
   gradebookRecords: any[]
   sessions: any[]

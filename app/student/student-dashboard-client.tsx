@@ -7,6 +7,7 @@ import { TraceHeader } from '@/components/trace-header'
 import { StudentActivitiesGrid } from '@/components/student-activities-grid'
 import { StudentCalendar } from '@/components/student-calendar'
 import { StudentGrades } from '@/components/student-grades'
+import type { GradeFeedbackActivity } from '@/lib/grade-feedback'
 import { StudentActiveSessions } from '@/components/student-active-sessions'
 import { FileTextIcon, ActivityIcon, FileCheckIcon, ClockIcon, RefreshCwIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -18,6 +19,7 @@ interface StudentDashboardClientProps {
   user: { id?: string; name: string; universityId: string; role: string; email?: string | null };
   activeSessions: any[];
   activities: any[];
+  gradeFeedbackActivities: GradeFeedbackActivity[];
   events: any[];
   gradebookSettings: any[];
   gradebookRecords: any[];
@@ -35,6 +37,7 @@ export function StudentDashboardClient({
   user,
   activeSessions: initialActiveSessions,
   activities: initialActivities,
+  gradeFeedbackActivities: initialGradeFeedbackActivities,
   events: initialEvents,
   gradebookSettings: initialGradebookSettings,
   gradebookRecords: initialGradebookRecords,
@@ -51,6 +54,7 @@ export function StudentDashboardClient({
 
   const [activeSessions, setActiveSessions] = React.useState<any[]>(initialActiveSessions)
   const [activities, setActivities] = React.useState<any[]>(initialActivities)
+  const [gradeFeedbackActivities, setGradeFeedbackActivities] = React.useState<GradeFeedbackActivity[]>(initialGradeFeedbackActivities)
   const [events, setEvents] = React.useState<any[]>(initialEvents)
   const [gradebookSettings, setGradebookSettings] = React.useState<any[]>(initialGradebookSettings)
   const [gradebookRecords, setGradebookRecords] = React.useState<any[]>(initialGradebookRecords)
@@ -83,6 +87,7 @@ export function StudentDashboardClient({
         }
 
         if (Array.isArray(data.activities)) setActivities(data.activities)
+        if (Array.isArray(data.gradeFeedbackActivities)) setGradeFeedbackActivities(data.gradeFeedbackActivities)
         if (Array.isArray(data.events)) setEvents(data.events)
         if (Array.isArray(data.gradebookSettings)) setGradebookSettings(data.gradebookSettings)
         if (Array.isArray(data.gradebookRecords)) setGradebookRecords(data.gradebookRecords)
@@ -356,6 +361,7 @@ export function StudentDashboardClient({
               <StudentGrades 
                 user={user}
                 sections={sections}
+                activities={gradeFeedbackActivities}
                 gradebookSettings={gradebookSettings}
                 gradebookRecords={gradebookRecords}
                 sessions={sessions}

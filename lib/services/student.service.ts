@@ -53,10 +53,10 @@ export async function resolveStudentInfo(user: UserContext): Promise<ResolvedStu
 }
 
 /**
- * Constructs search conditions for querying Roster by Student ID, User ID, Email, or Name.
+ * Constructs roster identity conditions from stable account identifiers.
  */
 export function buildRosterSearchConditions(studentInfo: ResolvedStudentInfo): Prisma.RosterWhereInput[] {
-  const { universityId, userId, userEmail, userName } = studentInfo;
+  const { universityId, userId, userEmail } = studentInfo;
   const rosterConditions: Prisma.RosterWhereInput[] = [];
 
   if (universityId) {
@@ -73,16 +73,11 @@ export function buildRosterSearchConditions(studentInfo: ResolvedStudentInfo): P
     rosterConditions.push({ studentId: { equals: userEmail, mode: 'insensitive' } });
   }
 
-  if (userName) {
-    rosterConditions.push({ studentId: userName });
-    rosterConditions.push({ studentId: { equals: userName, mode: 'insensitive' } });
-  }
-
   return rosterConditions;
 }
 
 /**
- * Finds all section IDs a student is enrolled in by matching ID, UUID, Email, or Name against Roster records.
+ * Finds all section IDs a student is enrolled in by matching stable account identifiers against Roster records.
  * If not enrolled in any sections, checks for any pending registration.
  */
 export async function getStudentSectionContext(user: UserContext): Promise<StudentSectionContext> {
