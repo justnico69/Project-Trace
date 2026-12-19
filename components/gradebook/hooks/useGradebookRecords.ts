@@ -5,9 +5,33 @@ import {
 } from '@/app/actions/gradebook'
 import { normalizeGradeEntry, parseColumnPaste } from '@/lib/excel-grade-parser'
 import type { StudentInfo } from '@/lib/grade-calculator'
+import { getGradebookDiagnosticError, type GradebookDiagnosticStage } from '@/lib/gradebook-diagnostics'
 import { toast } from 'sonner'
 
 export type GradePeriod = 'MIDTERM' | 'FINAL'
+
+function reportGradebookFailure(
+  action: 'Submit grades' | 'Save corrections',
+  stage: GradebookDiagnosticStage,
+  diagnosticId: string,
+  error: unknown
+) {
+  const details = getGradebookDiagnosticError(error)
+  console.error(JSON.stringify({
+    level: 'error',
+    event: 'gradebook_client_request_failed',
+    action,
+    stage,
+    diagnosticId,
+    ...details,
+  }))
+
+  const message = error instanceof Error ? error.message : String(error)
+  toast.error(
+    message.includes(diagnosticId) ? message : `${message} (Reference ID: ${diagnosticId})`,
+    { duration: 10000 }
+  )
+}
 
 export interface StudentGradeState {
   midtermGrade: string
@@ -185,15 +209,18 @@ export function useGradebookRecords(
     setIsPosting(true)
     setIsBulkSaving(true)
     let gradesSaved = false
+    let stage: 'save' | 'post' = 'save'
+    const diagnosticId = crypto.randomUUID()
     try {
       if (pendingChanges[period]) {
         const saveRes = await bulkSavePeriodGradesAction({
           sectionId,
           period,
+          diagnosticId,
           entries,
         })
         if (!saveRes.success) {
-          toast.error(saveRes.error || `Failed to save ${period === 'MIDTERM' ? 'Midterm' : 'Final'} grades`)
+          reportGradebookFailure('Submit grades', 'save', diagnosticId, saveRes.error)
           return
         }
         gradesSaved = true
@@ -201,9 +228,11 @@ export function useGradebookRecords(
         setPendingChanges((prev) => ({ ...prev, [period]: false }))
       }
 
+      stage = 'post'
       const res = await postSectionGradesAction({
         sectionId,
         period,
+        diagnosticId,
       })
 
       if (res.success) {
@@ -215,17 +244,23 @@ export function useGradebookRecords(
         )
         setPostingPeriod(null)
       } else {
-        toast.error(
+        reportGradebookFailure(
+          'Submit grades',
+          'post',
+          diagnosticId,
           gradesSaved
             ? `Grades were saved, but could not be posted: ${res.error || 'Unknown error'}`
             : res.error || 'Failed to post grades'
         )
       }
-    } catch {
-      toast.error(
-        gradesSaved
+    } catch (error) {
+      reportGradebookFailure(
+        'Submit grades',
+        stage,
+        diagnosticId,
+        gradesSaved && stage === 'post'
           ? 'Grades were saved, but an error occurred while posting them.'
-          : 'An error occurred while posting grades.'
+          : error
       )
     } finally {
       setIsPosting(false)
@@ -374,22 +409,24 @@ export function useGradebookRecords(
     if (entries.length === 0) return
 
     setIsBulkSaving(true)
+    const diagnosticId = crypto.randomUUID()
     try {
       const res = await bulkSavePeriodGradesAction({
         sectionId,
         period,
+        diagnosticId,
         entries,
       })
       if (!res.success) {
-        toast.error(res.error || `Failed to save ${period === 'MIDTERM' ? 'Midterm' : 'Final'} corrections`)
+        reportGradebookFailure('Save corrections', 'save', diagnosticId, res.error)
         return
       }
       updateSavedGrades(period, entries)
       setPendingChanges((prev) => ({ ...prev, [period]: false }))
       setEditingPeriods((prev) => ({ ...prev, [period]: false }))
       toast.success(`${period === 'MIDTERM' ? 'Midterm' : 'Final'} corrections saved and visible to students.`)
-    } catch {
-      toast.error('An error occurred while saving grade corrections.')
+    } catch (error) {
+      reportGradebookFailure('Save corrections', 'save', diagnosticId, error)
     } finally {
       setIsBulkSaving(false)
     }
