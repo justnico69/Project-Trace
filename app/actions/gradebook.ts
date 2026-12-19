@@ -1,5 +1,6 @@
 'use server';
 
+import { randomUUID } from 'node:crypto';
 import { createSafeAction, ActionError } from '@/lib/safe-action';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
@@ -10,6 +11,42 @@ import { normalizeGradeEntry } from '@/lib/excel-grade-parser';
 import { buildDetailedQuestionReviews } from '@/lib/services/grading.service';
 import { buildStudentActivityRows } from '@/lib/grade-feedback';
 import { hasExactlyOneFeedbackTarget, normalizeSubmissionFeedback } from '@/lib/submission-feedback';
+import { getGradebookDiagnosticError, type GradebookDiagnosticStage } from '@/lib/gradebook-diagnostics';
+
+async function withGradebookDiagnostics<T>(
+  context: {
+    diagnosticId: string;
+    action: 'bulkSavePeriodGrades' | 'postSectionGrades';
+    stage: GradebookDiagnosticStage;
+    sectionId: string;
+    period: 'MIDTERM' | 'FINAL';
+    entryCount?: number;
+  },
+  operation: () => Promise<T>
+): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    if (error instanceof ActionError) throw error;
+
+    console.error(JSON.stringify({
+      level: 'error',
+      event: 'gradebook_submission_failed',
+      ...context,
+      ...getGradebookDiagnosticError(error),
+    }));
+
+    const operationName = {
+      authorization: 'checking section access',
+      enrollment: 'checking section enrollment',
+      save: 'saving grades',
+      post: 'posting grades',
+    }[context.stage];
+    throw new ActionError(
+      `An error occurred while ${operationName}. Reference ID: ${context.diagnosticId}`
+    );
+  }
+}
 
 async function assertPeriodUnlocked(sectionId: string, period: 'MIDTERM' | 'FINAL') {
   const settings = await prisma.gradebookSettings.findUnique({
@@ -299,13 +336,25 @@ const bulkPeriodGradeEntrySchema = z.object({
 const bulkSavePeriodGradesSchema = z.object({
   sectionId: z.string().uuid(),
   period: z.enum(['MIDTERM', 'FINAL']),
+  diagnosticId: z.string().uuid().optional(),
   entries: z.array(bulkPeriodGradeEntrySchema).min(1).max(300),
 });
 
 async function bulkSavePeriodGrades(input: z.infer<typeof bulkSavePeriodGradesSchema>, user: any) {
   const { sectionId, period, entries } = input;
+  const diagnosticId = input.diagnosticId ?? randomUUID();
+  const diagnosticContext = {
+    diagnosticId,
+    action: 'bulkSavePeriodGrades' as const,
+    sectionId,
+    period,
+    entryCount: entries.length,
+  };
 
-  await requireSectionOwnership(sectionId, user);
+  await withGradebookDiagnostics(
+    { ...diagnosticContext, stage: 'authorization' },
+    () => requireSectionOwnership(sectionId, user)
+  );
 
   const dedupedMap = new Map<string, { grade: string | null; feedback?: string | null }>();
   for (const entry of entries) {
@@ -330,39 +379,42 @@ async function bulkSavePeriodGrades(input: z.infer<typeof bulkSavePeriodGradesSc
     ...values,
   }));
 
-  await requireEnrolledStudentsInSection(
-    sectionId,
-    uniqueEntries.map((e) => e.studentId)
+  await withGradebookDiagnostics(
+    { ...diagnosticContext, stage: 'enrollment', entryCount: uniqueEntries.length },
+    () => requireEnrolledStudentsInSection(sectionId, uniqueEntries.map((e) => e.studentId))
   );
 
-  const records = await prisma.$transaction(
-    uniqueEntries.map(({ studentId, grade, feedback }) => {
-      const fieldData: {
-        midtermGrade?: string | null;
-        finalGrade?: string | null;
-        midtermFeedback?: string | null;
-        finalFeedback?: string | null;
-      } = period === 'MIDTERM'
-        ? {
-            midtermGrade: grade,
-            ...(feedback === undefined ? {} : { midtermFeedback: feedback }),
-          }
-        : {
-            finalGrade: grade,
-            ...(feedback === undefined ? {} : { finalFeedback: feedback }),
-          };
-      return prisma.gradebookRecord.upsert({
-        where: {
-          sectionId_studentId: { sectionId, studentId },
-        },
-        update: fieldData,
-        create: {
-          sectionId,
-          studentId,
-          ...fieldData,
-        },
-      });
-    })
+  const records = await withGradebookDiagnostics(
+    { ...diagnosticContext, stage: 'save', entryCount: uniqueEntries.length },
+    () => prisma.$transaction(
+      uniqueEntries.map(({ studentId, grade, feedback }) => {
+        const fieldData: {
+          midtermGrade?: string | null;
+          finalGrade?: string | null;
+          midtermFeedback?: string | null;
+          finalFeedback?: string | null;
+        } = period === 'MIDTERM'
+          ? {
+              midtermGrade: grade,
+              ...(feedback === undefined ? {} : { midtermFeedback: feedback }),
+            }
+          : {
+              finalGrade: grade,
+              ...(feedback === undefined ? {} : { finalFeedback: feedback }),
+            };
+        return prisma.gradebookRecord.upsert({
+          where: {
+            sectionId_studentId: { sectionId, studentId },
+          },
+          update: fieldData,
+          create: {
+            sectionId,
+            studentId,
+            ...fieldData,
+          },
+        });
+      })
+    )
   );
 
   revalidatePath(`/instructor/sections/${sectionId}`);
@@ -469,13 +521,26 @@ export const getStudentSectionActivitySummaryAction = createSafeAction(
 const postSectionGradesSchema = z.object({
   sectionId: z.string().uuid(),
   period: z.enum(['MIDTERM', 'FINAL']),
+  diagnosticId: z.string().uuid().optional(),
 });
 
 async function postSectionGrades(input: z.infer<typeof postSectionGradesSchema>, user: any) {
   const { sectionId, period } = input;
+  const diagnosticId = input.diagnosticId ?? randomUUID();
+  const diagnosticContext = {
+    diagnosticId,
+    action: 'postSectionGrades' as const,
+    sectionId,
+    period,
+  };
 
-  await requireSectionOwnership(sectionId, user);
-  await assertPeriodUnlocked(sectionId, period);
+  await withGradebookDiagnostics(
+    { ...diagnosticContext, stage: 'authorization' },
+    async () => {
+      await requireSectionOwnership(sectionId, user);
+      await assertPeriodUnlocked(sectionId, period);
+    }
+  );
 
   const now = new Date();
   const lockData =
@@ -483,14 +548,17 @@ async function postSectionGrades(input: z.infer<typeof postSectionGradesSchema>,
       ? { midtermPosted: true, midtermPostedAt: now }
       : { finalPosted: true, finalPostedAt: now };
 
-  const settings = await prisma.gradebookSettings.upsert({
-    where: { sectionId },
-    update: lockData,
-    create: {
-      sectionId,
-      ...lockData,
-    },
-  });
+  const settings = await withGradebookDiagnostics(
+    { ...diagnosticContext, stage: 'post' },
+    () => prisma.gradebookSettings.upsert({
+      where: { sectionId },
+      update: lockData,
+      create: {
+        sectionId,
+        ...lockData,
+      },
+    })
+  );
 
   revalidatePath(`/instructor/sections/${sectionId}`);
   revalidatePath('/student');
